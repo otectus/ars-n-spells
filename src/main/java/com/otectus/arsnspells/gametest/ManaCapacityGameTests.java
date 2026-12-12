@@ -99,7 +99,7 @@ public final class ManaCapacityGameTests {
         helper.succeed();
     }
 
-    private static final class Loaded {
+    static final class Loaded {
         private static final double EPSILON = 0.01;
         private static final int GLYPHS = 16;
         private static final int TIER = 3;
@@ -123,15 +123,15 @@ public final class ManaCapacityGameTests {
 
         // ------------------------------------------------------------------ fixture plumbing
 
-        private static net.minecraft.world.entity.ai.attributes.Attribute ironsMaxAttribute() {
+        static net.minecraft.world.entity.ai.attributes.Attribute ironsMaxAttribute() {
             return io.redspace.ironsspellbooks.api.registry.AttributeRegistry.MAX_MANA.get();
         }
 
-        private static net.minecraft.world.entity.ai.attributes.Attribute arsMaxAttribute() {
+        static net.minecraft.world.entity.ai.attributes.Attribute arsMaxAttribute() {
             return com.hollingsworth.arsnouveau.api.perk.PerkAttributes.MAX_MANA.get();
         }
 
-        private static net.minecraft.world.entity.ai.attributes.AttributeInstance ironsMax(
+        static net.minecraft.world.entity.ai.attributes.AttributeInstance ironsMax(
                 net.minecraft.server.level.ServerPlayer player) {
             return player.getAttribute(ironsMaxAttribute());
         }
@@ -145,7 +145,7 @@ public final class ManaCapacityGameTests {
         }
 
         /** A survival FakePlayer with no gear, no Ars progression, Iron's base 100, no ANS modifier. */
-        private static net.minecraft.server.level.ServerPlayer player(GameTestHelper helper, String scenario) {
+        static net.minecraft.server.level.ServerPlayer player(GameTestHelper helper, String scenario) {
             var player = CrossCastGameTests.scenarioPlayer(helper, "cap_" + scenario);
             player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
             for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
@@ -168,7 +168,7 @@ public final class ManaCapacityGameTests {
          * The real player tick twice (vanilla equipment detection, Curios' attribute pass, ANS's
          * tick-end reconciliation), Ars's own login/respawn max sync, and one more tick.
          */
-        private static void settle(net.minecraft.server.level.ServerPlayer player) {
+        static void settle(net.minecraft.server.level.ServerPlayer player) {
             player.doTick();
             player.doTick();
             com.hollingsworth.arsnouveau.common.event.ManaCapEvents.syncPlayerEvent(player);
@@ -234,14 +234,14 @@ public final class ManaCapacityGameTests {
             }
         }
 
-        private static void inIssPrimary(double rate, Runnable body) {
+        static void inIssPrimary(double rate, Runnable body) {
             inMode("iss_primary", rate, 1.0, body);
         }
 
         // ------------------------------------------------------------------ measurements
 
         /** Ars's own computed maximum: base, glyphs, book tier and every Ars max-mana modifier. */
-        private static double arsReal(net.minecraft.server.level.ServerPlayer player) {
+        static double arsReal(net.minecraft.server.level.ServerPlayer player) {
             return com.hollingsworth.arsnouveau.api.util.ManaUtil.calcMaxMana(player).getRealMax();
         }
 
@@ -257,7 +257,7 @@ public final class ManaCapacityGameTests {
         }
 
         /** Iron's max with every ANS modifier taken off for the reading, then put back as it was. */
-        private static double ironsOwn(net.minecraft.server.level.ServerPlayer player) {
+        static double ironsOwn(net.minecraft.server.level.ServerPlayer player) {
             var instance = ironsMax(player);
             java.util.List<net.minecraft.world.entity.ai.attributes.AttributeModifier> removed = new java.util.ArrayList<>();
             for (var modifier : java.util.List.copyOf(instance.getModifiers())) {
@@ -272,7 +272,7 @@ public final class ManaCapacityGameTests {
         }
 
         /** What one ADDITION point is worth on Iron's max, measured with a throwaway modifier. */
-        private static double amplification(net.minecraft.server.level.ServerPlayer player) {
+        static double amplification(net.minecraft.server.level.ServerPlayer player) {
             var instance = ironsMax(player);
             double before = instance.getValue();
             instance.addTransientModifier(add(PROBE, 1.0));
@@ -297,17 +297,17 @@ public final class ManaCapacityGameTests {
                 io.redspace.ironsspellbooks.api.magic.MagicHelper.MAGIC_MANAGER).regenPlayerMana(player, data(player));
         }
 
-        private static void equal(GameTestHelper helper, double expected, double actual, String label) {
+        static void equal(GameTestHelper helper, double expected, double actual, String label) {
             helper.assertTrue(Math.abs(expected - actual) < EPSILON, label + ": expected " + expected + ", got " + actual);
         }
 
         /** The ISS_PRIMARY capacity rule, written out independently of the production arithmetic. */
-        private static double issPrimaryCapacity(double arsMax, double ironsOwn, double amplification, double arsGear,
+        static double issPrimaryCapacity(double arsMax, double ironsOwn, double amplification, double arsGear,
                                                  double rate) {
             return Math.max(arsMax * rate, ironsOwn + amplification * arsGear * rate);
         }
 
-        private static void assertCapacity(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player,
+        static void assertCapacity(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player,
                                            double expected, String label) {
             equal(helper, expected, ironsMax(player).getValue(), label + ": Iron's max_mana");
             equal(helper, expected, com.otectus.arsnspells.bridge.BridgeManager.getBridge().getMaxMana(player),

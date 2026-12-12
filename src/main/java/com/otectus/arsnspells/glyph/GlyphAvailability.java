@@ -47,7 +47,9 @@ public final class GlyphAvailability {
         /** 3.4.1 review SAVE-01: only ANS's retained copy keeps this identity registered; its catalog package is not installed. */
         PACKAGE_MISSING("message.ars_n_spells.glyph.dormant.package_missing"),
         /** The catalog registers this identity but has no execution support for it. */
-        UNSUPPORTED("message.ars_n_spells.glyph.dormant.unsupported");
+        UNSUPPORTED("message.ars_n_spells.glyph.dormant.unsupported"),
+        LEARNING_UNREADABLE("message.ars_n_spells.glyph.dormant.learning_unreadable"),
+        INVALID_NATIVE_BOUNDS("message.ars_n_spells.glyph.dormant.invalid_native_bounds");
 
         private final String key;
 
@@ -105,6 +107,8 @@ public final class GlyphAvailability {
         if (facts == null) facts = GlyphBehavior.facts(definition);
         if (!facts.registered()) return new Status(Reason.SPELL_MISSING, provisional, 0);
         if (!facts.enabled()) return new Status(Reason.DISABLED_UPSTREAM, provisional, facts.maxLevel());
+        if (!facts.learningReadable()) return new Status(Reason.LEARNING_UNREADABLE, provisional, facts.maxLevel());
+        if (!facts.validBounds()) return new Status(Reason.INVALID_NATIVE_BOUNDS, provisional, facts.maxLevel());
         if (definition.level() > facts.maxLevel()) return new Status(Reason.LEVEL_UNSUPPORTED, provisional, facts.maxLevel());
         if (definition.level() < facts.minLevel()) return new Status(Reason.LEVEL_BELOW_MINIMUM, provisional, facts.minLevel());
         if (!mappings.allows(definition, facts.school()))

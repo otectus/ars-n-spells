@@ -14,6 +14,7 @@ import com.otectus.arsnspells.glyph.behavior.GlyphBehavior;
 import com.otectus.arsnspells.glyph.behavior.LiveSpellFacts;
 import com.otectus.arsnspells.glyph.recipe.GlyphMappingSnapshot;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -21,6 +22,8 @@ import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -50,6 +53,7 @@ import java.util.Locale;
  * datapack overrides, the global config, configuration events) and do not say which one decided.
  */
 public final class GlyphReportCommands {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlyphReportCommands.class);
     private static final int LISTED_LINES = 20;
 
     private GlyphReportCommands() {}
@@ -83,6 +87,13 @@ public final class GlyphReportCommands {
             if (spell.proxy()) { rows.add(new Row(spell.id().toString(), provider, "excluded", "Ars 'n' Spells proxy for an Ars spell")); continue; }
             List<ImportedGlyphDefinition> levels = catalog.levelsOf(spell.id());
             if (levels.isEmpty()) {
+                var restricted = catalog.restricted(spell.id());
+                if (restricted.isPresent()) {
+                    ImportedGlyphCatalog.RestrictedSpell entry = restricted.get();
+                    rows.add(new Row(spell.id().toString(), provider, "restricted",
+                        "intentionally excluded (" + entry.reason() + "), source " + entry.source()));
+                    continue;
+                }
                 rows.add(new Row(spell.id().toString(), provider, "not_catalogued",
                     "no identity; generate a catalog for " + spell.provider() + " (tools/generate_iron_glyph_catalog.py pack) and restart"));
                 continue;
@@ -106,36 +117,43 @@ public final class GlyphReportCommands {
 
     private static int report(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        List<Row> rows = rows();
-        java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
-        for (Row row : rows) counts.merge(row.status(), 1, Integer::sum);
-        ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
-        StringBuilder text = new StringBuilder("# Ars 'n' Spells registry-to-catalog report\n");
-        text.append("catalog ").append(catalog.catalogVersion()).append(", identity ").append(catalog.identityDigest()).append('\n');
-        for (ImportedGlyphCatalog.SourceReport report : catalog.sources())
-            text.append("source ").append(report.name()).append(": ").append(report.spells()).append(" spells, ").append(report.glyphs())
-                .append(" glyphs").append(report.errors().isEmpty() ? "" : " " + report.errors()).append('\n');
-        List<String> missing = com.otectus.arsnspells.glyph.GlyphIdentityRecord.lastMissing();
-        text.append("identities this world used that are not registered now: ").append(missing.size())
-            .append(missing.isEmpty() ? "" : " (first " + missing.get(0) + ")").append('\n');
-        text.append("live readiness ").append(GlyphBehavior.live().readiness()).append(", generation ").append(GlyphBehavior.generation()).append('\n');
-        counts.forEach((status, count) -> text.append(status).append(": ").append(count).append('\n'));
-        text.append('\n');
-        for (Row row : rows) text.append(row.id()).append(" | ").append(row.provider()).append(" | ").append(row.status()).append(" | ").append(row.detail()).append('\n');
-        Path file = source.getServer().getServerDirectory().toPath().resolve("ars_n_spells/reports/glyph-catalog-report.txt");
-        String written;
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, text.toString(), StandardCharsets.UTF_8);
-            written = file.toString();
-        } catch (java.io.IOException failure) {
-            written = "not written: " + failure.getMessage();
+            List<Row> rows = rows();
+            java.util.Map<String, Integer> counts = new java.util.TreeMap<>();
+            for (Row row : rows) counts.merge(row.status(), 1, Integer::sum);
+            ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
+            StringBuilder text = new StringBuilder("# Ars 'n' Spells registry-to-catalog report\n");
+            text.append("catalog ").append(catalog.catalogVersion()).append(", identity ").append(catalog.identityDigest()).append('\n');
+            for (ImportedGlyphCatalog.SourceReport report : catalog.sources())
+                text.append("source ").append(report.name()).append(": ").append(report.spells()).append(" spells, ").append(report.glyphs())
+                    .append(" glyphs").append(report.errors().isEmpty() ? "" : " " + report.errors()).append('\n');
+            List<String> missing = com.otectus.arsnspells.glyph.GlyphIdentityRecord.lastMissing();
+            text.append("identities this world used that are not registered now: ").append(missing.size())
+                .append(missing.isEmpty() ? "" : " (first " + missing.get(0) + ")").append('\n');
+            text.append("live readiness ").append(GlyphBehavior.live().readiness()).append(", generation ").append(GlyphBehavior.generation()).append('\n');
+            counts.forEach((status, count) -> text.append(status).append(": ").append(count).append('\n'));
+            text.append('\n');
+            for (Row row : rows) text.append(row.id()).append(" | ").append(row.provider()).append(" | ").append(row.status()).append(" | ").append(row.detail()).append('\n');
+            Path file = source.getServer().getServerDirectory().toPath().resolve("ars_n_spells/reports/glyph-catalog-report.txt");
+            String written;
+            try {
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, text.toString(), StandardCharsets.UTF_8);
+                written = file.toString();
+            } catch (java.io.IOException failure) {
+                LOGGER.warn("Failed to write glyph catalog report to {}", file, failure);
+                written = "not written: " + describeFailure(failure);
+            }
+            String path = written;
+            source.sendSuccess(() -> Component.translatable("commands.ans.glyph.report.summary", rows.size(), counts.toString(), path), false);
+            rows.stream().filter(row -> !row.status().equals("supported") && !row.status().equals("excluded")).limit(LISTED_LINES)
+                .forEach(row -> source.sendSuccess(() -> Component.literal("  " + row.id() + ": " + row.status() + " - " + row.detail()), false));
+            return rows.size();
+        } catch (Exception | LinkageError failure) {
+            LOGGER.error("Failed to generate glyph catalog report", failure);
+            source.sendFailure(Component.literal("Failed to generate glyph catalog report: " + describeFailure(failure)));
+            return 0;
         }
-        String path = written;
-        source.sendSuccess(() -> Component.translatable("commands.ans.glyph.report.summary", rows.size(), counts.toString(), path), false);
-        rows.stream().filter(row -> !row.status().equals("supported") && !row.status().equals("excluded")).limit(LISTED_LINES)
-            .forEach(row -> source.sendSuccess(() -> Component.literal("  " + row.id() + ": " + row.status() + " - " + row.detail()), false));
-        return rows.size();
     }
 
     private static int explain(CommandContext<CommandSourceStack> context, ResourceLocation spell, int level) {
@@ -143,17 +161,24 @@ public final class GlyphReportCommands {
         ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
         List<ImportedGlyphDefinition> levels = catalog.levelsOf(spell);
         if (levels.isEmpty()) {
+            var restricted = catalog.restricted(spell);
+            if (restricted.isPresent()) {
+                ImportedGlyphCatalog.RestrictedSpell entry = restricted.get();
+                line(source, "catalog: restricted (" + entry.reason() + "), source " + entry.source()
+                    + " (no glyph identities registered)");
+                return 1;
+            }
             source.sendFailure(Component.translatable("commands.ans.glyph.coverage.unknown", spell.toString()));
             return 0;
         }
         ImportedGlyphDefinition first = levels.get(0);
         LiveSpellFacts facts = GlyphBehavior.facts(first);
         GlyphMappingSnapshot mappings = GlyphMappingSnapshot.current();
-        line(source, "catalog: " + first.status().id() + ", registered 1-" + levels.size() + ", default max " + first.maxLevel()
+        line(source, "catalog: " + first.status().id() + ", registered " + first.minLevel() + "-" + first.registeredMax() + ", default max " + first.maxLevel()
             + ", school " + first.school() + ", learning " + first.requiresLearning() + ", adapter " + first.family().adapterId()
             + ", source " + first.source());
         line(source, "effective (Iron's, " + GlyphBehavior.live().readiness().name().toLowerCase(Locale.ROOT) + "): registered "
-            + facts.registered() + ", enabled " + facts.enabled() + ", max " + facts.maxLevel() + ", school " + facts.school()
+            + facts.registered() + ", enabled " + facts.enabled() + ", live range " + facts.minLevel() + "-" + facts.maxLevel() + ", school " + facts.school()
             + ", learning " + facts.requiresLearning());
         line(source, "datapack: " + (mappings.selfOnly(spell) ? "Self only; " : "") + "generation " + mappings.generation()
             + ", behaviour generation " + GlyphBehavior.generation() + ", digest " + GlyphBehavior.digest().substring(0, 16));
@@ -169,7 +194,7 @@ public final class GlyphReportCommands {
                 + " Source, " + terms.catalystCount() + " x " + terms.catalystTag() + ", " + terms.durationTicks() + " ticks"
                 + (refusal == null ? "" : ", datapack: " + refusal));
         }
-        if (level > levels.size()) line(source, "  level " + level + " is not registered: a catalog that reserves it, and a restart, are needed");
+        if (level > 0 && (level < first.minLevel() || level > first.registeredMax())) line(source, "  level " + level + " is not registered: a catalog that reserves it, and a restart, are needed");
         return levels.size();
     }
 
@@ -189,9 +214,9 @@ public final class GlyphReportCommands {
 
     private static int validate(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        List<GlyphMappingSnapshot.Source> sources = ImportedGlyphReloadListener.readSources(source.getServer().getResourceManager());
-        GlyphMappingSnapshot candidate = GlyphMappingSnapshot.build(sources, ImportedGlyphCatalog.get(), -1);
-        source.sendSuccess(() -> Component.translatable("commands.ans.glyph.validate.summary", sources.size(),
+        var report = ImportedGlyphReloadListener.validate(source.getServer().getResourceManager());
+        GlyphMappingSnapshot candidate = report.snapshot();
+        source.sendSuccess(() -> Component.translatable("commands.ans.glyph.validate.summary", report.files(),
             candidate.winners().size(), candidate.errors().size(), candidate.failedClosed().size()), false);
         candidate.errors().stream().limit(LISTED_LINES).forEach(error -> line(source, "  " + error));
         return candidate.errors().isEmpty() ? 1 : 0;
@@ -204,15 +229,37 @@ public final class GlyphReportCommands {
             return 0;
         }
         Path file = source.getServer().getServerDirectory().toPath().resolve("ars_n_spells/reports/glyph-inventory.json");
+        IronGlyphBridge.InventoryExport export;
         try {
+            export = IronGlyphBridges.get().exportInventory();
             Files.createDirectories(file.getParent());
-            Files.writeString(file, com.otectus.arsnspells.compat.irons.glyph.IronsSpellInventory.toJson(), StandardCharsets.UTF_8);
-        } catch (java.io.IOException failure) {
-            source.sendFailure(Component.literal(failure.getMessage()));
+            Files.writeString(file, export.json(), StandardCharsets.UTF_8);
+        } catch (Exception | LinkageError failure) {
+            LOGGER.error("Failed to export native spell inventory to {}", file, failure);
+            source.sendFailure(Component.literal("Failed to export native spell inventory: " + describeFailure(failure)));
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("commands.ans.glyph.inventory.written", file.toString()), false);
+        String issues = formatExportIssues(export.warnings().size(), export.skipped().size());
+        if (!issues.isEmpty()) {
+            source.sendSuccess(() -> Component.literal(issues).withStyle(ChatFormatting.YELLOW), false);
+        }
         return 1;
+    }
+
+    static String describeFailure(Throwable failure) {
+        if (failure == null) return "Unknown error (see latest.log)";
+        String message = failure.getMessage();
+        if (message == null || message.isBlank()) {
+            return failure.getClass().getSimpleName() + " (see latest.log)";
+        }
+        return failure.getClass().getSimpleName() + ": " + message + " (see latest.log)";
+    }
+
+    static String formatExportIssues(int warnings, int skipped) {
+        if (warnings <= 0 && skipped <= 0) return "";
+        return "Inventory export completed with " + warnings + " warning(s) and " + skipped
+            + " skipped spell(s); check latest.log for details.";
     }
 
     private static void line(CommandSourceStack source, String text) {

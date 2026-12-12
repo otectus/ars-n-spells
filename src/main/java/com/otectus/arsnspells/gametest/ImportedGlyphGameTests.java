@@ -18,6 +18,7 @@ import com.otectus.arsnspells.glyph.ImportedGlyphKey;
 import com.otectus.arsnspells.glyph.ImportedGlyphRegistrar;
 import com.otectus.arsnspells.glyph.ImportedIronEffect;
 import com.otectus.arsnspells.util.ArsSpellIntegrity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -27,6 +28,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -49,6 +51,42 @@ public final class ImportedGlyphGameTests {
     private static final String FIREBALL = "irons_spellbooks:fireball";
 
     // ---- Identity and dormancy (every profile) --------------------------------------------
+
+    @GameTest(template = "platform", batch = "ans_review_protection")
+    public static void ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = TouchRegressionGameTests.aimingPlayer(helper, "claim_touch_dig");
+        player.setGameMode(GameType.SURVIVAL);
+        TouchRegressionGameTests.fundArs(player);
+        BlockPos block = TouchRegressionGameTests.dirtInFront(helper);
+        TouchRegressionGameTests.aimAt(player, Vec3.atCenterOf(helper.absolutePos(block)));
+        Spell spell = new Spell(MethodTouch.INSTANCE, glyph("irons_spellbooks:touch_dig", 1));
+        var pos = helper.absolutePos(block);
+        int[] policyCalls = {0};
+        java.util.function.Consumer<net.minecraftforge.event.level.BlockEvent.BreakEvent> claim = event -> {
+            if (event.getPos().equals(pos)) {
+                helper.assertTrue(event.getPlayer() == player, "the native permission event must name the original caster");
+                policyCalls[0]++;
+                event.setCanceled(true);
+            }
+        };
+        var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+        bus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.event.level.BlockEvent.BreakEvent.class, claim);
+        try {
+            cast(helper, player, spell);
+        } finally {
+            bus.unregister(claim);
+        }
+        helper.assertTrue(policyCalls[0] == 1, "Touch Dig must make one native permission check");
+        helper.assertBlockPresent(Blocks.DIRT, block);
+        ServerPlayer permitted = TouchRegressionGameTests.aimingPlayer(helper, "allow_touch_dig");
+        permitted.setGameMode(GameType.SURVIVAL);
+        TouchRegressionGameTests.fundArs(permitted);
+        TouchRegressionGameTests.aimAt(permitted, Vec3.atCenterOf(pos));
+        cast(helper, permitted, spell);
+        helper.assertBlockPresent(Blocks.AIR, block);
+        helper.succeed();
+    }
 
     @GameTest(template = "platform")
     public static void registration_everyCatalogGlyphIsAnArsPartWithAnItem(GameTestHelper helper) {
@@ -329,6 +367,13 @@ public final class ImportedGlyphGameTests {
         java.util.List<String> missing = new java.util.ArrayList<>();
         java.util.Map<ResourceLocation, Integer> live = IronsGlyphTestSupport.playerSpells();
         for (var entry : live.entrySet()) {
+            if ("aces_spell_utils".equals(entry.getKey().getNamespace())) continue;
+            if (ImportedGlyphCatalog.get().restricted(entry.getKey()).isPresent()) {
+                if (!ImportedGlyphCatalog.get().levelsOf(entry.getKey()).isEmpty()) {
+                    missing.add(entry.getKey() + " is restricted upstream but also registered player glyphs");
+                }
+                continue;
+            }
             var levels = ImportedGlyphCatalog.get().levelsOf(entry.getKey());
             if (levels.size() < entry.getValue()) missing.add(entry.getKey() + " has " + levels.size() + " of " + entry.getValue() + " levels");
             if (levels.size() < 10) missing.add(entry.getKey() + " reserves only " + levels.size() + " levels, not the level-10 envelope");

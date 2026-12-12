@@ -154,73 +154,72 @@ public final class GlyphAdmission {
             new GlyphInvocationBudget(AnsConfig.MAX_FOREIGN_EMISSIONS_PER_CAST.get(), AnsConfig.MAX_FOREIGN_EMISSIONS_CEILING));
         List<CastAttempt> reserved = new ArrayList<>();
         var access = CastLedger.forPlayer(serverPlayer);
-        for (Found f : found) {
-            ImportedGlyphDefinition definition = f.effect().definition();
-            int level = augmentedLevel(context.getSpell(), f.index(), definition, serverPlayer);
-            // The one evaluation of Iron's level modifiers for this occurrence (see Occurrence#nativeLevel).
-            int nativeLevel = bridge.levelFor(definition.spell(), level, serverPlayer);
-            GlyphCastSession.Occurrence occurrence = new GlyphCastSession.Occurrence(f.index(), definition, level, nativeLevel);
-            session.occurrences.put(f.index(), occurrence);
-            boolean free = bridge.hasRecast(serverPlayer, definition.spell()) || bridge.creativeFree(serverPlayer);
-            double cost = free ? 0 : bridge.manaCost(definition.spell(), nativeLevel);
-            if (!Double.isFinite(cost)) {
-                release(reserved, access);
-                releaseLp(session, serverPlayer);
-                return refuse(serverPlayer, "message.ars_n_spells.glyph.dormant.spell_missing", f.effect().displayName());
-            }
-            // 3.4.1 review PAYMENT-01: the resource native casting would take from this caster now.
-            occurrence.route = free ? GlyphRoute.MANA : GlyphRoute.decide(serverPlayer);
-            // Audit ANS-001: every later execution must still be authorized for this route.
-            occurrence.admittedRoute = free ? null : occurrence.route;
-            if (occurrence.route == GlyphRoute.AURA_NATIVE) {
-                if (!GlyphRoute.auraProviderServices(serverPlayer)) {
-                    // A ring only in #ars_n_spells:virtue_rings: Covenant checks its own item and would
-                    // charge nothing, so the native delegation is refused rather than marked paid.
-                    release(reserved, access);
-                    releaseLp(session, serverPlayer);
-                    return refuse(serverPlayer, "message.ars_n_spells.glyph.refused.aura_unsupported", f.effect().displayName());
+        boolean accepted = false;
+        try {
+            for (Found f : found) {
+                ImportedGlyphDefinition definition = f.effect().definition();
+                int level = augmentedLevel(context.getSpell(), f.index(), definition, serverPlayer);
+                // The one evaluation of Iron's level modifiers for this occurrence (see Occurrence#nativeLevel).
+                int nativeLevel = bridge.levelFor(definition.spell(), level, serverPlayer);
+                GlyphCastSession.Occurrence occurrence = new GlyphCastSession.Occurrence(f.index(), definition, level, nativeLevel);
+                session.occurrences.put(f.index(), occurrence);
+                boolean free = bridge.hasRecast(serverPlayer, definition.spell()) || bridge.creativeFree(serverPlayer);
+                double cost = free ? 0 : bridge.manaCost(definition.spell(), nativeLevel);
+                if (!Double.isFinite(cost)) {
+                    return refuse(serverPlayer, "message.ars_n_spells.glyph.dormant.spell_missing", f.effect().displayName());
                 }
-                // Covenant takes the aura at Iron's pre-cast event; the execution then needs its receipt.
-                occurrence.quote = EmissionPayment.quote(serverPlayer, rules, 0);
-                continue;
-            }
-            if (occurrence.route == GlyphRoute.LP) {
-                Component lpRefusal = EmissionPayment.admitLp(serverPlayer, occurrence,
-                    bridge.lpCost(serverPlayer, definition.spell(), nativeLevel, cost), f.effect().displayName());
-                if (lpRefusal != null) {
-                    release(reserved, access);
-                    releaseLp(session, serverPlayer);
-                    return refuseWith(serverPlayer, lpRefusal);
-                }
-                if (occurrence.route == GlyphRoute.LP) {
+                // 3.4.1 review PAYMENT-01: the resource native casting would take from this caster now.
+                occurrence.route = free ? GlyphRoute.MANA : GlyphRoute.decide(serverPlayer);
+                // Audit ANS-001: every later execution must still be authorized for this route.
+                occurrence.admittedRoute = free ? null : occurrence.route;
+                if (occurrence.route == GlyphRoute.AURA_NATIVE) {
+                    if (!GlyphRoute.auraProviderServices(serverPlayer)) {
+                        // A ring only in #ars_n_spells:virtue_rings: Covenant checks its own item and would
+                        // charge nothing, so the native delegation is refused rather than marked paid.
+                        return refuse(serverPlayer, "message.ars_n_spells.glyph.refused.aura_unsupported", f.effect().displayName());
+                    }
+                    // Covenant takes the aura at Iron's pre-cast event; the execution then needs its receipt.
                     occurrence.quote = EmissionPayment.quote(serverPlayer, rules, 0);
                     continue;
                 }
-                // The native fallback policy moved it to the mana route.
+                if (occurrence.route == GlyphRoute.LP) {
+                    Component lpRefusal = EmissionPayment.admitLp(serverPlayer, occurrence,
+                        bridge.lpCost(serverPlayer, definition.spell(), nativeLevel, cost), f.effect().displayName());
+                    if (lpRefusal != null) {
+                        return refuseWith(serverPlayer, lpRefusal);
+                    }
+                    if (occurrence.route == GlyphRoute.LP) {
+                        occurrence.quote = EmissionPayment.quote(serverPlayer, rules, 0);
+                        continue;
+                    }
+                    // The native fallback policy moved it to the mana route.
+                }
+                CostQuote quote = EmissionPayment.quote(serverPlayer, rules, cost);
+                occurrence.quote = quote;
+                if (quote.isFree()) continue;
+                CastAttempt attempt = CastLedger.open(serverPlayer.getUUID(), "glyph:" + session.id + "/" + f.index(), 0,
+                    quote, now, lifetime + 20);
+                reserved.add(attempt);
+                CastLedger.reserve(attempt, access);
+                if (!attempt.paymentAccepted()) {
+                    return refuseWith(serverPlayer, withManaOnlyNote(Component.translatable("message.ars_n_spells.glyph.refused.shortage",
+                        f.effect().displayName())));
+                }
+                occurrence.reservation = attempt;
             }
-            CostQuote quote = EmissionPayment.quote(serverPlayer, rules, cost);
-            occurrence.quote = quote;
-            if (quote.isFree()) continue;
-            CastAttempt attempt = CastLedger.open(serverPlayer.getUUID(), "glyph:" + session.id + "/" + f.index(), 0,
-                quote, now, lifetime + 20);
-            CastLedger.reserve(attempt, access);
-            if (!attempt.paymentAccepted()) {
-                CastLedger.fail(attempt, access);
-                release(reserved, access);
+            GlyphSessions.open(serverPlayer, session);
+            GlyphSessions.stamp(context, session);
+            accepted = true;
+            return true;
+        } catch (RuntimeException | LinkageError failure) {
+            LOGGER.warn("[Glyph] admission failed after opening {} payment attempt(s)", reserved.size(), failure);
+            return refuse(serverPlayer, "message.ars_n_spells.cast.payment_failed");
+        } finally {
+            if (!accepted) {
+                for (CastAttempt attempt : reserved) CastLedger.cancel(attempt, access);
                 releaseLp(session, serverPlayer);
-                return refuseWith(serverPlayer, withManaOnlyNote(Component.translatable("message.ars_n_spells.glyph.refused.shortage",
-                    f.effect().displayName())));
             }
-            occurrence.reservation = attempt;
-            reserved.add(attempt);
         }
-        GlyphSessions.open(serverPlayer, session);
-        GlyphSessions.stamp(context, session);
-        return true;
-    }
-
-    private static void release(List<CastAttempt> reserved, com.otectus.arsnspells.contract.ResourceAccess access) {
-        for (CastAttempt attempt : reserved) CastLedger.cancel(attempt, access);
     }
 
     /**

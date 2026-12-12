@@ -8,11 +8,12 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 | | |
 |---|---|
+| Loader | forge-1.20.1 |
 | Minecraft | 1.20.1 |
 | Forge | 47.4.10 |
 | Java | 17 |
 | Gradle | 8.4 |
-| ForgeGradle | [6.0,6.2) |
+| ForgeGradle | 6.0.54 |
 | Mappings | official 1.20.1 |
 | Parchment plugin | no |
 | Mixins | yes |
@@ -26,44 +27,47 @@ com.otectus.arsnspells.affinity                      3 files
 com.otectus.arsnspells.augmentation                  2 files
 com.otectus.arsnspells.block                         4 files
 com.otectus.arsnspells.bridge                        16 files
-com.otectus.arsnspells.casting                       12 files
-com.otectus.arsnspells.client                        13 files
+com.otectus.arsnspells.casting                       15 files
+com.otectus.arsnspells.client                        15 files
+com.otectus.arsnspells.client.glyph                  10 files
+com.otectus.arsnspells.client.glyph.forge            6 files
 com.otectus.arsnspells.client.icons                  4 files
 com.otectus.arsnspells.client.jei                    1 file
 com.otectus.arsnspells.client.model                  1 file
-com.otectus.arsnspells.client.screen                 12 files
+com.otectus.arsnspells.client.screen                 13 files
 com.otectus.arsnspells.combat                        4 files
-com.otectus.arsnspells.commands                      5 files
-com.otectus.arsnspells.compat                        9 files
+com.otectus.arsnspells.commands                      6 files
+com.otectus.arsnspells.compat                        10 files
 com.otectus.arsnspells.compat.curios                 2 files
-com.otectus.arsnspells.compat.irons.glyph            7 files
-com.otectus.arsnspells.compat.irons_spells           1 file
+com.otectus.arsnspells.compat.irons.glyph            9 files
+com.otectus.arsnspells.compat.irons_spells           2 files
 com.otectus.arsnspells.compat.jei                    3 files
-com.otectus.arsnspells.config                        4 files
+com.otectus.arsnspells.config                        11 files
 com.otectus.arsnspells.contract                      28 files
 com.otectus.arsnspells.cooldown                      4 files
 com.otectus.arsnspells.data                          8 files
 com.otectus.arsnspells.equipment                     3 files
 com.otectus.arsnspells.events                        21 files
-com.otectus.arsnspells.gametest                      44 files
-com.otectus.arsnspells.glyph                         22 files
-com.otectus.arsnspells.glyph.recipe                  3 files
+com.otectus.arsnspells.gametest                      72 files
+com.otectus.arsnspells.glyph                         35 files
+com.otectus.arsnspells.glyph.behavior                4 files
+com.otectus.arsnspells.glyph.recipe                  5 files
 com.otectus.arsnspells.icons                         1 file
-com.otectus.arsnspells.inscription                   4 files
+com.otectus.arsnspells.inscription                   5 files
 com.otectus.arsnspells.loot                          1 file
 com.otectus.arsnspells.menu                          2 files
 com.otectus.arsnspells.mixin                         1 file
-com.otectus.arsnspells.mixin.ars                     8 files
+com.otectus.arsnspells.mixin.ars                     13 files
 com.otectus.arsnspells.mixin.covenant                1 file
-com.otectus.arsnspells.mixin.gametest                1 file
-com.otectus.arsnspells.mixin.irons                   15 files
-com.otectus.arsnspells.mixin.sanctified              2 files
-com.otectus.arsnspells.network                       21 files
+com.otectus.arsnspells.mixin.gametest                3 files
+com.otectus.arsnspells.mixin.irons                   18 files
+com.otectus.arsnspells.mixin.sanctified              3 files
+com.otectus.arsnspells.network                       25 files
 com.otectus.arsnspells.progression                   1 file
 com.otectus.arsnspells.registry                      8 files
 com.otectus.arsnspells.rituals                       12 files
 com.otectus.arsnspells.spell                         17 files
-com.otectus.arsnspells.spell.irons                   9 files
+com.otectus.arsnspells.spell.irons                   11 files
 com.otectus.arsnspells.spell.target                  4 files
 com.otectus.arsnspells.util                          16 files
 ```
@@ -145,15 +149,16 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
 
+
 ## Current focus
 
-3.4.3 (Forge 1.20.1), released 2026-11-27 and tagged `v3.4.3`: a missed projectile no longer locks its Iron's glyph. It also ships the never-published 3.4.1 and 3.4.2; 3.4.2 is the remediation of the 2026-11-17 audit (ANS-001 to ANS-015). Evidence in `docs/3.4.3/testing.md`; the config reference is still `docs/3.4.2/config-reference.md`, since 3.4.3 changed no setting. `update.json` names 3.4.3 for both loaders.
+3.4.5 across both Forge 1.20.1 and NeoForge 1.21.1: `/ans glyph inventory export` and `IronsSpellInventory` hardening, dedicated Iron's addon integrations (`8` addons on Forge 1.20.1, `9` addons on NeoForge 1.21.1), and single-jar `ars_n_spells/bundled_catalogs/` packaging (auto-activated by addon mod presence + opt-in `irons_envelope_15` via `config/ars_n_spells/bundled_catalogs.json`, zero companion `ans_catalog_*.jar` mods needed). `update.json` names `3.4.5` for both `1.20.1` and `1.21.1` (protocols `11` and `13`, unchanged). Config reference: `docs/CONFIGURATION.md`.
 
 ## Roadmap
 
-- [ ] Manual survival playthrough and a dedicated-server session with a remote client (see `docs/3.4.0/testing.md`, open gaps).
-- [ ] Iron's addon spells in a later catalog (`docs/3.4.0/adapter-authoring.md`).
-- [x] Port the 3.4.2 and 3.4.3 fixes to the NeoForge 1.21.1 branch (`docs/3.4.2/testing.md`, `docs/3.4.3/testing.md`).
+- [ ] Manual survival playthrough and a dedicated-server session with a remote client (see `docs/COMPATIBILITY.md` and `CHANGELOG.md`).
+- [x] Dedicated Iron's addon glyph catalogs merged optionally into the single main jar (`docs/PACK_AUTHORS.md#built-in-optional--custom-addon-catalogs`).
+- [x] Port the 3.4.2, 3.4.3, 3.4.4, and 3.4.5 fixes to the NeoForge 1.21.1 branch (`port/neoforge-1.21.1`).
 
 ## Decisions
 
@@ -169,5 +174,5 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 ## Known issues
 
-- GameTests that write the SERVER config (`ans_mana_config`, `ans_school_disabled`, `ans_glyph_modes`) and the ritual stray-item test fail intermittently under Forge's asynchronous config reload or timing; each passed on rerun. Recorded per run in `docs/3.4.0/testing.md`. Since 3.4.2, GameTest runs also stop the watchers on Iron's and Ars Nouveau's server configs (`TestConfig.NativeWatchers`).
+- GameTests that write the SERVER config (`ans_mana_config`, `ans_school_disabled`, `ans_glyph_modes`) and the ritual stray-item test fail intermittently under Forge's asynchronous config reload or timing; each passed on rerun. Since 3.4.2, GameTest runs also stop the watchers on Iron's and Ars Nouveau's server configs (`TestConfig.NativeWatchers`).
 - Imported glyphs with Iron's recast stages are handled by Iron's own recast bookkeeping but not exercised by an imported-glyph GameTest.

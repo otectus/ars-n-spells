@@ -1,7 +1,9 @@
 package com.otectus.arsnspells.glyph.behavior;
 
 import com.otectus.arsnspells.glyph.ImportedGlyphCatalog;
+import com.otectus.arsnspells.glyph.recipe.GlyphMappingSnapshot;
 import com.otectus.arsnspells.glyph.recipe.ViewerRecipeSet;
+import com.otectus.arsnspells.network.GlyphPublication;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -95,24 +98,35 @@ class SnapshotPublicationTest {
     }
 
     @Test
-    void aViewerSetChangesNothingOnUnchangedRefreshesAndStaysBounded() {
-        ViewerRecipeSet<String[]> set = new ViewerRecipeSet<>(recipe -> recipe[0]);
-        assertEquals(10, set.next(recipes("a")).add().size());
-        for (int i = 0; i < 100; i++) assertFalse(set.next(recipes("a")).changes(), "an unchanged refresh changes nothing");
-        assertEquals(10, set.retained());
-        for (int i = 0; i < 50; i++) {
-            var plan = set.next(recipes(i % 2 == 0 ? "b" : "a"));
-            assertTrue(plan.changes());
-            if (i >= 2) assertTrue(plan.add().isEmpty(), "a recurring state is unhidden, never added again");
-        }
-        assertEquals(20, set.retained(), "two alternating states retain two sets of objects, no more");
-        set.clear();
-        assertEquals(10, set.next(recipes("a")).add().size(), "a new runtime is given every recipe again");
+    void publicationPreflightRejectsLargePolicyBeforeItCanBePublished() {
+        List<ResourceLocation> ids = new ArrayList<>();
+        for (int i = 0; i < 4096; i++) ids.add(new ResourceLocation("test", "spell/" + i + "/" + "x".repeat(244)));
+        assertTrue(GlyphPublication.canEncodeMappings(policyWith(ids.subList(0, 4000))));
+        assertFalse(GlyphPublication.canEncodeMappings(policyWith(ids)));
+        assertTrue(GlyphPublication.canEncodeMappings(GlyphMappingSnapshot.defaults()));
     }
 
-    private static List<String[]> recipes(String terms) {
-        List<String[]> out = new ArrayList<>();
-        for (int i = 0; i < 10; i++) out.add(new String[]{"glyph" + i + "|" + terms});
-        return out;
+    private static GlyphMappingSnapshot policyWith(List<ResourceLocation> spells) {
+        return GlyphMappingSnapshot.fromClientView(new GlyphMappingSnapshot.ClientView(
+            GlyphMappingSnapshot.DEFAULT_TIERS, Map.of(), List.of(), spells, List.of(), List.of(), List.of(),
+            "0".repeat(64), 1));
     }
+
+    @Test
+    void viewerRetainsOnlyCurrentRecipesAndRetriesFailedBuilds() {
+        ViewerRecipeSet<String> set = new ViewerRecipeSet<>();
+        List<String> first = set.current(() -> List.of("a"));
+        assertSame(first, set.current(() -> List.of("ignored")));
+        for (int i = 0; i < 65; i++) {
+            String recipe = "changed terms " + i;
+            set.invalidate();
+            assertEquals(List.of(recipe), set.current(() -> List.of(recipe)));
+            assertEquals(1, set.retained());
+        }
+        set.invalidate();
+        assertThrows(IllegalStateException.class, () -> set.current(() -> { throw new IllegalStateException("test"); }));
+        assertEquals(0, set.retained());
+        assertEquals(List.of("recovered"), set.current(() -> List.of("recovered")));
+    }
+
 }

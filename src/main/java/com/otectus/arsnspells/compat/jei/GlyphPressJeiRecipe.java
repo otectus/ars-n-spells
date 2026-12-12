@@ -59,17 +59,6 @@ public final class GlyphPressJeiRecipe {
         return definition.glyphId();
     }
 
-    /**
-     * What makes two entries the same conversion for the viewer: every material input (3.4.1 review
-     * VIEW-01): the glyph, its tier and terms, and the catalyst tag's resolved members. A tag reload that
-     * swaps a member is a different recipe, so the viewer stops offering the old item.
-     */
-    String key() {
-        StringBuilder members = new StringBuilder();
-        for (ItemStack catalyst : catalysts) members.append(BuiltInRegistries.ITEM.getKey(catalyst.getItem())).append('x').append(catalyst.getCount()).append(',');
-        return definition.glyphId() + "|" + tier + "|" + terms + "|" + members;
-    }
-
     public static List<GlyphPressJeiRecipe> build() {
         IronGlyphBridge bridge = IronGlyphBridges.get();
         if (!bridge.present() || ModItemsRegistry.blankGlyphPlate() == null) return List.of();

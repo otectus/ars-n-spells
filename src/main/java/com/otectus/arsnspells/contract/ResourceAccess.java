@@ -24,6 +24,9 @@ public interface ResourceAccess {
     /** Native representable subtraction; float-backed adapters override this operation. */
     default double expectedAfterDebit(double before, double amount) { return before - amount; }
 
+    /** Whether the recipient and provider are available for a compensation write. */
+    default boolean canCredit(UUID player, ResourceUnit unit) { return true; }
+
     default ResourceMovement observeDebit(UUID player, ResourceUnit unit, double amount) {
         return ResourceMovement.observe(amount, () -> current(player, unit), () -> debit(player, unit, amount));
     }

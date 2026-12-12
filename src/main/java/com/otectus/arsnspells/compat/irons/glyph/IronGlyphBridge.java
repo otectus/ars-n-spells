@@ -119,6 +119,12 @@ public interface IronGlyphBridge {
     /** The loaded native spell registry, sorted by id; empty when Iron's is absent. */
     java.util.List<NativeSpell> nativeSpells();
 
+    /** Serialized native spell inventory plus any per-spell warnings or skips encountered during reading. */
+    record InventoryExport(String json, java.util.List<String> warnings, java.util.List<String> skipped) {}
+
+    /** Export the loaded native spell registry as JSON with per-spell diagnostics. */
+    InventoryExport exportInventory();
+
     /** {@code finalLevel}: the level Iron's cast event settled on, when an effect ran; -1 otherwise. */
     record InvocationOutcome(Status status, String reasonKey, int finalLevel) {
         public InvocationOutcome(Status status, String reasonKey) {

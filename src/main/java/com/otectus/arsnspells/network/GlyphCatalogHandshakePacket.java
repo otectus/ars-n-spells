@@ -20,7 +20,7 @@ public record GlyphCatalogHandshakePacket(String identityDigest, String catalogV
 
     public static GlyphCatalogHandshakePacket current() {
         ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
-        return new GlyphCatalogHandshakePacket(catalog.identityDigest(), catalog.catalogVersion(), catalog.size());
+        return new GlyphCatalogHandshakePacket(catalog.executionDigest(), catalog.catalogVersion(), catalog.size());
     }
 
     public void toBytes(FriendlyByteBuf buffer) {

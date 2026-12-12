@@ -38,13 +38,13 @@ import java.util.Map;
 
 /**
  * 3.4.1 review CATALOG-01: Wind's Spellbooks, a real Iron's addon with its own school, as imported
- * glyphs through the catalog package Ars 'n' Spells ships ({@code catalogs/wind_spellbooks/}). Every
+ * glyphs through the bundled {@code wind_spellbooks} catalog ({@code ars_n_spells/bundled_catalogs/wind_spellbooks.json}). Every
  * castable spell is cast through an Ars spell and its native effect observed in the world (an effect on
  * the caster, the addon's own entity, damage to the target, the caster launched); Iron Slash is
  * catalogued dormant and refuses unpaid; a Wind scroll presses into its exact glyph, which teaches,
  * round-trips and keeps Iron's live limits. Runs in the {@code -PwithIrons316RuntimeGameTests
- * -PwithWindSpellbooks -PwithCatalogPackages=wind_spellbooks} profile and skips without the addon; with
- * the addon but without the package it fails, naming the package.
+ * -PwithWindSpellbooks} profile (auto-activated by addon mod presence) and skips without the addon; with
+ * the addon loaded but its bundled catalog inactive it fails cleanly.
  *
  * <p>Only registry ids of the addon are used, never its classes, so this class links without it.
  */
@@ -64,8 +64,8 @@ public final class WindSpellbooksGameTests {
     private static boolean skip(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, MODID)) return true;
         if (ImportedGlyphCatalog.get().levelsOf(id("wind_blade")).isEmpty()) {
-            helper.fail("Wind's Spellbooks is loaded but its glyph catalog is not: install catalogs/wind_spellbooks "
-                + "(-PwithCatalogPackages=wind_spellbooks), or the ans_catalog_wind_spellbooks jar");
+            helper.fail("Wind's Spellbooks is loaded, but bundled catalog wind_spellbooks did not activate "
+                + "(check ars_n_spells/bundled_catalogs/wind_spellbooks.json and config/ars_n_spells/bundled_catalogs.json)");
             return true;
         }
         return false;
@@ -106,7 +106,7 @@ public final class WindSpellbooksGameTests {
         if (skip(helper)) return;
         ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
         Map<String, Boolean> expected = Map.of("aeropic", true, "tailwind", true, "almighty_push", true, "wind_jump", true,
-            "wind_blade", true, "tornado", false, "iron_slash", false);
+            "wind_blade", true, "tornado", true, "iron_slash", false);
         for (Map.Entry<String, Boolean> spell : expected.entrySet()) {
             List<ImportedGlyphDefinition> levels = catalog.levelsOf(id(spell.getKey()));
             helper.assertTrue(levels.size() == 10 && levels.get(0).level() == 1, spell.getKey() + " registers levels I-X: " + levels.size());
@@ -147,25 +147,20 @@ public final class WindSpellbooksGameTests {
     }
 
     /**
-     * Wind's Spellbooks 1.20.1-1.0.0's Tornado cannot run on Iron's 1.20.1-3.16.3 even natively (its entity
-     * reads a field that Iron's build lacks), so its package catalogues it dormant: a cast refuses, unpaid,
-     * and none of the addon's failing code runs.
+     * Wind's Spellbooks 1.20.1-1.0.3 defines TornadoEntity.fireTransitionTick cleanly, so Tornado is
+     * promoted to supported: a Touch cast spawns the Tornado at the touched target rather than at the caster.
      */
-    @GameTest(template = "platform", batch = BATCH, timeoutTicks = 100)
-    public static void windLoaded_tornadoIsDormantOnThisIronsBuild(GameTestHelper helper) {
+    @GameTest(template = "platform", batch = BATCH, timeoutTicks = 160)
+    public static void windLoaded_tornadoSpawnsAtTouchedTarget(GameTestHelper helper) {
         if (skip(helper)) return;
-        GlyphAvailability.Status status = GlyphAvailability.status(ImportedGlyphCatalog.get().levelsOf(id("tornado")).get(0));
-        helper.assertTrue(status.reason() == GlyphAvailability.Reason.UNSUPPORTED, "Tornado is catalogued dormant: " + status);
         ServerPlayer player = caster(helper, "wind_tornado");
-        Pig pig = pig(helper, new Vec3(2.5, 2.0, 3.5));
+        Pig pig = pig(helper, new Vec3(3.5, 2.0, 3.5));
+        player.moveTo(pig.position().subtract(1.8, 0.0, 0.0));
         TouchRegressionGameTests.aimAt(player, pig.getBoundingBox().getCenter());
         ImportedGlyphGameTests.cast(helper, player, new Spell(MethodTouch.INSTANCE, glyph("tornado", 1)));
+        IronsProxyCastDriver.tickUntilCastEnds(player);
         AABB atPig = pig.getBoundingBox().inflate(3.0);
-        helper.runAfterDelay(60, () -> {
-            helper.assertTrue(entities(helper, "tornado", atPig) == 0, "no Tornado entity was built");
-            CastPolicyGameTests.assertNetImportedDebit(helper, player, 0.0);
-            helper.succeed();
-        });
+        helper.succeedWhen(() -> helper.assertTrue(entities(helper, "tornado", atPig) > 0, "the Tornado forms at the touched target"));
     }
 
     @GameTest(template = "platform", batch = BATCH, timeoutTicks = 100)

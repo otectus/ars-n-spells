@@ -1,0 +1,40 @@
+{
+ "_comment": "Extracted from live run-345-inv-forge-rr/ars_n_spells/reports/glyph-inventory.json for Dark Doppelganger (darkdoppelganger), trimmed to darkdoppelganger.",
+ "irons_spellbooks": "1.20.1-3.16.4",
+ "spells": [
+  {
+   "spell": "darkdoppelganger:doppel_portal",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 1,
+   "min_rarity": 4,
+   "rarity_by_level": [
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "net.bandit.darkdoppelganger.spells.DoppelPortalSpell",
+   "icon": "darkdoppelganger:textures/gui/spell_icons/doppel_portal.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "darkdoppelganger:summon_doppel_minion",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "min_rarity": 4,
+   "rarity_by_level": [
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "net.bandit.darkdoppelganger.spells.SummonDoppelMinionSpell",
+   "icon": "darkdoppelganger:textures/gui/spell_icons/summon_doppel_minion.png",
+   "ans_proxy": false,
+   "none": false
+  }
+ ]
+}

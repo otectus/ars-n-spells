@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Deeper and Darker: Spellbooks (darkermagic): 4 supported, 0 dormant, 0 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_darkermagic",
+ "mod_version": "3.4.5",
+ "name": "darkermagic",
+ "namespaces": [
+  "darkermagic"
+ ],
+ "strict": true,
+ "when_mod_loaded": "darkermagic",
+ "verified_mod_versions": ["1.4.0-1.20.1"]
+}

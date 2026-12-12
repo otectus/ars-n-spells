@@ -5,6 +5,10 @@ import com.otectus.arsnspells.bridge.ModeChangeCleanup;
 import com.otectus.arsnspells.network.PacketHandler;
 import com.otectus.arsnspells.network.SettingsSyncPacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.event.TickEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -136,14 +140,34 @@ public final class AnsSettingsService {
             PacketHandler.sendToClient(new SettingsSyncPacket(snapshotFor(player, null)), player);
     }
 
-    /**
-     * A config file edit or reload: the values are already loaded; make everything else follow and tell clients.
-     * Forge only sends SERVER configs at login, so this broadcast is how a connected remote client learns a
-     * changed presentation policy (audit ANS-007: the snapshot carries it).
-     */
+    private static final SettingsReloadQueue<MinecraftServer> RELOADS = new SettingsReloadQueue<>();
+
+    /** Coalesce file watcher notifications until the live server's next tick. */
     public static void onFileReloaded() {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
-        server.execute(() -> broadcast(server));
+        RELOADS.request(ServerLifecycleHooks.getCurrentServer());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onServerStarted(ServerStartedEvent event) {
+        RELOADS.start(event.getServer());
+        BridgeManager.refreshMode();
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onServerStopping(ServerStoppingEvent event) {
+        RELOADS.stop(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void afterTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        MinecraftServer server = event.getServer();
+        if (!RELOADS.poll(server)) return;
+        try {
+            refresh();
+            broadcast(server);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Failed to apply Ars 'n' Spells settings from the server config", failure);
+        }
     }
 }

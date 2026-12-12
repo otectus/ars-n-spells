@@ -1,0 +1,341 @@
+{
+ "_comment": "Extracted from live run-345-inv-forge-rr/ars_n_spells/reports/glyph-inventory.json for GTBC's Geomancy Plus (gtbcs_geomancy_plus), trimmed to gtbcs_geomancy_plus.",
+ "irons_spellbooks": "1.20.1-3.16.4",
+ "spells": [
+  {
+   "spell": "gtbcs_geomancy_plus:chunker",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "min_rarity": 1,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.ChunkerSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/chunker.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:crystalline_conduit",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 4,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.CrystallineConduitSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/crystalline_conduit.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:dripstone_bolt",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "min_rarity": 0,
+   "rarity_by_level": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.DripstoneBoltSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/dripstone_bolt.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:eroding_boulder",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "min_rarity": 1,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.ErodingBoulderSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/eroding_boulder.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:fissure",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "min_rarity": 1,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.FissureSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/fissure.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:geo_conductor",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.GeoConductorSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/geo_conductor.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:petrivise",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.PetriviseSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/petrivise.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:pillar_of_the_resounding_earth",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.PillarOfTheResoundingEarthSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/pillar_of_the_resounding_earth.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:seismic_surf",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "min_rarity": 0,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.SeismicSurfSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/seismic_surf.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:solar_beam",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.holy.SolarBeamSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/solar_beam.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:solar_chorus",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.holy.SolarChorusSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/solar_chorus.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:solar_storm",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "min_rarity": 1,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.holy.SolarStormSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/solar_storm.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:tremor_spike",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "min_rarity": 0,
+   "rarity_by_level": [
+    "COMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.TremorSpikeSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/tremor_spike.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:tremor_step",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "min_rarity": 0,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.TremorStepSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/tremor_step.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:weeping_cluster",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 4,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.WeepingClusterSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/weeping_cluster.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:weeping_wall",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "min_rarity": 0,
+   "rarity_by_level": [
+    "COMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "com.gametechbc.gtbcs_geomancy_plus.spells.geo.WeepingWallSpell",
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/weeping_wall.png",
+   "ans_proxy": false,
+   "none": false
+  }
+ ]
+}

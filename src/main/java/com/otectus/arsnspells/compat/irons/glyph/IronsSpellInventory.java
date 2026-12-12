@@ -1,14 +1,16 @@
 package com.otectus.arsnspells.compat.irons.glyph;
 
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastType;
+import io.redspace.ironsspellbooks.api.spells.SchoolType;
+import io.redspace.ironsspellbooks.api.spells.SpellRarity;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.registries.IForgeRegistry;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -29,53 +31,82 @@ public final class IronsSpellInventory {
                         String icon, boolean ansProxy, boolean none) {}
 
     public static List<Entry> loaded() {
-        List<Entry> entries = new ArrayList<>();
-        for (AbstractSpell spell : SpellRegistry.REGISTRY.get().getValues()) {
-            boolean none = spell == SpellRegistry.none();
-            boolean proxy = spell instanceof com.otectus.arsnspells.spell.irons.ArsCrossProxySpell;
-            List<String> rarities = new ArrayList<>();
-            int max = none ? 0 : spell.getMaxLevel();
-            int min = none ? 0 : Math.max(1, spell.getMinLevel());
-            // rarity_by_level[i] is level min + i, as on NeoForge and as the pack tool reads it (3.4.1 review
-            // CATALOG-02). Bounded: an extreme configured maximum must not become an extreme loop.
-            for (int level = Math.max(1, min); level <= Math.min(max, com.otectus.arsnspells.glyph.ImportedGlyphKey.MAX_LEVEL); level++)
-                rarities.add(spell.getRarity(level).name());
-            entries.add(new Entry(spell.getSpellResource().toString(),
-                none ? "" : spell.getSchoolType().getId().toString(),
-                spell.getCastType().name(), min, max, none ? 0 : spell.getMinRarity(), rarities,
-                !none && spell.requiresLearning(), !none && spell.isEnabled(), spell.getClass().getName(),
-                spell.getSpellIconResource().toString(), proxy, none));
+        SpellInventoryReader.Snapshot snapshot = SpellInventoryReader.readAll(probes());
+        List<Entry> entries = new ArrayList<>(snapshot.entries().size());
+        for (SpellInventoryReader.EntryData data : snapshot.entries()) {
+            entries.add(new Entry(data.spell(), data.school(), data.castType(), data.minLevel(), data.maxLevel(),
+                data.minRarity(), data.rarityByLevel(), data.requiresLearning(), data.enabled(), data.spellClass(),
+                data.icon(), data.ansProxy(), data.none()));
         }
-        entries.sort(Comparator.comparing(Entry::spell));
         return entries;
     }
 
     /** The loaded inventory as stable, sorted JSON, labelled with the Iron's build it came from. */
     public static String toJson() {
-        JsonObject root = new JsonObject();
-        root.addProperty("irons_spellbooks", ModList.get().getModContainerById("irons_spellbooks")
-            .map(c -> c.getModInfo().getVersion().toString()).orElse("absent"));
-        JsonArray spells = new JsonArray();
-        for (Entry e : loaded()) {
-            JsonObject o = new JsonObject();
-            o.addProperty("spell", e.spell());
-            o.addProperty("school", e.school());
-            o.addProperty("cast_type", e.castType());
-            o.addProperty("min_level", e.minLevel());
-            o.addProperty("max_level", e.maxLevel());
-            o.addProperty("min_rarity", e.minRarity());
-            JsonArray rarity = new JsonArray();
-            e.rarityByLevel().forEach(rarity::add);
-            o.add("rarity_by_level", rarity);
-            o.addProperty("requires_learning", e.requiresLearning());
-            o.addProperty("enabled", e.enabled());
-            o.addProperty("class", e.spellClass());
-            o.addProperty("icon", e.icon());
-            o.addProperty("ans_proxy", e.ansProxy());
-            o.addProperty("none", e.none());
-            spells.add(o);
+        return export().json();
+    }
+
+    /** Snapshot, serialized JSON, and any per-spell warnings or skips encountered during reading. */
+    public static IronGlyphBridge.InventoryExport export() {
+        SpellInventoryReader.Snapshot snapshot = SpellInventoryReader.readAll(probes());
+        String version = ModList.get().getModContainerById("irons_spellbooks")
+            .map(c -> c.getModInfo().getVersion().toString()).orElse("absent");
+        return new IronGlyphBridge.InventoryExport(snapshot.toJson(version), snapshot.warnings(), snapshot.skipped());
+    }
+
+    static List<SpellInventoryReader.SpellProbe> probes() {
+        IForgeRegistry<AbstractSpell> registry = SpellRegistry.REGISTRY.get();
+        if (registry == null) return List.of();
+        AbstractSpell noneSpell;
+        try {
+            noneSpell = SpellRegistry.none();
+        } catch (RuntimeException | LinkageError ignored) {
+            noneSpell = null;
         }
-        root.add("spells", spells);
-        return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root);
+        List<SpellInventoryReader.SpellProbe> out = new ArrayList<>();
+        for (AbstractSpell spell : registry.getValues()) {
+            if (spell == null) continue;
+            out.add(probeFor(registry, spell, spell == noneSpell));
+        }
+        return out;
+    }
+
+    private static SpellInventoryReader.SpellProbe probeFor(IForgeRegistry<AbstractSpell> registry, AbstractSpell spell, boolean none) {
+        return new SpellInventoryReader.SpellProbe() {
+            @Override public String spellClassName() { return spell.getClass().getName(); }
+            @Override public @Nullable String registryKey() {
+                ResourceLocation key = registry.getKey(spell);
+                return key == null ? null : key.toString();
+            }
+            @Override public boolean isNone() { return none; }
+            @Override public boolean isAnsProxy() { return spell instanceof com.otectus.arsnspells.spell.irons.ArsCrossProxySpell; }
+            @Override public @Nullable String spellResource() {
+                ResourceLocation id = spell.getSpellResource();
+                return id == null ? null : id.toString();
+            }
+            @Override public @Nullable String schoolId() {
+                SchoolType school = spell.getSchoolType();
+                if (school == null) return null;
+                ResourceLocation id = school.getId();
+                return id == null ? null : id.toString();
+            }
+            @Override public @Nullable String castTypeName() {
+                CastType castType = spell.getCastType();
+                return castType == null ? null : castType.name();
+            }
+            @Override public int minLevel() { return spell.getMinLevel(); }
+            @Override public int maxLevel() { return spell.getMaxLevel(); }
+            @Override public int minRarity() { return spell.getMinRarity(); }
+            @Override public @Nullable String rarityName(int level) {
+                SpellRarity rarity = spell.getRarity(level);
+                return rarity == null ? null : rarity.name();
+            }
+            @Override public boolean requiresLearning() { return spell.requiresLearning(); }
+            @Override public boolean isEnabled() { return spell.isEnabled(); }
+            @Override public @Nullable String iconResource() {
+                ResourceLocation icon = spell.getSpellIconResource();
+                return icon == null ? null : icon.toString();
+            }
+        };
     }
 }

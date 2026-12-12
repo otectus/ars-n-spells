@@ -138,12 +138,7 @@ public class BridgeManager {
      */
     public static synchronized void refreshMode() {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server != null && !server.isSameThread()) {
-            // Forge's config file watcher is a background thread. Publishing there could
-            // change the public mana route halfway through a synchronous native spell.
-            server.execute(BridgeManager::refreshMode);
-            return;
-        }
+        if (server != null && !server.isSameThread()) return;
         publish(buildRouting(AnsConfig.getManaMode(), isIronsLoaded));
         logInitialization();
     }

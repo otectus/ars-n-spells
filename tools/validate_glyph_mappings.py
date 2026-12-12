@@ -24,6 +24,7 @@ Exit status: 0 valid, 1 invalid (every problem is listed with its pack, file and
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 import json
@@ -37,10 +38,14 @@ BUNDLED_CATALOGS = (ROOT / 'src/main/resources/ars_n_spells/iron_glyph_catalog.j
                     ROOT / 'src/main/resources/ans_glyph_catalog/irons_spellbooks.json')
 DIRECTORY = 'ans_iron_glyphs'
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+PREVIOUS_SCHEMA_VERSION = 2
 LEGACY_SCHEMA_VERSION = 1
 MAX_FILES = 2048
 MAX_FILE_BYTES = 262_144
+MAX_TOTAL_BYTES = 8 * 1024 * 1024
+MAX_DEPTH = 32
+MAX_TOKENS = 65_536
 MAX_SOURCE_COST = 100_000
 MAX_DURATION_TICKS = 20 * 60 * 60
 MAX_CATALYSTS = 64
@@ -136,6 +141,7 @@ class Snapshot:
     errors: list
     winners: list
     catalog: dict = field(repr=False, default_factory=dict)
+    warnings: list = field(default_factory=list)
 
     @property
     def valid(self) -> bool:
@@ -208,7 +214,19 @@ def loads(text: str):
     """Parse JSON keeping every number exact, so 10.5 is never truncated and 1e12 is never rounded."""
     def constant(name):
         raise ValueError(f'{name} is not a JSON number')
-    return json.loads(text, parse_float=Decimal, parse_int=Decimal, parse_constant=constant)
+    def object_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f'duplicate JSON key {key}')
+            result[key] = value
+        return result
+    def number(value):
+        if len(value) > 128:
+            raise ValueError('JSON number exceeds length budget')
+        return Decimal(value)
+    return json.loads(text, parse_float=number, parse_int=number, parse_constant=constant,
+                      object_pairs_hook=object_pairs)
 
 
 def describe(value) -> str:
@@ -324,7 +342,7 @@ def override(value: dict, path: str) -> Override:
     return Override(enabled, tier, cost, ticks, tag, count)
 
 
-def tier_terms(value: dict, path: str) -> Terms:
+def tier_terms(value: dict, path: str, schema: int, warnings: list) -> Terms:
     if 'source_cost' not in value or 'duration_ticks' not in value:
         raise Invalid(f'{path}: a press tier needs source_cost and duration_ticks')
     source = whole(value['source_cost'], at(path, 'source_cost'), 0, MAX_SOURCE_COST)
@@ -333,6 +351,10 @@ def tier_terms(value: dict, path: str) -> Terms:
         raise Invalid(f'{path}: a press tier needs a catalyst (use "count": 0 for none)')
     where = at(path, 'catalyst')
     catalyst = obj(value['catalyst'], where, CATALYST_KEYS)
+    if 'count' not in catalyst:
+        if schema >= SCHEMA_VERSION:
+            raise Invalid(f'{where}.count: explicit count required (use 0 for none)')
+        warnings.append(f'{where}.count omitted; legacy schema retains count 0')
     tag = ident(catalyst['tag'], at(where, 'tag')) if 'tag' in catalyst else DEFAULT_CATALYST_TAG
     count = whole(catalyst['count'], at(where, 'count'), 0, MAX_CATALYSTS) if 'count' in catalyst else 0
     return Terms(source, duration, tag, count)
@@ -375,11 +397,11 @@ def named_spell(document) -> str | None:
 
 def build(sources: list, catalog: dict) -> Snapshot:
     """Every source file into one candidate snapshot, with every problem found (empty only when valid)."""
-    errors, winners = [], []
+    errors, warnings, winners = [], [], []
     allow_spells, deny_spells, allow_schools, deny_schools, failed_closed = set(), set(), set(), set(), set()
     if len(sources) > MAX_FILES:
         errors.append(f'too many {DIRECTORY} files: {len(sources)} (at most {MAX_FILES} are read)')
-        sources = sources[:MAX_FILES]
+        sources = []
     spell_candidates, tier_candidates = {}, {}
     for source in sorted(sources, key=lambda s: (s.rank, s.id)):
         where = f'{source.id} [{source.pack}]'
@@ -388,27 +410,32 @@ def build(sources: list, catalog: dict) -> Snapshot:
             if not isinstance(document, dict):
                 raise Invalid('not a JSON object')
             schema = whole(document.get('schema_version'), 'schema_version', 0, INT_MAX)
-            if schema not in (SCHEMA_VERSION, LEGACY_SCHEMA_VERSION):
-                raise Invalid(f'schema_version: {schema} is not supported (expected {SCHEMA_VERSION}, or {LEGACY_SCHEMA_VERSION} for 3.4.0 files)')
+            if schema not in (SCHEMA_VERSION, PREVIOUS_SCHEMA_VERSION, LEGACY_SCHEMA_VERSION):
+                raise Invalid(f'schema_version: {schema} is not supported (expected {SCHEMA_VERSION}, {PREVIOUS_SCHEMA_VERSION}, or {LEGACY_SCHEMA_VERSION} for 3.4.0 files)')
             kind = string(document['type'], 'type') if 'type' in document else 'ars_n_spells:spell'
             if kind == 'ars_n_spells:press_tiers':
                 obj(document, '', TIERS_KEYS)
                 tiers = obj(document.get('tiers'), 'tiers', {'1', '2', '3'})
+                validated = {}
+                file_warnings = []
                 for key, value in tiers.items():
                     if key.startswith('_'):
                         continue
                     here = at('tiers', key)
                     tier = level_key(key, here, 1, 3)
-                    terms = tier_terms(obj(value, here, TIER_TERMS_KEYS), here)
+                    validated[tier] = tier_terms(obj(value, here, TIER_TERMS_KEYS), here, schema, file_warnings)
+                for tier, terms in validated.items():
                     tier_candidates.setdefault(tier, []).append((source, terms))
+                warnings.extend(f'{where}: {warning}' for warning in file_warnings)
             elif kind in ('ars_n_spells:policy', 'policy'):
                 if kind == 'policy' and schema != LEGACY_SCHEMA_VERSION:
                     raise Invalid(f'type: "policy" is the 3.4.0 alias; schema {SCHEMA_VERSION} uses "ars_n_spells:policy"')
                 obj(document, '', POLICY_KEYS)
-                for key, target in (('allow_spells', allow_spells), ('deny_spells', deny_spells),
-                                    ('allow_schools', allow_schools), ('deny_schools', deny_schools)):
-                    if key in document:
-                        target.update(ids(document[key], key))
+                policy = {key: ids(document[key], key) for key in POLICY_KEYS - {'type', 'schema_version'} if key in document}
+                allow_spells.update(policy.get('allow_spells', ()))
+                deny_spells.update(policy.get('deny_spells', ()))
+                allow_schools.update(policy.get('allow_schools', ()))
+                deny_schools.update(policy.get('deny_schools', ()))
             elif kind == 'ars_n_spells:spell':
                 obj(document, '', SPELL_KEYS)
                 spell = ident(document.get('spell'), 'spell')
@@ -454,7 +481,7 @@ def build(sources: list, catalog: dict) -> Snapshot:
             errors.append(f'policy denies unknown spell {spell}')
     for spell in failed_closed:
         spells.pop(spell, None)
-    return Snapshot(tiers, spells, allow_spells, deny_spells, allow_schools, deny_schools, failed_closed, errors, winners, catalog)
+    return Snapshot(tiers, spells, allow_spells, deny_spells, allow_schools, deny_schools, failed_closed, errors, winners, catalog, warnings)
 
 
 # ---- Catalogs and packs -----------------------------------------------------------------------
@@ -486,63 +513,121 @@ def read_catalogs(paths: list) -> dict:
     return spells
 
 
-def read_pack(path: Path, rank: int) -> tuple:
-    """(sources, problems) for one data pack directory or zip."""
-    sources, problems = [], []
-    pack = path.name
+def read_packs(paths: list[Path]) -> tuple:
+    """Choose each winning path before opening any member of the effective pack."""
     pattern = re.compile(r'data/([^/]+)/' + DIRECTORY + r'/(.+)\.json\Z')
-    if path.is_dir():
-        entries = [(p.relative_to(path).as_posix(), p) for p in sorted(path.rglob('*.json'))]
-        read = lambda p: p.read_bytes() if p.stat().st_size <= MAX_FILE_BYTES else None
-    elif zipfile.is_zipfile(path):
-        archive = zipfile.ZipFile(path)
-        entries = [(info.filename, info) for info in sorted(archive.infolist(), key=lambda i: i.filename) if not info.is_dir()]
-        read = lambda info: archive.read(info) if info.file_size <= MAX_FILE_BYTES else None
-    else:
-        raise ValueError(f'{path}: not a data pack directory or zip')
-    for name, handle in entries:
-        match = pattern.match(name)
-        if not match:
+    winners = {}
+    with ExitStack() as stack:
+        for rank, path in enumerate(paths, start=1):
+            if path.is_dir():
+                entries = ((p.relative_to(path).as_posix(), p.open)
+                           for p in (path / 'data').rglob('*.json') if p.is_file())
+            elif zipfile.is_zipfile(path):
+                archive = stack.enter_context(zipfile.ZipFile(path))
+                entries = ((info.filename, lambda _, archive=archive, info=info: archive.open(info))
+                           for info in archive.infolist() if not info.is_dir())
+            else:
+                raise ValueError(f'{path}: not a data pack directory or zip')
+            for name, open_input in entries:
+                match = pattern.fullmatch(name)
+                if match:
+                    winners[name] = (f'{match[1]}:{match[2]}', path.name, rank, open_input)
+        if len(winners) > MAX_FILES:
+            return [], [f'too many {DIRECTORY} files: {len(winners)} (maximum {MAX_FILES})']
+        sources, problems = [], []
+        remaining = MAX_TOTAL_BYTES
+        for file_id, pack, rank, open_input in (winners[name] for name in sorted(winners)):
+            with open_input('rb') as stream:
+                data = stream.read(min(remaining, MAX_FILE_BYTES) + 1)
+            if len(data) > remaining:
+                return [], [f'{DIRECTORY} files exceed combined byte budget {MAX_TOTAL_BYTES}']
+            remaining -= len(data)
+            if len(data) > MAX_FILE_BYTES:
+                problems.append(f'{file_id} [{pack}]: larger than {MAX_FILE_BYTES} bytes; not read')
+                continue
+            try:
+                document = loads(data.decode('utf-8'))
+                pending = [(document, 0)]
+                seen = 0
+                while pending:
+                    value, depth = pending.pop()
+                    seen += 1
+                    if depth > MAX_DEPTH or seen > MAX_TOKENS:
+                        raise ValueError('JSON exceeds nesting or token budget')
+                    if isinstance(value, dict):
+                        pending.extend((child, depth + 1) for child in value.values())
+                    elif isinstance(value, list):
+                        pending.extend((child, depth + 1) for child in value)
+            except (ValueError, UnicodeDecodeError, RecursionError) as malformed:
+                problems.append(f'{file_id} [{pack}]: not valid JSON ({malformed})')
+                continue
+            sources.append(Source(file_id, pack, rank, document))
+        return sources, problems
+
+
+def migrate_tiers(source: Path, destination: Path) -> None:
+    document = loads(source.read_text(encoding='utf-8'))
+    if not isinstance(document, dict) or document.get('type') != 'ars_n_spells:press_tiers':
+        raise ValueError('expected an ars_n_spells:press_tiers mapping')
+    schema = whole(document.get('schema_version'), 'schema_version', 1, SCHEMA_VERSION)
+    tiers = obj(document.get('tiers'), 'tiers', {'1', '2', '3'})
+    for key, terms in tiers.items():
+        if key.startswith('_'):
             continue
-        file_id = f'{match.group(1)}:{match.group(2)}'
-        data = read(handle)
-        if data is None:
-            problems.append(f'{file_id} [{pack}]: larger than {MAX_FILE_BYTES} bytes; not read')
-            continue
-        try:
-            document = loads(data.decode('utf-8'))
-        except (ValueError, UnicodeDecodeError) as malformed:
-            problems.append(f'{file_id} [{pack}]: not valid JSON ({malformed})')
-            continue
-        sources.append(Source(file_id, pack, rank, document))
-    return sources, problems
+        where = at('tiers', key)
+        tier_terms(obj(terms, where, TIER_TERMS_KEYS), where, schema, [])
+        terms['catalyst'].setdefault('count', 0)
+    document['schema_version'] = SCHEMA_VERSION
+    # Mapping documents permit only integers for the actual terms. Preserve metadata number values.
+    # Serialize Decimal values as JSON numbers to avoid changing the supplied field types.
+    def emit(value):
+        if isinstance(value, Decimal):
+            return str(value)
+        if isinstance(value, dict):
+            return '{' + ', '.join(json.dumps(key) + ': ' + emit(item) for key, item in value.items()) + '}'
+        if isinstance(value, list):
+            return '[' + ', '.join(emit(item) for item in value) + ']'
+        return json.dumps(value)
+    destination.write_text(emit(document) + '\n', encoding='utf-8')
 
 
 def main(argv: list | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--catalog', action='append', default=[], help='catalog JSON; the required catalog first')
     parser.add_argument('--json', action='store_true', help='print a JSON report')
-    parser.add_argument('packs', nargs='+', type=Path, help='data pack directories or zips, lowest priority first')
+    parser.add_argument('--migrate-tiers', nargs=2, type=Path, metavar=('INPUT', 'OUTPUT'),
+                        help='copy a complete tier file to schema 3, spelling out legacy zero costs')
+    parser.add_argument('packs', nargs='*', type=Path, help='data pack directories or zips, lowest priority first')
     args = parser.parse_args(argv)
+    if args.migrate_tiers:
+        try:
+            source, destination = args.migrate_tiers
+            if destination.exists():
+                raise ValueError(f'{destination} already exists')
+            migrate_tiers(source, destination)
+            return 0
+        except (OSError, ValueError) as error:
+            print(f'error: {error}', file=sys.stderr)
+            return 2
+    if not args.packs:
+        parser.error('provide at least one pack, or --migrate-tiers INPUT OUTPUT')
     try:
         catalogs = args.catalog or [str(next(p for p in BUNDLED_CATALOGS if p.is_file()))]
         catalog = read_catalogs(catalogs)
-        sources, problems = [], []
-        for rank, pack in enumerate(args.packs, start=1):
-            found, unreadable = read_pack(pack, rank)
-            sources.extend(found)
-            problems.extend(unreadable)
+        sources, problems = read_packs(args.packs)
     except (OSError, ValueError, KeyError, StopIteration) as unusable:
         print(f'error: {unusable}', file=sys.stderr)
         return 2
     snapshot = build(sources, catalog)
     errors = problems + snapshot.errors
     if args.json:
-        print(json.dumps({'valid': not errors, 'files': len(sources), 'errors': errors, 'winners': snapshot.winners,
+        print(json.dumps({'valid': not errors, 'files': len(sources), 'errors': errors, 'warnings': snapshot.warnings, 'winners': snapshot.winners,
                           'failed_closed': sorted(snapshot.failed_closed), 'catalogs': catalogs}, indent=1))
     else:
         for line in errors:
             print('error: ' + line)
+        for line in snapshot.warnings:
+            print('warning: ' + line)
         for line in snapshot.winners:
             print('uses: ' + line)
         verdict = 'valid' if not errors else f'INVALID, {len(errors)} problem(s)'

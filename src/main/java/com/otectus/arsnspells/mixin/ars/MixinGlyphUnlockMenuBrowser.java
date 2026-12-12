@@ -8,13 +8,16 @@ import com.hollingsworth.arsnouveau.client.gui.buttons.UnlockGlyphButton;
 import com.hollingsworth.arsnouveau.client.gui.NoShadowTextField;
 import com.hollingsworth.arsnouveau.common.crafting.recipes.GlyphRecipe;
 import com.otectus.arsnspells.client.glyph.BrowserPlatform;
+import com.otectus.arsnspells.client.glyph.GlyphIngredientTooltipHost;
 import com.otectus.arsnspells.client.glyph.forge.ForgeGlyphAcquisition;
 import com.otectus.arsnspells.client.glyph.forge.ForgeGlyphAcquisitionScreen;
 import com.otectus.arsnspells.config.AnsClientConfig;
 import com.otectus.arsnspells.config.DisplayMode;
 import com.otectus.arsnspells.glyph.ImportedIronEffect;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -30,7 +33,7 @@ import java.util.Set;
 
 /** Local presentation filtering for the real Forge 1.20.1 Scribe's Table candidate screen. */
 @Mixin(value = GlyphUnlockMenu.class, remap = false)
-public abstract class MixinGlyphUnlockMenuBrowser extends BaseBook {
+public abstract class MixinGlyphUnlockMenuBrowser extends BaseBook implements GlyphIngredientTooltipHost {
     @Shadow public List<AbstractSpellPart> allParts;
     @Shadow public List<AbstractSpellPart> displayedGlyphs;
     @Shadow public List<UnlockGlyphButton> glyphButtons;
@@ -45,6 +48,19 @@ public abstract class MixinGlyphUnlockMenuBrowser extends BaseBook {
     @Unique private Button ans$acquisitionRoute;
     @Unique private long ans$generation = Long.MIN_VALUE;
     @Unique private DisplayMode ans$mode;
+    @Unique private ItemStack ans$ingredientTooltip = ItemStack.EMPTY;
+
+    @Override
+    public void ans$queueIngredientTooltip(ItemStack stack) {
+        ans$ingredientTooltip = stack;
+    }
+
+    @Inject(method = "drawTooltip", at = @At("TAIL"))
+    private void ans$drawIngredientTooltip(GuiGraphics graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        ItemStack stack = ans$ingredientTooltip;
+        ans$ingredientTooltip = ItemStack.EMPTY;
+        if (!stack.isEmpty()) graphics.renderTooltip(font, stack, mouseX, mouseY);
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void ans$projectCandidates(net.minecraft.core.BlockPos ignored, CallbackInfo ci) {

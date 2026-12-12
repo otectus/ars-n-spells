@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import zipfile
 
+import build_catalog_packages as builder
 import glyph_catalog_pack as pack
 import validate_glyph_mappings as vgm
 
@@ -49,10 +50,13 @@ class PackTest(unittest.TestCase):
         self.counter += 1
         return self.write(f"inventory-{self.counter}.json", {"mod_version": "1.0", "spells": list(spells)}, raw=raw)
 
-    def build(self, inventory, adapters, *extra, loader="forge", name="addon", out=None):
+    def build(self, inventory, adapters, *extra, loader="forge", name="addon", out=None, restricted=None):
         out = Path(out) if out else self.dir / ("out-" + loader)
         self.counter += 1
-        self.run_pack("--inventory", inventory, "--adapters", self.write(f"adapters-{self.counter}.json", {"spells": adapters}),
+        body = {"spells": adapters}
+        if restricted is not None:
+            body["restricted"] = restricted
+        self.run_pack("--inventory", inventory, "--adapters", self.write(f"adapters-{self.counter}.json", body),
                       "--name", name, "--out", str(out), "--loader", loader, *extra)
         return json.loads((out / f"{name}.json").read_text(encoding="utf-8")), out
 
@@ -261,6 +265,142 @@ class PackTest(unittest.TestCase):
                            "first_level": {"addon:bolt": 2}, "registered_max": {"addon:bolt": 12, "addon:ward": 12},
                            "executable": {"addon:bolt": True, "addon:ward": False}, "status": {"addon:bolt": "supported", "addon:ward": "unsupported"},
                            "adapter": {"addon:bolt": "ars_n_spells:projectile"}}}
+
+    def test_hardened_inventory_fallbacks_and_metadata_pass_read_inventory_and_build(self):
+        forge_raw = json.dumps({
+            "irons_spellbooks": "1.20.1-3.15.4",
+            "spells": [
+                {"spell": "addon:null_school", "school": "irons_spellbooks:evocation", "cast_type": "INSTANT",
+                 "min_level": 1, "max_level": 1, "min_rarity": 0, "rarity_by_level": ["COMMON"],
+                 "requires_learning": False, "enabled": True, "class": "com.addon.NullSchoolSpell",
+                 "ans_proxy": False, "none": False},
+                {"spell": "irons_spellbooks:none", "school": "", "cast_type": "INSTANT",
+                 "min_level": 0, "max_level": 0, "min_rarity": 0, "rarity_by_level": [],
+                 "requires_learning": False, "enabled": False, "class": "io.redspace.ironsspellbooks.spells.NoneSpell",
+                 "ans_proxy": False, "none": True},
+            ],
+            "warnings": ["Spell addon:null_school defaulted school to irons_spellbooks:evocation"],
+            "skipped": ["Skipped unreadable spell addon:broken"],
+        })
+        neo_raw = json.dumps({
+            "mod_id": "irons_spellbooks",
+            "mod_version": "1.21.1-3.16.3",
+            "spells": [
+                {"spell": "addon:recast_boom", "name": "Recast Boom", "school": "irons_spellbooks:evocation",
+                 "cast_type": "INSTANT", "min_level": 1, "max_level": 1, "rarity": ["COMMON"],
+                 "mana_cost": [10], "cast_time": [0], "cooldown_ticks": 20, "recast_count_at_max": 0,
+                 "requires_learning": False, "enabled": True, "allow_crafting": True, "allow_looting": False,
+                 "none": False, "ans_proxy": False},
+            ],
+            "warnings": ["Spell addon:recast_boom threw in getRecastCount(1, null) with entity == null"],
+            "skipped": ["Skipped unreadable spell addon:broken"],
+        })
+        for loader, raw, spell_id in (("forge", forge_raw, "addon:null_school"),
+                                      ("neoforge", neo_raw, "addon:recast_boom")):
+            with self.subTest(loader):
+                inv_path = self.write(f"hardened-{loader}.json", None, raw=raw)
+                _, parsed = pack.read_inventory(inv_path)
+                self.assertEqual([spell_id], sorted(parsed))
+                adapter = {"adapter": "ars_n_spells:projectile", "target": "any"} if loader == "neoforge" else {"adapter": "ars_n_spells:projectile"}
+                catalog, _ = self.build(inv_path, {spell_id: adapter}, loader=loader, name=f"hardened_{loader}",
+                                        out=self.dir / f"out-hardened-{loader}")
+                self.assertEqual([spell_id], [e["spell"] for e in catalog["spells"]])
+                self.assertNotIn("icon", catalog["spells"][0])
+                self.assertNotIn("restricted", catalog)
+
+    def test_restricted_entries_leave_spells_and_models_empty_and_strict_checks_coverage(self):
+        inventory = self.inventory(spell("addon:bolt"), spell("addon:familiar_spell"))
+        for loader, adapter in (("forge", {"adapter": "ars_n_spells:projectile"}),
+                                ("neoforge", {"adapter": "ars_n_spells:projectile", "target": "any"})):
+            with self.subTest(loader):
+                out = self.dir / f"restricted-{loader}"
+                catalog, _ = self.build(
+                    inventory,
+                    {"addon:bolt": adapter},
+                    "--strict", "--jar", "--mod-id", "ans_test_restricted", "--mod-version", "1.0.0",
+                    loader=loader, out=out,
+                    restricted={"addon:familiar_spell": {"reason": "familiar_only"}})
+                self.assertEqual(["addon:bolt"], [e["spell"] for e in catalog["spells"]])
+                self.assertEqual(1, len(catalog["restricted"]))
+                self.assertEqual("addon:familiar_spell", catalog["restricted"][0]["spell"])
+                self.assertEqual("familiar_only", catalog["restricted"][0]["reason"])
+                self.assertIn("addon:familiar_spell: restricted (familiar_only", (out / "addon-report.txt").read_text(encoding="utf-8"))
+                with zipfile.ZipFile(out / "ans_test_restricted-1.0.0.jar") as jar:
+                    names = "\n".join(jar.namelist())
+                    self.assertNotIn("familiar_spell", names)
+                self.refused(inventory, {"addon:bolt": adapter}, "--strict", loader=loader, out=self.dir / f"strict-fail-{loader}")
+                self.refused(inventory, {"addon:bolt": adapter, "addon:familiar_spell": adapter},
+                             loader=loader, out=self.dir / f"dup-{loader}",
+                             restricted={"addon:familiar_spell": {"reason": "familiar_only"}})
+                self.refused(inventory, {"addon:bolt": adapter}, loader=loader, out=self.dir / f"missing-{loader}",
+                             restricted={"addon:absent": {"reason": "missing"}})
+                # Once published in spells, a spell cannot move to restricted.
+                self.refused(inventory, {}, "--previous", self.write(f"prev-{loader}.json", catalog),
+                             loader=loader, out=self.dir / f"demote-{loader}",
+                             restricted={"addon:bolt": {"reason": "familiar_only"}})
+
+    def test_build_catalog_packages_passes_previous_and_strict(self):
+        pkg_dir = self.dir / "catalogs" / "addon"
+        pkg_dir.mkdir(parents=True)
+        inv = pkg_dir / "inventory.json"
+        inv.write_text(json.dumps({"mod_version": "1.0", "spells": [spell("addon:bolt"), spell("addon:mob")]}), encoding="utf-8")
+        previous = {"schema_version": 2, "catalog": "addon", "catalog_version": "1.0.0", "spells": [{
+            "spell": "addon:bolt", "status": "unsupported", "name": "Bolt", "school": "irons_spellbooks:fire",
+            "cast_type": "INSTANT", "levels": {"min": 1, "default_max": 3, "registered_max": 12},
+            "rarity": ["COMMON", "COMMON", "RARE"], "tier": [1, 1, 2],
+            "adapter": "ars_n_spells:caster", "adapter_version": 0}]}
+        (pkg_dir / "previous_catalog.json").write_text(json.dumps(previous), encoding="utf-8")
+        (pkg_dir / "adapters.json").write_text(json.dumps({
+            "spells": {"addon:bolt": {"adapter": "ars_n_spells:projectile"}},
+            "restricted": {"addon:mob": {"reason": "entity_only"}}}), encoding="utf-8")
+        (pkg_dir / "package.json").write_text(json.dumps({
+            "name": "addon", "mod_id": "ans_catalog_addon", "mod_version": "1.1.0",
+            "envelope": 10, "namespaces": ["addon"], "previous": "previous_catalog.json", "strict": True}), encoding="utf-8")
+        out = self.dir / "pkg-out"
+        built = builder.build("forge", pkg_dir.parent, out)
+        self.assertEqual(1, len(built))
+        catalog = json.loads((out / "addon.json").read_text(encoding="utf-8"))
+        self.assertEqual(12, catalog["spells"][0]["levels"]["registered_max"])
+        self.assertEqual("supported", catalog["spells"][0]["status"])
+        self.assertEqual(["addon:mob"], [r["spell"] for r in catalog["restricted"]])
+
+    def test_build_catalog_packages_bundled_mode_writes_manifests_and_index_without_jars(self):
+        pkg_root = self.dir / "bundled_catalogs"
+        addon_dir = pkg_root / "addon"
+        ext_dir = pkg_root / "ext"
+        addon_dir.mkdir(parents=True)
+        ext_dir.mkdir(parents=True)
+        (addon_dir / "inventory.json").write_text(
+            json.dumps({"mod_version": "1.0", "spells": [spell("addon:bolt")]}), encoding="utf-8")
+        (addon_dir / "adapters.json").write_text(
+            json.dumps({"spells": {"addon:bolt": {"adapter": "ars_n_spells:projectile"}}}), encoding="utf-8")
+        (addon_dir / "package.json").write_text(json.dumps({
+            "name": "addon", "mod_id": "ans_catalog_addon", "mod_version": "1.2.0",
+            "envelope": 10, "namespaces": ["addon"], "strict": True, "when_mod_loaded": "addon", "verified_mod_versions": ["1.0"]}), encoding="utf-8")
+        (ext_dir / "inventory.json").write_text(
+            json.dumps({"mod_version": "1.0", "spells": [spell("addon:bolt")]}), encoding="utf-8")
+        (ext_dir / "adapters.json").write_text(
+            json.dumps({"spells": {"addon:bolt": {"adapter": "ars_n_spells:projectile"}}}), encoding="utf-8")
+        (ext_dir / "package.json").write_text(json.dumps({
+            "name": "ext", "mod_id": "ans_catalog_ext", "mod_version": "1.0.0",
+            "envelope": 15, "namespaces": ["addon"], "when_mod_loaded": None}), encoding="utf-8")
+        out = self.dir / "bundled-out"
+        built = builder.build("forge", pkg_root, out, bundled=True)
+        self.assertEqual(2, len(built))
+        self.assertEqual({"addon.json", "ext.json", "index.json"}, {p.name for p in out.iterdir()})
+        index = json.loads((out / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual({
+            "schema_version": 1,
+            "catalogs": [
+                {"name": "addon", "resource": "ars_n_spells/bundled_catalogs/addon.json", "when_mod_loaded": "addon", "verified_mod_versions": ["1.0"], "inventory_irons_version": None},
+                {"name": "ext", "resource": "ars_n_spells/bundled_catalogs/ext.json", "when_mod_loaded": None, "verified_mod_versions": [], "inventory_irons_version": None},
+            ],
+        }, index)
+        (addon_dir / "package.json").write_text(json.dumps({
+            "name": "addon", "mod_id": "ans_catalog_addon", "mod_version": "1.2.0",
+            "when_mod_loaded": "Invalid Mod!"}), encoding="utf-8")
+        with self.assertRaises(pack.PackError):
+            builder.build("forge", pkg_root, self.dir / "bad-out", bundled=True)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ package com.otectus.arsnspells.gametest;
 
 import com.otectus.arsnspells.ArsNSpells;
 import net.minecraftforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -80,6 +81,14 @@ public final class ScenarioReport {
         if (OUTCOMES.isEmpty() || !EMITTED.compareAndSet(false, true)) {
             return;
         }
+        new TreeMap<>(OUTCOMES).forEach((id, result) -> ArsNSpells.LOGGER.info(
+            "ANS-SCENARIO id={} verdict={}", id, EXECUTED.equals(result) ? "executed" : "skipped"));
         ArsNSpells.LOGGER.info(render());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        if (EMITTED.getAndSet(false)) ArsNSpells.LOGGER.info("ANS-GAMETEST shutdown=complete");
+        OUTCOMES.clear();
     }
 }

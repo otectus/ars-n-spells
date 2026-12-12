@@ -1,0 +1,119 @@
+{
+  "absent": {
+    "required": 400,
+    "executed": 1,
+    "skipped": 335,
+    "absent": [
+      "irons_spellbooks",
+      "ars_elemental",
+      "ars_zero",
+      "toomanyglyphs",
+      "covenant_of_the_seven",
+      "wind_spellbooks",
+      "cataclysm_spellbooks",
+      "darkermagic",
+      "iss_magicfromtheeast",
+      "gtbcs_geomancy_plus",
+      "alshanex_familiars",
+      "ias_spellbooks",
+      "darkdoppelganger",
+      "hazennstuff"
+    ],
+    "versions": {},
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "skipped",
+      "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "skipped",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
+      "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "skipped"
+    }
+  },
+  "loaded": {
+    "required": 400,
+    "executed": 279,
+    "skipped": 57,
+    "absent": [
+      "ars_zero",
+      "toomanyglyphs",
+      "covenant_of_the_seven",
+      "wind_spellbooks",
+      "cataclysm_spellbooks",
+      "darkermagic",
+      "iss_magicfromtheeast",
+      "gtbcs_geomancy_plus",
+      "alshanex_familiars",
+      "ias_spellbooks",
+      "darkdoppelganger",
+      "hazennstuff"
+    ],
+    "versions": {
+      "irons_spellbooks": "1.20.1-3.15.0",
+      "ars_elemental": "0.6.8.0"
+    },
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
+      "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
+    }
+  },
+  "addons": {
+    "required": 400,
+    "executed": 296,
+    "skipped": 40,
+    "absent": [
+      "ars_elemental",
+      "ars_zero",
+      "toomanyglyphs",
+      "covenant_of_the_seven",
+      "hazennstuff"
+    ],
+    "versions": {
+      "irons_spellbooks": "1.20.1-3.16.4",
+      "wind_spellbooks": "1.0.3",
+      "cataclysm_spellbooks": "1.2.9-1.20.1",
+      "darkermagic": "1.4.0-1.20.1",
+      "iss_magicfromtheeast": "1.20.1-1.1.3",
+      "gtbcs_geomancy_plus": "2.0.0-1.20.1",
+      "alshanex_familiars": "1.20.1_v4.1.2",
+      "ias_spellbooks": "1.5.0-1.20.1",
+      "darkdoppelganger": "10.1.0-1.20.1"
+    },
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "executed",
+      "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
+    }
+  },
+  "hazennstuff": {
+    "required": 400,
+    "executed": 274,
+    "skipped": 62,
+    "absent": [
+      "ars_elemental",
+      "ars_zero",
+      "toomanyglyphs",
+      "covenant_of_the_seven",
+      "wind_spellbooks",
+      "cataclysm_spellbooks",
+      "darkermagic",
+      "iss_magicfromtheeast",
+      "gtbcs_geomancy_plus",
+      "alshanex_familiars",
+      "ias_spellbooks",
+      "darkdoppelganger"
+    ],
+    "versions": {
+      "irons_spellbooks": "1.20.1-3.16.3",
+      "hazennstuff": "1.1.2"
+    },
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "HazenNStuffGameTests#hnsWateredDown_registersEquipmentButNoSpellsSchoolsOrCatalog": "executed",
+      "HazenNStuffGameTests#hnsWateredDown_fireArmourScalesAnImportedFireGlyph": "executed"
+    }
+  }
+}

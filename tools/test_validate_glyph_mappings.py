@@ -155,7 +155,8 @@ class CommandLineTest(unittest.TestCase):
                                  json.dumps({'schema_version': 2, 'spell': 'irons_spellbooks:firebolt', 'enabled': True}))
             code, out, _ = self.run_main('--catalog', FIXTURES / 'catalog.json', '--json', low, high)
             self.assertEqual(0, code, out)
-            self.assertIn('overrides 1 lower-priority file', json.loads(out)['winners'][0])
+            self.assertEqual(1, json.loads(out)['files'], 'the lower copy of the same path is discarded')
+            self.assertIn('[high.zip]', json.loads(out)['winners'][0])
 
     def test_malformed_json_is_a_problem_and_a_missing_pack_is_unusable_input(self):
         with tempfile.TemporaryDirectory() as tmp:

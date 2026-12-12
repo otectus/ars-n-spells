@@ -6,6 +6,15 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.ResourceLocation;
+import com.otectus.arsnspells.glyph.recipe.ViewerRecipeSet;
+import com.otectus.arsnspells.client.jei.GlyphPressCategory;
+import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.ingredients.ITypedIngredient;
+import mezz.jei.api.recipe.advanced.ISimpleRecipeManagerPlugin;
+import mezz.jei.api.registration.IAdvancedRegistration;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -50,60 +59,63 @@ public class ArsNSpellsJeiPlugin implements IModPlugin {
         registration.addRecipeCategories(new com.otectus.arsnspells.client.jei.GlyphPressCategory(registration.getJeiHelpers().getGuiHelper()));
     }
 
+    private final ViewerRecipeSet<GlyphPressJeiRecipe> recipes = new ViewerRecipeSet<>();
+
     @Override
-    public void registerRecipes(mezz.jei.api.registration.IRecipeRegistration registration) {
-        try {
-            // A new recipe manager: nothing a previous runtime was given is registered in this one.
-            RECIPES.clear();
-            var plan = RECIPES.next(GlyphPressJeiRecipe.build());
-            if (!plan.add().isEmpty()) registration.addRecipes(com.otectus.arsnspells.client.jei.GlyphPressCategory.TYPE, plan.add());
-        } catch (Throwable t) {
-            LOGGER.warn("Could not list Glyph Press conversions in JEI; the Press itself is unaffected.", t);
-        }
+    public void registerAdvanced(IAdvancedRegistration registration) {
+        registration.addTypedRecipeManagerPlugin(GlyphPressCategory.TYPE, new ISimpleRecipeManagerPlugin<GlyphPressJeiRecipe>() {
+            @Override
+            public List<GlyphPressJeiRecipe> getAllRecipes() {
+                return recipes.current(GlyphPressJeiRecipe::build);
+            }
+
+            @Override
+            public boolean isHandledInput(ITypedIngredient<?> ingredient) {
+                return !getRecipesForInput(ingredient).isEmpty();
+            }
+
+            @Override
+            public boolean isHandledOutput(ITypedIngredient<?> ingredient) {
+                return !getRecipesForOutput(ingredient).isEmpty();
+            }
+
+            @Override
+            public List<GlyphPressJeiRecipe> getRecipesForInput(ITypedIngredient<?> ingredient) {
+                return ingredient.getIngredient(VanillaTypes.ITEM_STACK).map(stack -> {
+                    List<GlyphPressJeiRecipe> current = getAllRecipes();
+                    if (com.otectus.arsnspells.glyph.recipe.GlyphPressPlanner.isPlate(stack)) return current;
+                    return current.stream().filter(recipe -> ItemStack.isSameItemSameTags(recipe.scroll(), stack)
+                        || recipe.catalysts().stream().anyMatch(catalyst -> catalyst.is(stack.getItem()))).toList();
+                }).orElseGet(List::of);
+            }
+
+            @Override
+            public List<GlyphPressJeiRecipe> getRecipesForOutput(ITypedIngredient<?> ingredient) {
+                return ingredient.getIngredient(VanillaTypes.ITEM_STACK).map(stack -> getAllRecipes().stream()
+                    .filter(recipe -> recipe.output().is(stack.getItem())).toList()).orElseGet(List::of);
+            }
+        });
     }
 
-    /**
-     * 3.4.1 review VIEW-01: the conversions this JEI runtime holds, keyed by every material input (terms
-     * and the catalyst tag's resolved members). A refresh hides what left, unhides what returns and adds
-     * only what this runtime never had, so unchanged refreshes change nothing and a recurring state is
-     * never added twice. JEI has no removal; it keeps every recipe it was given, and so does this set,
-     * until the runtime ends ({@link #onRuntimeUnavailable}), when it is forgotten.
-     */
-    private static final com.otectus.arsnspells.glyph.recipe.ViewerRecipeSet<GlyphPressJeiRecipe> RECIPES =
-        new com.otectus.arsnspells.glyph.recipe.ViewerRecipeSet<>(GlyphPressJeiRecipe::key);
+    private void invalidateRecipes() {
+        net.minecraft.client.Minecraft.getInstance().execute(recipes::invalidate);
+    }
 
-    /** Rebuild the shown conversions from the behaviour now in force, on the client thread. */
-    private static void refresh(IJeiRuntime runtime) {
-        var plan = RECIPES.next(GlyphPressJeiRecipe.build());
-        if (!plan.changes()) return;
-        var manager = runtime.getRecipeManager();
-        var type = com.otectus.arsnspells.client.jei.GlyphPressCategory.TYPE;
-        if (!plan.hide().isEmpty()) manager.hideRecipes(type, plan.hide());
-        if (!plan.unhide().isEmpty()) manager.unhideRecipes(type, plan.unhide());
-        if (!plan.add().isEmpty()) manager.addRecipes(type, plan.add());
+    @Override
+    public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
+        registration.addRecipeCatalyst(com.otectus.arsnspells.registry.ModBlocksRegistry.GLYPH_PRESS_ITEM.get(), GlyphPressCategory.TYPE);
     }
 
     @Override
     public void onRuntimeUnavailable() {
         com.otectus.arsnspells.glyph.behavior.GlyphBehavior.setViewerRefresh(null);
-        RECIPES.clear();
-    }
-
-    @Override
-    public void registerRecipeCatalysts(mezz.jei.api.registration.IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(com.otectus.arsnspells.registry.ModBlocksRegistry.GLYPH_PRESS_ITEM.get(), com.otectus.arsnspells.client.jei.GlyphPressCategory.TYPE);
+        recipes.invalidate();
     }
 
     @Override
     public void onRuntimeAvailable(IJeiRuntime runtime) {
-        com.otectus.arsnspells.glyph.behavior.GlyphBehavior.setViewerRefresh(
-            () -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
-                try {
-                    refresh(runtime);
-                } catch (Throwable t) {
-                    LOGGER.warn("Could not refresh Glyph Press conversions in JEI; the Press itself is unaffected.", t);
-                }
-            }));
+        com.otectus.arsnspells.glyph.behavior.GlyphBehavior.setViewerRefresh(this::invalidateRecipes);
+        recipes.invalidate();
         if (!IronsCompat.isLoaded()) {
             // No Iron's means no proxy spells and no Iron's recipe categories to filter.
             return;

@@ -1,0 +1,49 @@
+{
+ "_comment": "Strict adapter assignments for Illage and Spellage (ias_spellbooks) on Forge 1.20.1.",
+ "spells": {
+  "ias_spellbooks:blazing_imprint": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-relative Illage & Spellage effect (blazing_imprint)."
+  },
+  "ias_spellbooks:dragline": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-relative Illage & Spellage effect (dragline)."
+  },
+  "ias_spellbooks:handemic": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Illage & Spellage allies (handemic)."
+  },
+  "ias_spellbooks:hellish_horde": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (hellish_horde)."
+  },
+  "ias_spellbooks:pumpkin_spice": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (pumpkin_spice)."
+  },
+  "ias_spellbooks:restorative_rain": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-relative Illage & Spellage effect (restorative_rain)."
+  },
+  "ias_spellbooks:silken_breath": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-relative Illage & Spellage effect (silken_breath)."
+  },
+  "ias_spellbooks:snack_attack": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-relative Illage & Spellage effect (snack_attack)."
+  },
+  "ias_spellbooks:spirits_chosen": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Illage & Spellage allies (spirits_chosen)."
+  },
+  "ias_spellbooks:venomous_reborn": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Illage & Spellage allies (venomous_reborn)."
+  },
+  "ias_spellbooks:zoom_n_boom": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (zoom_n_boom)."
+  }
+ }
+}

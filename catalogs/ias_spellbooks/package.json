@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Illage and Spellage (ias_spellbooks): 11 supported, 0 dormant, 0 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_ias_spellbooks",
+ "mod_version": "3.4.5",
+ "name": "ias_spellbooks",
+ "namespaces": [
+  "ias_spellbooks"
+ ],
+ "strict": true,
+ "when_mod_loaded": "ias_spellbooks",
+ "verified_mod_versions": ["1.5.0-1.20.1"]
+}

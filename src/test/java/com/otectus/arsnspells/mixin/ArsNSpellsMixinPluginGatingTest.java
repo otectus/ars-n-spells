@@ -69,6 +69,7 @@ class ArsNSpellsMixinPluginGatingTest {
             "MixinIronsManaRegen",
             "MixinScrollItem",
             "MixinSanctifiedAbstractSpell",
+            "MixinClipContextGlyph",
         };
         for (String suffix : gatedSuffixes) {
             String fqn = "com.otectus.arsnspells.mixin.irons." + suffix;
@@ -101,11 +102,93 @@ class ArsNSpellsMixinPluginGatingTest {
     }
 
     @Test
+    void darkerMagicArmorDevDistAppliesOnlyWithGameTestPropertyAndModPresent() throws Exception {
+        String target = "net.rev.darkermagic.item.WardenMageArmorItem";
+        String mixin = "com.otectus.arsnspells.mixin.gametest.MixinDarkerMagicArmorDevDist";
+        String property = "ans.gametest.castProbe";
+        Field darkerField = ArsNSpellsMixinPlugin.class.getDeclaredField("darkerMagicArmorPresent");
+        darkerField.setAccessible(true);
+        String previous = System.getProperty(property);
+        try {
+            System.clearProperty(property);
+            ArsNSpellsMixinPlugin presentNoProp = newPluginWithIronsPresent(false);
+            darkerField.setBoolean(presentNoProp, true);
+            assertFalse(presentNoProp.shouldApplyMixin(target, mixin),
+                "the GameTest DarkerMagic dist workaround must not apply without its property");
+
+            System.setProperty(property, "true");
+            ArsNSpellsMixinPlugin presentWithProp = newPluginWithIronsPresent(false);
+            darkerField.setBoolean(presentWithProp, true);
+            assertTrue(presentWithProp.shouldApplyMixin(target, mixin),
+                "the GameTest DarkerMagic dist workaround applies when present under GameTest");
+
+            ArsNSpellsMixinPlugin absentWithProp = newPluginWithIronsPresent(false);
+            darkerField.setBoolean(absentWithProp, false);
+            assertFalse(absentWithProp.shouldApplyMixin(target, mixin),
+                "the GameTest DarkerMagic dist workaround must not apply when DarkerMagic is absent");
+        } finally {
+            if (previous == null) System.clearProperty(property);
+            else System.setProperty(property, previous);
+        }
+    }
+
+    @Test
+    void illageSpillageDevDistAppliesOnlyWithGameTestPropertyAndModPresent() throws Exception {
+        String target = "com.yellowbrossproductions.illageandspillage.IllageAndSpillage";
+        String mixin = "com.otectus.arsnspells.mixin.gametest.MixinIllageSpillageDevDist";
+        String property = "ans.gametest.castProbe";
+        Field illageField = ArsNSpellsMixinPlugin.class.getDeclaredField("illageAndSpillagePresent");
+        illageField.setAccessible(true);
+        String previous = System.getProperty(property);
+        try {
+            System.clearProperty(property);
+            ArsNSpellsMixinPlugin presentNoProp = newPluginWithIronsPresent(false);
+            illageField.setBoolean(presentNoProp, true);
+            assertFalse(presentNoProp.shouldApplyMixin(target, mixin),
+                "the GameTest Illage dist workaround must not apply without its property");
+
+            System.setProperty(property, "true");
+            ArsNSpellsMixinPlugin presentWithProp = newPluginWithIronsPresent(false);
+            illageField.setBoolean(presentWithProp, true);
+            assertTrue(presentWithProp.shouldApplyMixin(target, mixin),
+                "the GameTest Illage dist workaround applies when present under GameTest");
+
+            ArsNSpellsMixinPlugin absentWithProp = newPluginWithIronsPresent(false);
+            illageField.setBoolean(absentWithProp, false);
+            assertFalse(absentWithProp.shouldApplyMixin(target, mixin),
+                "the GameTest Illage dist workaround must not apply when Illage and Spillage is absent");
+        } finally {
+            if (previous == null) System.clearProperty(property);
+            else System.setProperty(property, previous);
+        }
+    }
+
+    @Test
     void manaBarVisibilityAppliesOnlyWhenIronsIsPresent() throws Exception {
         String target = "io.redspace.ironsspellbooks.gui.overlays.ManaBarOverlay";
         String mixin = "com.otectus.arsnspells.mixin.irons.MixinIronsManaBarVisibility";
         assertFalse(newPluginWithIronsPresent(false).shouldApplyMixin(target, mixin));
         assertTrue(newPluginWithIronsPresent(true).shouldApplyMixin(target, mixin));
+    }
+
+    @Test
+    void arcaneAnvilRecipeMaker_requiresIronsAndJei() throws Exception {
+        String target = "io.redspace.ironsspellbooks.jei.ArcaneAnvilRecipeMaker";
+        String mixin = "com.otectus.arsnspells.mixin.irons.MixinIronsArcaneAnvilRecipeMaker";
+        Field jeiField = ArsNSpellsMixinPlugin.class.getDeclaredField("ironsJeiAnvilPresent");
+        jeiField.setAccessible(true);
+
+        ArsNSpellsMixinPlugin neither = newPluginWithIronsPresent(false);
+        jeiField.setBoolean(neither, false);
+        assertFalse(neither.shouldApplyMixin(target, mixin));
+
+        ArsNSpellsMixinPlugin ironsOnly = newPluginWithIronsPresent(true);
+        jeiField.setBoolean(ironsOnly, false);
+        assertFalse(ironsOnly.shouldApplyMixin(target, mixin));
+
+        ArsNSpellsMixinPlugin both = newPluginWithIronsPresent(true);
+        jeiField.setBoolean(both, true);
+        assertTrue(both.shouldApplyMixin(target, mixin));
     }
 
     @Test

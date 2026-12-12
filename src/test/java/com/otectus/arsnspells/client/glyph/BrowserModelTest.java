@@ -61,6 +61,13 @@ class BrowserModelTest {
         assertEquals(DisplayMode.GROUPED, DisplayMode.parse("HIDDEN"));
         assertEquals(DisplayMode.GROUPED, DisplayMode.parse("invalid"));
     }
+    @Test void hiddenAlsoHidesImportsInEditorsAnsCannotHost() {
+        // A replacement editor has no library: Organized and Individual levels keep its own palette,
+        // Hidden removes imported glyphs from it like it does everywhere else.
+        assertTrue(BrowserModel.inUnsupportedEditorPalette(DisplayMode.GROUPED));
+        assertTrue(BrowserModel.inUnsupportedEditorPalette(DisplayMode.FLAT));
+        assertFalse(BrowserModel.inUnsupportedEditorPalette(DisplayMode.HIDDEN));
+    }
     @Test void numericOrderAndStableIdentityThroughTranslationAndKnowledgeReordering() {
         var variants = new ArrayList<>(known());
         variants.add(variant("a:tier", 11, "Stufe", "XI", 1, null));

@@ -73,6 +73,12 @@ public abstract class MixinGuiSpellBookBrowserHost extends BaseBook implements A
             org.slf4j.LoggerFactory.getLogger(MixinGuiSpellBookBrowserHost.class).warn(
                 "Unsupported GuiSpellBook replacement subclass {}; preserving its native palette and disabling the ANS library host",
                 getClass().getName());
+        // Hidden is honoured even here, before the replacement's first layout reads these lists.
+        if (!ans$supportedEditor && !com.otectus.arsnspells.client.glyph.BrowserModel.inUnsupportedEditorPalette(
+                com.otectus.arsnspells.config.AnsClientConfig.mode())) {
+            unlockedSpells = new ArrayList<>(ans$nativePalette);
+            displayedGlyphs = new ArrayList<>(ans$nativePalette);
+        }
         ans$browserController = new BrowserController(this);
         ans$browserController.tick();
     }

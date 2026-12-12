@@ -68,7 +68,14 @@ class MixinInjectionPointImmunityTest {
     private static final Set<String> INSTRUCTION_LEVEL_ALLOWLIST =
         Set.of("MixinResourceBarOverlay.java", "MixinIronsCastPayment.java",
         "MixinIronsCastTicker.java", "MixinCastProbe.java",
+            "MixinIllageSpillageDevDist.java",
             "MixinSanctifiedAbstractSpell.java",
+            // MixinIronsArcaneAnvilRecipeMaker filters SpellRegistry.getEnabledSpells() upstream inside
+            // Iron's JEI recipe maker before proxy recipes are built; it uses @WrapOperation, require = 0,
+            // lives in the non-required compat config, and is gated on ironsPresent && ironsJeiAnvilPresent.
+            "MixinIronsArcaneAnvilRecipeMaker.java",
+            // Ars's hover check is the point with both the hover result and the exact cycling stack.
+            "MixinItemButtonIngredientTooltip.java",
             // Audit ANS-001: the Covenant aura receipt has no HEAD/RETURN formulation (only reaching
             // the drain call proves Covenant charged); its failure refuses imported aura casts.
             "MixinCovenantAuraReceipt.java");

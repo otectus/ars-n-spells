@@ -131,7 +131,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     private final EnumMap<Direction, LazyOptional<IItemHandler>> sided = new EnumMap<>(Direction.class);
     private int source;
     @Nullable private Job job;
-    private long nextSourceScan;
+    private long nextSourceScan = -1;
+    private long nextOutputRetry;
     private int revision;
     /** Set by {@link #load} when a job was restored; cleared by its first tick's revalidation. */
     private boolean revalidateRestoredJob;
@@ -180,6 +181,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
 
         @Override
         protected void onContentsChanged(int slot) {
+            if (slot == SLOT_OUTPUT) nextOutputRetry = 0;
             revision++;
             setChanged();
         }
@@ -220,7 +222,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
             @Override public boolean isItemValid(int slot, ItemStack stack) {
                 boolean face = side == null || (side == Direction.UP && slot == SLOT_SCROLL)
                     || (side.getAxis().isHorizontal() && (slot == SLOT_PLATE || slot == SLOT_CATALYST));
-                return face && items.isItemValid(slot, stack);
+                return face && items.isItemValid(slot, stack)
+                    && (slot != SLOT_CATALYST || acceptsSelectedCatalyst(stack));
             }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 return isItemValid(slot, stack) ? items.insertItem(slot, stack, simulate) : stack;
@@ -250,6 +253,12 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         super.reviveCaps();
         unsided = automation(null);
         for (Direction direction : Direction.values()) sided.put(direction, automation(direction));
+    }
+
+    /** Empty Presses can preload any known catalyst. A selected conversion accepts its own tag. */
+    public boolean acceptsSelectedCatalyst(ItemStack stack) {
+        var terms = plan(null).terms();
+        return terms == null || terms.catalystCount() > 0 && GlyphPressPlanner.isCatalyst(stack, terms);
     }
 
     // ---- Planning and jobs ----------------------------------------------------------------
@@ -332,6 +341,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         created.terms = terms(plan);
         created.generation = com.otectus.arsnspells.glyph.behavior.GlyphBehavior.generation();
         job = created;
+        nextSourceScan = -1;
+        nextOutputRetry = 0;
         takeFromBuffer();
         revision++;
         setChanged();
@@ -403,8 +414,11 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
             if (running.reservedSource < running.sourceCost) {
                 running.pause = Pause.AWAITING_SOURCE;
                 long now = level.getGameTime();
+                int interval = Math.max(5, AnsConfig.GLYPH_PRESS_SOURCE_SCAN_INTERVAL_TICKS.get());
+                if (nextSourceScan < 0)
+                    nextSourceScan = now + Math.floorMod(Long.hashCode(worldPosition.asLong()), interval);
                 if (now >= nextSourceScan) {
-                    nextSourceScan = now + Math.max(5, AnsConfig.GLYPH_PRESS_SOURCE_SCAN_INTERVAL_TICKS.get());
+                    nextSourceScan = now + interval;
                     pullSource(level, running.sourceCost - running.reservedSource);
                     takeFromBuffer();
                 }
@@ -421,7 +435,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
                 return;
             }
         }
-        complete(level, running);
+        if (running.pause != Pause.OUTPUT_BLOCKED || level.getGameTime() >= nextOutputRetry) complete(level, running);
     }
 
     /** Complete {@code running}: revalidate, then consume the inputs and Source and insert the glyph in one mutation. */
@@ -439,6 +453,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         }
         if (plan.reason() == GlyphPressPlan.Reason.OUTPUT_FULL) {
             running.pause = Pause.OUTPUT_BLOCKED;
+            nextOutputRetry = level.getGameTime() + 10;
             return;
         }
         if (!plan.ok()) {

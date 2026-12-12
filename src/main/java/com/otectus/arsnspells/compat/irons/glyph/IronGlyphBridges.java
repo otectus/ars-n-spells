@@ -51,6 +51,7 @@ public final class IronGlyphBridges {
         }
         @Override public boolean nativeCastInProgress(Player player) { return false; }
         @Override public java.util.List<NativeSpell> nativeSpells() { return java.util.List.of(); }
+        @Override public InventoryExport exportInventory() { return new InventoryExport("", java.util.List.of(), java.util.List.of()); }
         @Override public void cancelChildCast(net.minecraft.server.level.ServerPlayer player, ResourceLocation spell, String slotTag) { }
         @Override public boolean onCooldown(Player player, ResourceLocation spell) { return false; }
         @Override public boolean hasRecast(Player player, ResourceLocation spell) { return false; }

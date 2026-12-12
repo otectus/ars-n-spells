@@ -16,4 +16,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface MagicDataAccessor {
     @Accessor("serverPlayer")
     ServerPlayer arsnspells$getServerPlayer();
+
+    @org.spongepowered.asm.mixin.Mutable
+    @Accessor("playerRecasts")
+    void arsnspells$setPlayerRecasts(io.redspace.ironsspellbooks.capabilities.magic.PlayerRecasts recasts);
 }

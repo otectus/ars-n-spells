@@ -11,26 +11,46 @@ import java.util.function.Supplier;
 public class CooldownSyncPacket {
     private final String categoryName;
     private final long timestamp;
+    private final long[] snapshot;
 
     public CooldownSyncPacket(CooldownCategory category, long timestamp) {
         this.categoryName = category.name();
         this.timestamp = timestamp;
+        this.snapshot = null;
+    }
+
+    private CooldownSyncPacket(long[] ends) {
+        if (ends.length != CooldownCategory.values().length) throw new IllegalArgumentException("Incomplete cooldown snapshot");
+        this.categoryName = "*";
+        this.timestamp = 0;
+        this.snapshot = ends.clone();
+    }
+
+    public static CooldownSyncPacket snapshot(long[] ends) {
+        return new CooldownSyncPacket(ends);
     }
 
     public CooldownSyncPacket(FriendlyByteBuf buf) {
         // ANS-MED-016: bounded readUtf.
         this.categoryName = buf.readUtf(32);
-        // ANS-MED-017: clamp the timestamp to a sane ceiling so a hostile server
-        // cannot set an effectively-infinite cooldown via Long.MAX_VALUE. 1e12
-        // ticks is ~1.5 million IRL years — plenty of headroom for any legitimate
-        // cooldown.
-        long raw = buf.readLong();
-        this.timestamp = Math.max(0L, Math.min(raw, 1_000_000_000_000L));
+        if ("*".equals(categoryName)) {
+            snapshot = new long[CooldownCategory.values().length];
+            for (int i = 0; i < snapshot.length; i++) snapshot[i] = bounded(buf.readLong());
+            timestamp = 0;
+        } else {
+            snapshot = null;
+            timestamp = bounded(buf.readLong());
+        }
+    }
+
+    private static long bounded(long timestamp) {
+        return Math.max(0L, Math.min(timestamp, 1_000_000_000_000L));
     }
 
     public void toBytes(FriendlyByteBuf buf) {
         buf.writeUtf(categoryName, 32);
-        buf.writeLong(timestamp);
+        if (snapshot == null) buf.writeLong(timestamp);
+        else for (long end : snapshot) buf.writeLong(end);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -44,6 +64,10 @@ public class CooldownSyncPacket {
             // already blocks server-side delivery; this keeps the sibling packets
             // structurally identical so none of them can regress alone.
             DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                if (snapshot != null) {
+                    UnifiedCooldownManager.getClientTracker().replace(snapshot);
+                    return;
+                }
                 try {
                     CooldownCategory cat = CooldownCategory.valueOf(categoryName);
                     UnifiedCooldownManager.setClientCooldownEnd(cat, timestamp);

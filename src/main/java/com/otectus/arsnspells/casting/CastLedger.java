@@ -54,7 +54,7 @@ public final class CastLedger {
      */
     public static final long ATTEMPT_TTL_TICKS = 100L;
 
-    private static final AttemptLedger LEDGER = new AttemptLedger();
+    private static final AttemptLedger LEDGER = new AttemptLedger(PaymentRecovery::beforeCredit, PaymentRecovery::afterCredit);
 
     private CastLedger() {
     }
@@ -173,7 +173,7 @@ public final class CastLedger {
      * has room, or a movement whose outcome is unknown, keeps blocking as before.
      */
     public static boolean blocksPayment(Player player) {
-        return blocksPayment(LEDGER, player.getUUID(), () -> forPlayer(player));
+        return PaymentRecovery.blocksPlayer(player.getUUID()) || blocksPayment(LEDGER, player.getUUID(), () -> forPlayer(player));
     }
 
     /** {@link #blocksPayment(Player)} against any ledger and pool; the unit-test seam. */
@@ -195,7 +195,10 @@ public final class CastLedger {
         if (owed.isEmpty()) return;
         try {
             for (ResourceAmount leg : owed) {
-                if (access.current(attempt.playerId(), leg.unit()) < access.max(attempt.playerId(), leg.unit())) return;
+                if (!access.canCredit(attempt.playerId(), leg.unit())) return;
+                double current = access.current(attempt.playerId(), leg.unit());
+                double cap = access.max(attempt.playerId(), leg.unit());
+                if (!Double.isFinite(current) || !Double.isFinite(cap) || current < cap) return;
             }
         } catch (RuntimeException unavailable) {
             // Offline or unreadable: the remainder may still fit later, so it stays owed.
@@ -246,6 +249,12 @@ public final class CastLedger {
 
         BridgeResourceAccess(Function<UUID, Player> resolver) {
             this.resolver = resolver;
+        }
+
+        @Override
+        public boolean canCredit(UUID player, ResourceUnit unit) {
+            return resolver.apply(player) != null && (unit != ResourceUnit.IRONS_MANA
+                || com.otectus.arsnspells.compat.IronsCompat.isLoaded());
         }
 
         @Override

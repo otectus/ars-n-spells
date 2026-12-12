@@ -47,6 +47,22 @@ public final class AttemptLedger {
     }
 
     private final Map<UUID, Map<UUID, Entry>> byPlayer = new HashMap<>();
+    private final java.util.function.BiPredicate<CastAttempt, ResourceUnit> beforeCredit;
+    private final java.util.function.BiConsumer<CastAttempt, ResourceUnit> afterCredit;
+
+    public AttemptLedger() {
+        this((attempt, unit) -> true);
+    }
+
+    public AttemptLedger(java.util.function.BiPredicate<CastAttempt, ResourceUnit> beforeCredit) {
+        this(beforeCredit, (attempt, unit) -> {});
+    }
+
+    public AttemptLedger(java.util.function.BiPredicate<CastAttempt, ResourceUnit> beforeCredit,
+                         java.util.function.BiConsumer<CastAttempt, ResourceUnit> afterCredit) {
+        this.beforeCredit = Objects.requireNonNull(beforeCredit, "beforeCredit");
+        this.afterCredit = Objects.requireNonNull(afterCredit, "afterCredit");
+    }
 
     /**
      * Register a new attempt in {@link AttemptState#REQUESTED}.
@@ -124,11 +140,17 @@ public final class AttemptLedger {
         attempt.beginReservation();
         try {
         for (ResourceAmount leg : attempt.quote().legs()) {
-            ResourceMovement move = access.observeDebit(attempt.playerId(), leg.unit(), leg.amount());
+            ResourceMovement move;
+            try {
+                move = access.observeDebit(attempt.playerId(), leg.unit(), leg.amount());
+            } catch (RuntimeException | LinkageError failure) {
+                move = uncertain(leg, failure);
+            }
             boolean accepted;
             try { accepted = access.acceptsDebit(leg.unit(), move); }
-            catch (RuntimeException error) {
-                if (move.error() != null) error.addSuppressed(move.error());
+            catch (RuntimeException | LinkageError failure) {
+                RuntimeException error = failure instanceof RuntimeException runtime ? runtime : new IllegalStateException(failure);
+                if (move.error() != null && error != move.error()) error.addSuppressed(move.error());
                 move = new ResourceMovement(move.before(), move.requested(), move.after(), move.reported(), move.attempted(), error);
                 accepted = false;
             }
@@ -240,9 +262,20 @@ public final class AttemptLedger {
                 List<ResourceAmount> credits = new ArrayList<>();
                 for (ResourceAmount leg : attempt.remainingRefunds()) {
                     if (attempt.unknownUnits().contains(leg.unit())) continue;
-                    ResourceMovement move = access.observeCredit(attempt.playerId(), leg.unit(), leg.amount());
-                    attempt.recordCredit(leg.unit(), move);
-                    credits.add(new ResourceAmount(leg.unit(), move.credited()));
+                    if (!access.canCredit(attempt.playerId(), leg.unit())) continue;
+                    if (!beforeCredit.test(attempt, leg.unit())) continue;
+                    try {
+                        ResourceMovement move;
+                        try {
+                            move = access.observeCredit(attempt.playerId(), leg.unit(), leg.amount());
+                        } catch (RuntimeException | LinkageError failure) {
+                            move = uncertain(leg, failure);
+                        }
+                        attempt.recordCredit(leg.unit(), move);
+                        credits.add(new ResourceAmount(leg.unit(), move.credited()));
+                    } finally {
+                        afterCredit.accept(attempt, leg.unit());
+                    }
                 }
                 refunded = Collections.unmodifiableList(credits);
                 if (attempt.compensationComplete()) attempt.tryMarkReleased();
@@ -250,6 +283,18 @@ public final class AttemptLedger {
         }
         if (attempt.isReleased()) forget(attempt);
         return refunded;
+    }
+
+    private static ResourceMovement uncertain(ResourceAmount leg, Throwable failure) {
+        RuntimeException error = failure instanceof RuntimeException runtime ? runtime : new IllegalStateException(failure);
+        return new ResourceMovement(Double.NaN, leg.amount(), Double.NaN, 0, true, error);
+    }
+
+    /** Operator-confirmed resolution of an uncertain movement, with no provider mutation. */
+    public void forgetRecovery(CastAttempt attempt) {
+        if (!attempt.state().isTerminal() || attempt.unknownUnits().isEmpty())
+            throw new IllegalArgumentException("Attempt has no uncertain recovery movement");
+        forget(attempt);
     }
 
     private void forget(CastAttempt attempt) {

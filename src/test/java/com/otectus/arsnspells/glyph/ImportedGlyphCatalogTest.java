@@ -176,6 +176,61 @@ public class ImportedGlyphCatalogTest {
         assertThrows(IllegalArgumentException.class, () -> ImportedGlyphCatalog.parse(badLevels));
     }
 
+    @Test
+    void restrictedEntriesRegisterZeroIdsCanPromoteAndAreVerifiedForCoverage() {
+        String base = "{\"schema_version\":2,\"catalog\":\"addon\",\"catalog_version\":\"1.0\",\"spells\":["
+            + v2("addon:castable", "ars_n_spells:projectile", 2, 10, "supported")
+            + "],\"restricted\":[{\"spell\":\"addon:familiar\",\"reason\":\"familiar_only\"}]}";
+        ImportedGlyphCatalog parsed = ImportedGlyphCatalog.parse(base);
+        assertEquals(10, parsed.size());
+        assertTrue(parsed.levelsOf(new ResourceLocation("addon:familiar")).isEmpty());
+        assertEquals("familiar_only", parsed.restricted(new ResourceLocation("addon:familiar")).orElseThrow().reason());
+
+        String noRestricted = "{\"schema_version\":2,\"catalog\":\"addon\",\"catalog_version\":\"1.0\",\"spells\":["
+            + v2("addon:castable", "ars_n_spells:projectile", 2, 10, "supported") + "]}";
+        assertEquals(ImportedGlyphCatalog.parse(noRestricted).identityDigest(), parsed.identityDigest());
+
+        String collision = "{\"schema_version\":2,\"catalog\":\"addon\",\"spells\":["
+            + v2("addon:familiar", "ars_n_spells:projectile", 2, 10, "supported")
+            + "],\"restricted\":[{\"spell\":\"addon:familiar\",\"reason\":\"familiar_only\"}]}";
+        assertThrows(IllegalArgumentException.class, () -> ImportedGlyphCatalog.parse(collision));
+
+        String promotedSource = "{\"schema_version\":2,\"catalog\":\"addon\",\"catalog_version\":\"1.1\",\"spells\":["
+            + v2("addon:familiar", "ars_n_spells:caster", 2, 10, "supported") + "]}";
+        ImportedGlyphCatalog promoted = ImportedGlyphCatalog.assemble(java.util.List.of(
+            new ImportedGlyphCatalog.Source("v1", base, false),
+            new ImportedGlyphCatalog.Source("v2", promotedSource, false)), Set.of());
+        assertTrue(promoted.restricted(new ResourceLocation("addon:familiar")).isEmpty());
+        assertEquals(10, promoted.levelsOf(new ResourceLocation("addon:familiar")).size());
+
+        String retainedJson = RetainedCatalogs.identityOnly(base);
+        ImportedGlyphCatalog retainedOnly = ImportedGlyphCatalog.parse(retainedJson);
+        assertTrue(retainedOnly.restrictedSpells().isEmpty());
+        assertTrue(retainedOnly.levelsOf(new ResourceLocation("addon:castable")).get(0).retired());
+
+        var coverage = GlyphCoverageVerifier.verify(parsed, java.util.List.of(
+            new com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridge.NativeSpell(
+                new ResourceLocation("addon:castable"), "addon", "1.0", 2, new ResourceLocation("irons_spellbooks:fire"), "INSTANT", true, false, false),
+            new com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridge.NativeSpell(
+                new ResourceLocation("addon:familiar"), "addon", "1.0", 1, new ResourceLocation("irons_spellbooks:fire"), "INSTANT", true, false, false),
+            new com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridge.NativeSpell(
+                new ResourceLocation("irons_spellbooks:none"), "irons_spellbooks", "1.0", 0, new ResourceLocation("irons_spellbooks:none"), "INSTANT", false, false, true)
+        ), Set.of("addon"));
+        assertTrue(coverage.ok());
+        assertEquals(1, coverage.cataloguedCount());
+        assertEquals(1, coverage.restrictedCount());
+
+        var missingCoverage = GlyphCoverageVerifier.verify(parsed, java.util.List.of(
+            new com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridge.NativeSpell(
+                new ResourceLocation("addon:castable"), "addon", "1.0", 2, new ResourceLocation("irons_spellbooks:fire"), "INSTANT", true, false, false),
+            new com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridge.NativeSpell(
+                new ResourceLocation("addon:untracked"), "addon", "1.0", 1, new ResourceLocation("irons_spellbooks:fire"), "INSTANT", true, false, false)
+        ), Set.of("addon"));
+        assertFalse(missingCoverage.ok());
+        assertEquals(java.util.List.of("addon:untracked"), missingCoverage.missingFromCatalog());
+        assertEquals(java.util.List.of("addon:familiar"), missingCoverage.staleCatalogEntries());
+    }
+
     public static String spell(String id) {
         return "{\"spell\":\"" + id + "\",\"name\":\"B\",\"school\":\"irons_spellbooks:fire\",\"cast_type\":\"INSTANT\",\"max_level\":2,"
             + "\"rarity_by_level\":[\"COMMON\",\"LEGENDARY\"],\"tier_by_level\":[1,3],\"requires_learning\":false,"

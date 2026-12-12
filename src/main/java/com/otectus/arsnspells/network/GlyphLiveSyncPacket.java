@@ -16,12 +16,20 @@ import java.util.function.Supplier;
  * the server's own facts are rebuilt on each datapack sync. Decoding is bounded and refuses a copy
  * written for a different catalog.
  */
-public record GlyphLiveSyncPacket(long publication, @org.jetbrains.annotations.Nullable GlyphLiveSnapshot snapshot, String rejection) {
+public record GlyphLiveSyncPacket(long publication, @org.jetbrains.annotations.Nullable GlyphLiveSnapshot snapshot, String rejection, byte[] wire) {
     /** The whole payload must fit this, whatever its counts claim. */
     static final int MAX_PAYLOAD_BYTES = 1 << 20;
 
     public GlyphLiveSyncPacket(long publication, GlyphLiveSnapshot snapshot) {
         this(publication, snapshot, "");
+    }
+
+    private GlyphLiveSyncPacket(long publication, GlyphLiveSnapshot snapshot, String rejection) {
+        this(publication, snapshot, rejection, null);
+    }
+
+    static GlyphLiveSyncPacket encoded(long id, byte[] wire) {
+        return new GlyphLiveSyncPacket(id, null, "", wire);
     }
 
     /**
@@ -57,6 +65,10 @@ public record GlyphLiveSyncPacket(long publication, @org.jetbrains.annotations.N
     }
 
     public void toBytes(FriendlyByteBuf buffer) {
+        if (wire != null) {
+            buffer.writeBytes(wire);
+            return;
+        }
         buffer.writeVarLong(publication);
         if (snapshot == null) throw new IllegalStateException("a refused live view is never sent");
         snapshot.write(buffer);

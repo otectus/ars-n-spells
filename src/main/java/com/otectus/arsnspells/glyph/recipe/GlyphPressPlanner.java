@@ -63,6 +63,7 @@ public final class GlyphPressPlanner {
             case OK -> { }
         }
         ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
+        if (catalog.restricted(reading.spell()).isPresent()) return GlyphPressPlan.refused(GlyphPressPlan.Reason.RESTRICTED_UPSTREAM);
         // No catalog lists the spell: an addon's spell needs an addon catalog (and a restart).
         if (catalog.levelsOf(reading.spell()).isEmpty()) return GlyphPressPlan.refused(GlyphPressPlan.Reason.NO_ADAPTER);
         if (reading.level() < 1 || reading.level() > ImportedGlyphKey.MAX_LEVEL)

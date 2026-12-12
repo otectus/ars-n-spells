@@ -1,0 +1,247 @@
+{
+ "schema_version": 2,
+ "catalog": "wind_spellbooks",
+ "catalog_version": "1.0.0",
+ "id_encoding": "ars_n_spells:iron/<spell namespace>/<spell path>/level_<n>",
+ "provenance": {
+  "generator": "tools/generate_iron_glyph_catalog.py pack",
+  "inventory": "inventory.json",
+  "native": "1.20.1-3.16.3"
+ },
+ "spells": [
+  {
+   "spell": "wind_spellbooks:aeropic",
+   "status": "supported",
+   "name": "Aeropic",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "levels": {
+    "min": 1,
+    "default_max": 4,
+    "registered_max": 10
+   },
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "tier": [
+    2,
+    2,
+    3,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:caster",
+   "adapter_version": 1,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/aeropic.png",
+   "reason": "Applies the Acrobatics effect to the caster."
+  },
+  {
+   "spell": "wind_spellbooks:almighty_push",
+   "status": "supported",
+   "name": "Almighty Push",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "levels": {
+    "min": 1,
+    "default_max": 10,
+    "registered_max": 10
+   },
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "tier": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:caster",
+   "adapter_version": 1,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/almighty_push.png",
+   "reason": "Spawns an AlmightyPushEntity on the caster that pushes everything around it away."
+  },
+  {
+   "spell": "wind_spellbooks:iron_slash",
+   "status": "unsupported",
+   "name": "Iron Slash",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "LONG",
+   "levels": {
+    "min": 1,
+    "default_max": 5,
+    "registered_max": 10
+   },
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "tier": [
+    2,
+    2,
+    2,
+    3,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:caster",
+   "adapter_version": 0,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/iron_slash.png",
+   "reason": "A charged dash that computes its own path from the caster's look (ClipContext) before Iron's teleport helper; no adapter can place that path at an Ars target, so it is catalogued dormant."
+  },
+  {
+   "spell": "wind_spellbooks:tailwind",
+   "status": "supported",
+   "name": "Tailwind",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "levels": {
+    "min": 1,
+    "default_max": 3,
+    "registered_max": 10
+   },
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "tier": [
+    2,
+    3,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:caster",
+   "adapter_version": 1,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/tailwind.png",
+   "reason": "Applies the Tailwind effect to the caster."
+  },
+  {
+   "spell": "wind_spellbooks:tornado",
+   "status": "unsupported",
+   "name": "Tornado",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "LONG",
+   "levels": {
+    "min": 1,
+    "default_max": 5,
+    "registered_max": 10
+   },
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "tier": [
+    3,
+    3,
+    3,
+    3,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:caster",
+   "adapter_version": 0,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/tornado.png",
+   "reason": "Not castable with Iron's 1.20.1-3.16.3 even natively: Wind's Spellbooks 1.20.1-1.0.0's TornadoEntity constructor reads a field this Iron's build does not have (NoSuchFieldError: fireTransitionTick), observed in the -PwithWindSpellbooks GameTest profile; catalogued dormant until a compatible Wind's Spellbooks build."
+  },
+  {
+   "spell": "wind_spellbooks:wind_blade",
+   "status": "supported",
+   "name": "Wind Blade",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "levels": {
+    "min": 1,
+    "default_max": 10,
+    "registered_max": 10
+   },
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "tier": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:projectile",
+   "adapter_version": 1,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_blade.png",
+   "reason": "Launches a WindBladeProjectile along the caster's look."
+  },
+  {
+   "spell": "wind_spellbooks:wind_jump",
+   "status": "supported",
+   "name": "Wind Jump",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "levels": {
+    "min": 1,
+    "default_max": 3,
+    "registered_max": 10
+   },
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "tier": [
+    2,
+    2,
+    3
+   ],
+   "requires_learning": false,
+   "enabled_by_default": true,
+   "adapter": "ars_n_spells:caster",
+   "adapter_version": 1,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_jump.png",
+   "reason": "Launches the caster upward with slow falling and a gust collider at its own position."
+  }
+ ]
+}

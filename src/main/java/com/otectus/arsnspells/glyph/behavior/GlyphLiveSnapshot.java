@@ -191,7 +191,8 @@ public final class GlyphLiveSnapshot {
         for (var entry : facts.entrySet()) {
             LiveSpellFacts fact = entry.getValue();
             buffer.writeResourceLocation(entry.getKey());
-            buffer.writeByte((fact.registered() ? 1 : 0) | (fact.enabled() ? 2 : 0) | (fact.requiresLearning() ? 4 : 0));
+            buffer.writeByte((fact.registered() ? 1 : 0) | (fact.enabled() ? 2 : 0) | (fact.requiresLearning() ? 4 : 0)
+                | (fact.learningReadable() ? 0 : 8) | (fact.validBounds() ? 0 : 16));
             buffer.writeVarInt(fact.maxLevel());
             buffer.writeVarInt(fact.minLevel());
             buffer.writeVarInt(schools.indexOf(fact.school().toString()));
@@ -231,7 +232,7 @@ public final class GlyphLiveSnapshot {
             int school = buffer.readVarInt();
             int rarityCount = buffer.readVarInt();
             int registeredMax = levels.get(levels.size() - 1).level();
-            if (max < 0 || min < 1 || min > ImportedGlyphKey.MAX_LEVEL || school < 0 || school >= schools.size() || rarityCount < 0
+            if (max < 0 || min < 1 || school < 0 || school >= schools.size() || rarityCount < 0
                     || rarityCount > registeredMax)
                 throw new IllegalArgumentException("live snapshot entry for " + spell + " is out of range");
             List<String> levelRarities = new ArrayList<>(rarityCount);
@@ -242,8 +243,8 @@ public final class GlyphLiveSnapshot {
             }
             ResourceLocation schoolId = ResourceLocation.tryParse(schools.get(school));
             if (schoolId == null) throw new IllegalArgumentException("live snapshot school is not an id");
-            if ((flags & ~7) != 0) throw new IllegalArgumentException("live snapshot flags out of range for " + spell + ": " + flags);
-            if (facts.put(spell, new LiveSpellFacts((flags & 1) != 0, (flags & 2) != 0, min, max, schoolId, (flags & 4) != 0, levelRarities)) != null)
+            if ((flags & ~31) != 0) throw new IllegalArgumentException("live snapshot flags out of range for " + spell + ": " + flags);
+            if (facts.put(spell, new LiveSpellFacts((flags & 1) != 0, (flags & 2) != 0, min, max, schoolId, (flags & 4) != 0, levelRarities, (flags & 8) == 0, (flags & 16) == 0)) != null)
                 throw new IllegalArgumentException("live snapshot lists " + spell + " twice");
         }
         GlyphLiveSnapshot decoded = new GlyphLiveSnapshot(facts, values[readinessOrdinal], catalogDigest, null, glyphsEnabled, true);

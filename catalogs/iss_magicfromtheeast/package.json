@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Magic From The East (iss_magicfromtheeast): 22 supported, 0 dormant, 0 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_iss_magicfromtheeast",
+ "mod_version": "3.4.5",
+ "name": "iss_magicfromtheeast",
+ "namespaces": [
+  "iss_magicfromtheeast"
+ ],
+ "strict": true,
+ "when_mod_loaded": "iss_magicfromtheeast",
+ "verified_mod_versions": ["1.20.1-1.1.3"]
+}

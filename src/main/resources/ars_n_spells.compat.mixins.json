@@ -13,6 +13,7 @@
     "irons.MixinIronsCastTicker",
     "irons.MixinIronsAimHelpers",
     "irons.MixinIronsRaycastBuilder",
+    "irons.MixinClipContextGlyph",
     "irons.MixinIronsManaRegen",
     "irons.MixinIronsSpellDamage",
     "irons.MixinIronsMagicDataMana",
@@ -22,11 +23,15 @@
     "sanctified.MixinSanctifiedAbstractSpell",
     "sanctified.MixinCovenantSpellEvents",
     "sanctified.MixinCovenantAuraReceipt",
-    "gametest.MixinCastProbe"
+    "gametest.MixinCastProbe",
+    "gametest.MixinIllageSpillageDevDist",
+    "gametest.MixinDarkerMagicArmorDevDist"
   ],
   "client": [
+    "ars.MixinItemButtonIngredientTooltip",
     "irons.MixinIronsManaBarVisibility",
     "irons.MixinAbstractSpellArsIcon",
+    "irons.MixinIronsArcaneAnvilRecipeMaker",
     "irons.MixinItemStackIconContext",
     "irons.MixinInscriptionTableScreen",
     "covenant.MixinResourceBarOverlay"

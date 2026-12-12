@@ -67,10 +67,12 @@ MARKED_LEVELS = 10
 NAMESPACE = re.compile(r"[a-z0-9_.-]+\Z")
 PATH = re.compile(r"[a-z0-9_./-]+\Z")
 ROOT_FIELDS = {"schema_version", "catalog", "catalog_version", "id_encoding", "digest", "provenance", "source", "excluded",
-               "irons_builds", "spells", "_comment"}
+               "irons_builds", "spells", "restricted", "_comment"}
 SPELL_FIELDS = {"spell", "name", "school", "cast_type", "levels", "rarity", "tier", "adapter", "adapter_version", "status", "reason",
                 "requires_learning", "enabled_by_default", "irons_versions", "target", "final_effect_only", "icon"}
+RESTRICTED_FIELDS = {"spell", "name", "school", "cast_type", "reason"}
 ASSIGNMENT_FIELDS = {"adapter", "adapter_version", "target", "reason", "status", "final_effect_only"}
+RESTRICTED_ASSIGNMENT_FIELDS = {"reason"}
 
 
 class PackError(Exception):
@@ -243,6 +245,34 @@ def validate_catalog(catalog, loader):
         if "icon" in entry and icon_sprite(namespaced(entry["icon"], f"{where} 'icon'")) is None:
             fail(f"{where}: 'icon' must name a texture file such as addon:textures/gui/spell_icons/x.png")
         variants += registered - low + 1
+    seen_restricted = set()
+    if "restricted" in catalog:
+        restricted = catalog.get("restricted")
+        if not isinstance(restricted, list):
+            fail("catalog: 'restricted' must be a list")
+        for index, entry in enumerate(restricted):
+            where = f"restricted[{index}]"
+            if not isinstance(entry, dict):
+                fail(f"{where}: must be an object")
+            spell = namespaced(entry.get("spell"), f"{where} 'spell'")
+            where = spell
+            if spell in seen_restricted:
+                fail(f"{where}: duplicate restricted spell")
+            if spell in seen:
+                fail(f"{where}: listed in both 'spells' and 'restricted'")
+            seen_restricted.add(spell)
+            if spell.startswith("ars_n_spells:"):
+                fail(f"{where}: ANS's own proxy spells are never imported")
+            for field in entry:
+                if field not in RESTRICTED_FIELDS:
+                    fail(f"{where}: unknown field {field!r}")
+            text(entry.get("reason"), f"{where} 'reason'", 512)
+            if "name" in entry:
+                text(entry["name"], f"{where} 'name'")
+            if "school" in entry:
+                namespaced(entry["school"], f"{where} 'school'")
+            if "cast_type" in entry and entry["cast_type"] not in CAST_TYPES:
+                fail(f"{where}: 'cast_type' must be one of {sorted(CAST_TYPES)}")
     if variants > max_variants:
         fail(f"catalog: {variants} glyph identities, more than the {loader} build registers ({max_variants})")
     if len(json.dumps(catalog, indent=1, ensure_ascii=False).encode("utf-8")) > MAX_SOURCE_BYTES:
@@ -310,8 +340,8 @@ def read_inventory(path):
 
 def read_adapters(path, loader):
     root = read_json(path, "adapters")
-    if not isinstance(root, dict) or not isinstance(root.get("spells"), dict) or set(root) - {"spells", "_comment"}:
-        fail(f'adapters {path}: must be {{"spells": {{"<spell id>": {{"adapter": "..."}}}}}} (and an optional "_comment")')
+    if not isinstance(root, dict) or not isinstance(root.get("spells"), dict) or set(root) - {"spells", "restricted", "_comment"}:
+        fail(f'adapters {path}: must be {{"spells": {{"<spell id>": {{"adapter": "..."}}}}}} (with optional "restricted" and "_comment")')
     out = {}
     for spell_id, assignment in root["spells"].items():
         where = f"adapters {spell_id}"
@@ -342,7 +372,25 @@ def read_adapters(path, loader):
         out[spell_id] = {"family": family, "version": version, "status": status, "target": target,
                          "final_effect_only": flag(assignment.get("final_effect_only", False), f"{where} 'final_effect_only'"),
                          "reason": text(assignment["reason"], f"{where} 'reason'", 512) if "reason" in assignment else ""}
-    return out
+    restricted = {}
+    if "restricted" in root:
+        raw_restricted = root["restricted"]
+        if not isinstance(raw_restricted, dict):
+            fail(f"adapters {path}: 'restricted' must be an object mapping spell ids to reasons")
+        for spell_id, entry in raw_restricted.items():
+            where = f"adapters restricted {spell_id}"
+            namespaced(spell_id, where)
+            if spell_id in out:
+                fail(f"{where}: listed in both 'spells' and 'restricted'")
+            if not isinstance(entry, dict):
+                fail(f"{where}: must be an object")
+            for field in entry:
+                if field not in RESTRICTED_ASSIGNMENT_FIELDS:
+                    fail(f"{where}: unknown field {field!r} (one of {sorted(RESTRICTED_ASSIGNMENT_FIELDS)})")
+            if "reason" not in entry:
+                fail(f"{where}: restricted entries must provide a 'reason'")
+            restricted[spell_id] = {"reason": text(entry["reason"], f"{where} 'reason'", 512)}
+    return out, restricted
 
 
 # ---- Building -----------------------------------------------------------------------------------
@@ -359,7 +407,7 @@ def build(args):
         fail(f"--envelope must be 1-{MAX_LEVEL} (glyph ids encode at most level {MAX_LEVEL})")
     loader = args.loader
     inventory, candidates = read_inventory(args.inventory)
-    adapters = read_adapters(args.adapters, loader)
+    adapters, restricted_adapters = read_adapters(args.adapters, loader)
     names = read_json(args.names, "names") if args.names else {}
     if not isinstance(names, dict):
         fail(f"names {args.names}: must be a language file object")
@@ -374,8 +422,17 @@ def build(args):
         validate_catalog(dict(old_catalog, schema_version=2, spells=list(previous.values())), loader)
     if args.namespace:
         candidates = {k: v for k, v in candidates.items() if k.split(":", 1)[0] in args.namespace}
-    spells, report = [], []
-    for spell_id in sorted(set(candidates) | set(previous)):
+    for spell_id in sorted(restricted_adapters):
+        if spell_id in previous:
+            fail(f"{spell_id}: was published in 'spells'; a published spell cannot move to 'restricted'")
+        if spell_id not in candidates:
+            fail(f"{spell_id}: listed in adapters 'restricted' but not present in the filtered inventory")
+    if args.strict:
+        missing = [spell_id for spell_id in sorted(candidates) if spell_id not in adapters and spell_id not in restricted_adapters]
+        if missing:
+            fail(f"--strict: unassigned inventory spell(s): {', '.join(missing)}")
+    spells, restricted, report = [], [], []
+    for spell_id in sorted((set(candidates) - set(restricted_adapters)) | set(previous)):
         old = previous.get(spell_id)
         if spell_id not in candidates:
             spells.append(dict(old, status="retired"))
@@ -453,10 +510,26 @@ def build(args):
             notes.append(f"native minimum rose to {spell['min']}; levels {low}-{spell['min'] - 1} stay registered (dormant)")
         report.append(f"{spell_id}: {status}, levels {low}-{default_max}, registered {low}-{registered}, adapter {family} v{version}"
                       + (f" ({reason})" if reason else "") + transition + "".join("; " + n for n in notes))
+    for spell_id in sorted(restricted_adapters):
+        spell = candidates[spell_id]
+        namespace, path = spell_id.split(":", 1)
+        display = names.get(f"spell.{namespace}.{path}") or spell.get("name") or path.replace("_", " ").title()
+        text(display, f"{spell_id} name")
+        reason = restricted_adapters[spell_id]["reason"]
+        restricted.append({
+            "spell": spell_id,
+            "name": display,
+            "school": spell["school"],
+            "cast_type": spell["cast_type"],
+            "reason": reason,
+        })
+        report.append(f"{spell_id}: restricted ({reason}; no glyph identities registered)")
     catalog = {"schema_version": 2, "catalog": args.name, "catalog_version": args.mod_version, "id_encoding": ID_ENCODING,
                "provenance": {"generator": "tools/generate_iron_glyph_catalog.py pack", "inventory": Path(args.inventory).name,
                               "native": inventory.get("irons_spellbooks") or inventory.get("mod_version", "")},
                "spells": spells}
+    if restricted:
+        catalog["restricted"] = restricted
     validate_catalog(catalog, loader)
     built = {entry["spell"]: entry for entry in spells}
     for spell_id, old in previous.items():
@@ -514,6 +587,7 @@ def main(argv):
     parser.add_argument("--previous", help="the previous version of this catalog; none of its ids may be lost")
     parser.add_argument("--envelope", type=int, default=ENVELOPE_FLOOR, help=f"reserve base levels up to this (1-{MAX_LEVEL})")
     parser.add_argument("--namespace", action="append", help="only catalogue spells of these namespaces (repeatable)")
+    parser.add_argument("--strict", action="store_true", help="refuse unless every filtered inventory spell is listed in adapters 'spells' or 'restricted'")
     parser.add_argument("--jar", action="store_true", help="also write a catalog-only mod jar (lowcodefml)")
     parser.add_argument("--mod-id", help="mod id of the catalog-only jar")
     parser.add_argument("--mod-version", default="1.0.0")

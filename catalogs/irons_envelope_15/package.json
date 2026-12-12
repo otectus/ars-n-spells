@@ -8,5 +8,6 @@
  "name": "irons_envelope_15",
  "namespaces": [
   "irons_spellbooks"
- ]
+ ],
+ "when_mod_loaded": null
 }

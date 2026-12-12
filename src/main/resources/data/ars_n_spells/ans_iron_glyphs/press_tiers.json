@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "type": "ars_n_spells:press_tiers",
   "tiers": {
     "1": { "source_cost": 500, "duration_ticks": 100, "catalyst": { "tag": "ars_n_spells:glyph_press_catalysts", "count": 1 } },

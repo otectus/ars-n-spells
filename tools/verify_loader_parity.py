@@ -55,6 +55,28 @@ REMOVED_LOOT = {'irons_spellbooks:chests/catacombs/crypt_loot'}
 # Forge-only translation keys outside OPTIONAL_LANG: Covenant diagnostics.
 OPTIONAL_LANG_KEYS = {'commands.ans.info.ring_bypass'}
 NEO_NATIVE_METADATA = {'META-INF/neoforge.mods.toml'}
+PRESS_GEOMETRY = {
+    'models/block/glyph_press.json', 'models/block/glyph_press_working.json',
+    'textures/block/glyph_press_plate.png', 'textures/block/glyph_press_plate_active.png',
+    'textures/block/glyph_press_plate_active.png.mcmeta', 'textures/block/glyph_press_stone.png',
+    'textures/block/glyph_press_wood.png', 'textures/block/glyph_press_archwood.png',
+    'textures/block/glyph_press_brass.png', 'textures/block/glyph_press_crystal.png',
+    'textures/block/glyph_press_rune.png', 'textures/block/glyph_press_rune.png.mcmeta',
+    'textures/block/glyph_press_scroll.png', 'textures/block/glyph_press_top.png',
+    'textures/item/blank_glyph_plate.png',
+}
+PRESS_RECIPE = 'data/ars_n_spells/recipe/glyph_press.json'
+PRESS_ADVANCEMENT = 'data/ars_n_spells/advancement/recipes/misc/glyph_press.json'
+PLATE_ADVANCEMENT = 'data/ars_n_spells/advancement/recipes/misc/blank_glyph_plate.json'
+PRESS_GUIDE = 'assets/ars_nouveau/patchouli_books/worn_notebook/en_us/entries/ars_n_spells/'
+SHARED_GUIDES = {PRESS_GUIDE + topic + '.json' for topic in ('glyph_press', 'imported_glyphs')}
+SCENARIO_ALIASES = {
+    'bindRoutes_produceIdenticalBookNbt': 'bindRoutes_produceIdenticalBookComponents',
+    'crossCastCycle_advancesSelectedIndex': 'cycle_advancesSelectedIndexAndWraps',
+    'ironsLoaded_bindAllocatesProxyPoolId': 'bindAllocatesTheSmallestFreePoolId',
+    'ironsLoaded_proxies_declareUnlootable': 'ironsLoaded_proxies_areNotLootable',
+    'ironsLoaded_proxyCastWithoutSidecarEntry_isNoopWithoutCrash': 'proxyCastWithoutSidecarEntry_isANoopWithoutCrash',
+}
 # Forge-only config that is not an unavailable integration: none.
 NEO_ONLY_CONFIG = set()
 
@@ -65,6 +87,11 @@ FORGE_ONLY_GAMETESTS = {
     'tooManyGlyphs_everyGlyphResolvesWithoutThrowing': 'Too Many Glyphs has no 1.21.1 build',
     'tooManyGlyphs_glyphsRoundTrip': 'Too Many Glyphs has no 1.21.1 build',
     'mixedAddonRecipe_survivesSerialization': 'mixes Too Many Glyphs, which has no 1.21.1 build',
+    # 3.4.7 Hazen 'n Stuff (Forge 1.1.2, equipment only)
+    'hnsWateredDown_registersEquipmentButNoSpellsSchoolsOrCatalog': "Hazen 'n Stuff Watered Down Edition (1.1.2) is the Forge-only equipment build; the 1.21.1 build has spells, schools and Ars compat and is covered by the hnsLoaded_* tests",
+    'hnsWateredDown_schoolArmourAndStavesRaiseOnlyTheirSchool': "Hazen 'n Stuff Watered Down Edition (1.1.2) is the Forge-only equipment build; the 1.21.1 build has spells, schools and Ars compat and is covered by the hnsLoaded_* tests",
+    'hnsWateredDown_armourIronsManaCountsOnceInTheSharedPool': "Hazen 'n Stuff Watered Down Edition (1.1.2) is the Forge-only equipment build; the 1.21.1 build has spells, schools and Ars compat and is covered by the hnsLoaded_* tests",
+    'hnsWateredDown_fireArmourScalesAnImportedFireGlyph': "Hazen 'n Stuff Watered Down Edition (1.1.2) is the Forge-only equipment build; the 1.21.1 build has spells, schools and Ars compat and is covered by the hnsLoaded_* tests",
     'snapshotRemovesMissingAndDisabledSchools': 'Forge capability; NeoForge covers it in the AffinitySnapshotTest unit test',
     'ironsLoaded_tenCostReadsChangeNoBalance': 'tests the Forge-only quoteArsCostForEvent helper; arsNative_successAndLateVetoHaveExactPoolDeltas covers the live path on both',
     'ironsLoaded_undecodableContainer_isRepaired': 'Forge NBT container repair; components cannot hold an undecodable container',
@@ -124,12 +151,32 @@ FORGE_ONLY_GAMETESTS = {
     'covenantLoaded_route_virtueEquippedAfterManaAdmissionIsRefusedNotFree': 'Covenant of the Seven has no 1.21.1 build',
     'covenantLoaded_route_projectileVirtueGlyphRefusedAfterRingRemoved': 'Covenant of the Seven has no 1.21.1 build',
     'covenantLoaded_route_chargedVirtueGlyphRefusedWhenRingRemovedBeforeRelease': 'Covenant of the Seven has no 1.21.1 build',
+    # 3.4.5 addon integrations (Forge-only dependency)
+    'iasLoaded_survivalScrollPressLearnAndCastEffects': 'Illage and Spellage has no 1.21.1 build',
 }
 NEO_ONLY_GAMETESTS = {
     'arsElemancy_everyGlyphResolvesWithoutThrowing': 'Ars Elemancy has no 1.20.1 build',
     'arsElemancy_profileIsComplete': 'Ars Elemancy has no 1.20.1 build',
     'arsElemancy_registersItems': 'Ars Elemancy has no 1.20.1 build',
     'affinityLoaded_manaTapRestoresTheRoutedPoolInEveryMode': 'Ars Affinity has no 1.20.1 build',
+    # 3.4.5 addon integrations (NeoForge-only dependencies)
+    'chronomancyLoaded_stasisToClockHandCombo': 'Chronomancy (1726665) has no 1.20.1 build',
+    'chronomancyLoaded_overlappingFieldsProduceParadoxAndCleanse': 'Chronomancy (1726665) has no 1.20.1 build',
+    'chronomancyLoaded_chronoDoubleReplaysCastWithoutFakePlayer': 'Chronomancy (1726665) has no 1.20.1 build',
+    'chronomancyLoaded_worldStopRiftHeartFreezeAndCleanup': 'Chronomancy (1726665) has no 1.20.1 build',
+    'dteLoaded_schoolsSilenceAcrossAllEntryPointsAndRestrictedRituals': 'Discerning The Eldritch has no 1.20.1 build',
+    'dteLoaded_esotericEdgeReadsHeldWeaponAndExorcismPreservesInsanityRule': 'Discerning The Eldritch has no 1.20.1 build',
+    # 3.4.7 Hazen 'n Stuff (NeoForge 1.4.0.14)
+    'hnsLoaded_catalogCoversEveryRegisteredSpellAndLevel': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_addonSchoolsResolveWithTheirOwnAttributes': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_schoolArmourRaisesOnlyItsSchool': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_armourArsManaCountsOnceInTheSharedPool': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_radianceGlyphScalesWithRadiancePowerAndTrainsItsAffinity': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_survivalScrollPressLearnCastAndUpstreamLearning': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_aHazenSpellbookBindsAndCastsAnArsSpell': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_amplifyAndDampenMoveAHazenGlyphAlongItsLevels': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsLoaded_heldWeaponLevelBonusFollowsIronsOwnLevelRule': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
+    'hnsRemoved_retainedIdentitiesStayRegisteredDormantAndDecodable': "Hazen 'n Stuff has no spells or schools on 1.20.1 (Watered Down Edition 1.1.2 registers equipment only)",
     # 3.4.1
     'ironsLoaded_channel_pulsesUseTheirEventLevel': "NeoForge's own pulse loop posts each pulse's cast event; a Forge channel pulses as Iron's native invocations in its own cast slot (ironsLoaded_lifetime_fireBreathPaysEachPulseAndNothingAfter)",
     'ironsLoaded_recast_isAdmittedWithoutItsOriginalPrice': 'a NeoForge defect; Forge admission has treated a held native recast as free since 3.4.0 (GlyphAdmission)',
@@ -172,10 +219,11 @@ FIXTURES = Path('src/test/resources/ans_shared_fixtures')
 FIXTURE_RUNNERS = {'mappings': 'SharedMappingFixturesTest', 'catalogs': 'SharedCatalogFixturesTest', 'levels': 'SharedLevelFixturesTest',
                    'browser': 'BrowserModelTest'}
 # Tool modules both checkouts ship unchanged.
-SHARED_TOOLS = ('build_catalog_packages.py', 'contract_parity.py', 'glyph_catalog_pack.py', 'test_addon_adapter.py', 'test_glyph_catalog_pack.py',
+SHARED_TOOLS = ('build_catalog_packages.py', 'contract_parity.py', 'glyph_catalog_pack.py', 'smoke_production.py',
+                'test_addon_adapter.py', 'test_glyph_catalog_pack.py',
                 'test_pack_presets.py', 'test_validate_glyph_mappings.py', 'test_verify_gametest_log.py',
                 'test_verify_loader_parity.py', 'validate_glyph_mappings.py', 'verify_gametest_log.py', 'verify_icons.py',
-                'verify_loader_parity.py')
+                'verify_loader_parity.py', 'verify_release_artifact.py')
 LEDGER = 'ars_n_spells/glyph_identity_ledger.txt'
 # The bundled imported-glyph catalog of each loader (compared by the identities they publish).
 CATALOGS = ('ars_n_spells/iron_glyph_catalog.json', 'ans_glyph_catalog/irons_spellbooks.json')
@@ -342,6 +390,42 @@ def canonical(value):
     return result
 
 
+def press_resource(name, value, *, neo):
+    """Normalize reviewed recipe data and guide references while checking explicit input differences."""
+    if name in SHARED_GUIDES:
+        if neo:
+            return json.loads(json.dumps(value).replace('"ars_n_spells:glyph_iron/', '"ars_n_spells:iron/'))
+        return value
+    if name in {PRESS_RECIPE, PRESS_ADVANCEMENT} and not neo and 'conditions' in value:
+        value['neoforge:conditions'] = value.pop('conditions')
+    if value.get('type') in {'minecraft:crafting_shaped', 'minecraft:crafting_shapeless'}:
+        value.setdefault('category', 'misc')
+    if name == PRESS_RECIPE:
+        inputs = value.get('key', {})
+        expected = ({'S': {'tag': 'c:gems/source'}, 'P': {'tag': 'c:planks/archwood'}} if neo else
+                    {'S': {'item': 'ars_nouveau:source_gem'}, 'P': {'item': 'ars_nouveau:archwood_planks'}})
+        for symbol, ingredient in expected.items():
+            if inputs.get(symbol) == ingredient:
+                inputs[symbol] = {'loader_press_input': symbol}
+    if name == PRESS_ADVANCEMENT:
+        criterion = value.get('criteria', {}).get('has_source_gem', {}).get('conditions', {})
+        expected = [{'items': '#c:gems/source' if neo else ['ars_nouveau:source_gem']}]
+        if criterion.get('items') == expected:
+            criterion['items'] = [{'loader_press_input': 'S'}]
+    if name == PLATE_ADVANCEMENT and neo and 'has_amethyst' in value['criteria']:
+        value['criteria']['has_amethyst_shard'] = value['criteria'].pop('has_amethyst')
+        value['requirements'] = [
+            ['has_amethyst_shard' if criterion == 'has_amethyst' else criterion for criterion in group]
+            for group in value['requirements']
+        ]
+    return value
+
+
+def native_press_geometry(name):
+    prefix = 'assets/ars_n_spells/'
+    return name.startswith(prefix) and name[len(prefix):] in PRESS_GEOMETRY
+
+
 def gametests(root: Path) -> set:
     names = set()
     for source in (root / JAVA / 'gametest').glob('*.java'):
@@ -378,15 +462,21 @@ def audit(forge: Path, neo: Path) -> dict:
         if name.startswith(GLYPH_MODELS[0]) or name == CATALOGS[0]: continue
         if name in NATIVE_METADATA or name.startswith(OPTIONAL_TAGS):
             exceptions.append('Native metadata or unavailable integration: ' + name); continue
+        if native_press_geometry(name):
+            exceptions.append('Loader-native Press appearance: ' + name); continue
         target = neo / 'src/main/resources' / resource_path(name)
         if not target.is_file(): errors.append('Missing resource: ' + name); continue
         if name.endswith('/lang/en_us.json'):
             fl, nl = json.loads(source.read_text()), json.loads(target.read_text())
             for key in fl:
-                if key not in nl and not key.startswith(OPTIONAL_LANG) and key not in OPTIONAL_LANG_KEYS:
+                if key not in nl and not key.startswith((*OPTIONAL_LANG, GLYPH_NAME_KEY)) and key not in OPTIONAL_LANG_KEYS:
                     errors.append('Missing translation: ' + key)
         elif name.endswith('.json'):
             fv, nv = canonical(json.loads(source.read_text())), canonical(json.loads(target.read_text()))
+            matched_path = resource_path(name)
+            fv, nv = press_resource(matched_path, fv, neo=False), press_resource(matched_path, nv, neo=True)
+            if matched_path in {PRESS_RECIPE, PRESS_ADVANCEMENT}:
+                exceptions.append('NeoForge Press uses common ingredient tags: ' + matched_path)
             if name.endswith('blank_scroll_irons.json'):
                 def tables(value): return next(c for c in value['conditions'] if c['condition'] == 'minecraft:any_of')['terms']
                 ft, nt = tables(fv), tables(nv)
@@ -413,6 +503,12 @@ def audit(forge: Path, neo: Path) -> dict:
         name = target.relative_to(neo / 'src/main/resources').as_posix()
         if name in NEO_NATIVE_METADATA:
             exceptions.append('Native metadata: ' + name); continue
+        if native_press_geometry(name):
+            if name not in forge_resources:
+                exceptions.append('Loader-native Press appearance: ' + name)
+            continue
+        if name in {'ars_n_spells.mixins.json.orig', 'ars_n_spells.compat.mixins.json.orig'}:
+            exceptions.append('Excluded from release archives: ' + name); continue
         if name.startswith(GLYPH_MODELS[1]) or name == CATALOGS[1]: continue
         if name not in forge_resources: errors.append('NeoForge-only resource: ' + name)
     fl = json.loads((forge / 'src/main/resources/assets/ars_n_spells/lang/en_us.json').read_text())
@@ -430,10 +526,15 @@ def audit(forge: Path, neo: Path) -> dict:
                  - set(re.findall(r'(?:Commands\.)?literal\("([a-z_]+)"\)', text(forge))))
         if extra: errors.append('NeoForge-only command literals: ' + ', '.join(sorted(extra)))
     ft, nt = gametests(forge), gametests(neo)
+    equivalent = 0
     for name in sorted(ft - nt):
-        if name in FORGE_ONLY_GAMETESTS: exceptions.append('Forge-only GameTest ' + name + ': ' + FORGE_ONLY_GAMETESTS[name])
+        if SCENARIO_ALIASES.get(name) in nt - ft:
+            exceptions.append('Equivalent carrier scenario: ' + name + ' / ' + SCENARIO_ALIASES[name])
+            equivalent += 1
+        elif name in FORGE_ONLY_GAMETESTS: exceptions.append('Forge-only GameTest ' + name + ': ' + FORGE_ONLY_GAMETESTS[name])
         else: errors.append('Forge-only GameTest: ' + name)
     for name in sorted(nt - ft):
+        if name in {alias for original, alias in SCENARIO_ALIASES.items() if original in ft - nt}: continue
         if name in NEO_ONLY_GAMETESTS: exceptions.append('NeoForge-only GameTest ' + name + ': ' + NEO_ONLY_GAMETESTS[name])
         else: errors.append('NeoForge-only GameTest: ' + name)
     for table, present in ((FORGE_ONLY_GAMETESTS, ft - nt), (NEO_ONLY_GAMETESTS, nt - ft)):
@@ -445,7 +546,7 @@ def audit(forge: Path, neo: Path) -> dict:
     if versions[0] != versions[1]: errors.append('Mod version mismatch')
     return {'mod_version': versions[1], 'shared_contract_files': len(a), 'shared_config_fields': len(fc.keys() - OPTIONAL_CONFIG),
             'resources_compared': resources, 'neo_extensions': sorted(nc.keys() - fc.keys()),
-            'shared_gametests': len(ft & nt),
+            'shared_gametests': len(ft & nt) + equivalent,
             'behaviour': summary(shared), 'exceptions': exceptions, 'errors': errors}
 
 

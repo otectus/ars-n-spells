@@ -285,16 +285,6 @@ public class ArsNSpells {
         if (!AnsClientConfig.isServerSpec(event.getConfig())) {
             return;
         }
-        try {
-            // 3.4.1 review CONFIG-01: derived policies follow a reload, not only a restart.
-            com.otectus.arsnspells.config.AnsConfig.refreshResolvedPolicies();
-            com.otectus.arsnspells.bridge.BridgeManager.refreshMode();
-        } catch (Exception e) {
-            LOGGER.error("FAILED to refresh mana bridge mode after config reload", e);
-        }
-        // 3.4.1: glyph availability reads these settings; republish the behaviour once (coalesced).
-        com.otectus.arsnspells.glyph.behavior.GlyphBehavior.onConfigChanged();
-        // 3.4.1 review CONFIG-01: connected clients follow a file edit too (Forge syncs SERVER configs only at login).
         com.otectus.arsnspells.config.AnsSettingsService.onFileReloaded();
     }
 
@@ -362,6 +352,8 @@ public class ArsNSpells {
         ok &= appendMixinProbe(report, "MagicManager.ticker",
             "io.redspace.ironsspellbooks.capabilities.magic.MagicManager",
             "caller", "stopAfterRejectedEffect", "deferChannelAffordability");
+        com.otectus.arsnspells.casting.ImportedPaymentHooks.record(ok);
+        if (!ok) LOGGER.error("[SelfCheck] Imported glyph execution disabled because a payment hook is missing");
         ok &= appendMixinProbe(report, "MagicManager.regenScope",
             "io.redspace.ironsspellbooks.capabilities.magic.MagicManager", "scopeRegen");
         ok &= appendMixinProbe(report, "Scroll.cost",

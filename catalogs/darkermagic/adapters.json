@@ -1,0 +1,21 @@
+{
+ "_comment": "Strict adapter assignments for Deeper and Darker: Spellbooks (darkermagic) on Forge 1.20.1.",
+ "spells": {
+  "darkermagic:summoned_sculk_centipede": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons summoned_sculk_centipede owned by the caster."
+  },
+  "darkermagic:summoned_sculk_snapper": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons summoned_sculk_snapper owned by the caster."
+  },
+  "darkermagic:summoned_shattered": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons summoned_shattered owned by the caster."
+  },
+  "darkermagic:summoned_warden": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons summoned_warden owned by the caster."
+  }
+ }
+}

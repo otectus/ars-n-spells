@@ -17,10 +17,10 @@ public final class GlyphClientSync {
     /** Disconnect with a readable error when the server's catalog identity is not this client's. */
     public static void verifyCatalog(GlyphCatalogHandshakePacket server) {
         ImportedGlyphCatalog local = ImportedGlyphCatalog.get();
-        if (local.identityDigest().equals(server.identityDigest())) return;
+        if (local.executionDigest().equals(server.identityDigest())) return;
         LOGGER.error("Imported-glyph catalog mismatch: server {} ({} glyphs, {}), client {} ({} glyphs, {})",
             server.catalogVersion(), server.glyphCount(), server.identityDigest(),
-            local.catalogVersion(), local.size(), local.identityDigest());
+            local.catalogVersion(), local.size(), local.executionDigest());
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null) {
             connection.getConnection().disconnect(Component.translatable("ars_n_spells.glyph.catalog_mismatch",

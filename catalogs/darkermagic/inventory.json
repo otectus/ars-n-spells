@@ -1,0 +1,83 @@
+{
+ "_comment": "Extracted from live run-345-inv-forge-rr/ars_n_spells/reports/glyph-inventory.json for Deeper and Darker: Spellbooks (darkermagic), trimmed to darkermagic.",
+ "irons_spellbooks": "1.20.1-3.16.4",
+ "spells": [
+  {
+   "spell": "darkermagic:summoned_sculk_centipede",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "min_rarity": 2,
+   "rarity_by_level": [
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "net.rev.darkermagic.spells.eldritch.SummonSculkCentipedeSpell",
+   "icon": "darkermagic:textures/gui/spell_icons/summoned_sculk_centipede.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "darkermagic:summoned_sculk_snapper",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "min_rarity": 3,
+   "rarity_by_level": [
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "net.rev.darkermagic.spells.eldritch.SummonSculkSnapperSpell",
+   "icon": "darkermagic:textures/gui/spell_icons/summoned_sculk_snapper.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "darkermagic:summoned_shattered",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "min_rarity": 3,
+   "rarity_by_level": [
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
+   "class": "net.rev.darkermagic.spells.eldritch.SummonShatteredSpell",
+   "icon": "darkermagic:textures/gui/spell_icons/summoned_shattered.png",
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "darkermagic:summoned_warden",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "min_rarity": 4,
+   "rarity_by_level": [
+    "LEGENDARY"
+   ],
+   "requires_learning": true,
+   "enabled": true,
+   "class": "net.rev.darkermagic.spells.eldritch.SummonWardenSpell",
+   "icon": "darkermagic:textures/gui/spell_icons/summoned_warden.png",
+   "ans_proxy": false,
+   "none": false
+  }
+ ]
+}

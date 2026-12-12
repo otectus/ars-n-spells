@@ -1,0 +1,106 @@
+{
+  "project_slug": "ars-n-spells",
+  "project_title": "Ars 'n Spells",
+  "mod_id": "ars_n_spells",
+  "publish_to_site": true,
+  "versions": [
+    "1.20.1",
+    "1.21.1"
+  ],
+  "loaders": [
+    "Forge",
+    "NeoForge"
+  ],
+  "guides": [
+    {
+      "file": "GETTING_STARTED.md",
+      "slug": "ars-n-spells-getting-started",
+      "title": "Ars 'n Spells: Getting Started",
+      "nav_title": "Getting Started",
+      "section": "players",
+      "order": 1,
+      "summary": "Install requirements, controls, and a 10-minute walkthrough for unifying mana, weaving scrolls at the Spell Loom, and pressing Iron's glyphs."
+    },
+    {
+      "file": "MANA_AND_SCALING.md",
+      "slug": "ars-n-spells-mana-and-scaling",
+      "title": "Ars 'n Spells: Mana, Scaling & Schools",
+      "nav_title": "Mana, Scaling & Schools",
+      "section": "players",
+      "order": 2,
+      "summary": "Explains the five mana unification modes, regeneration conversion, Source Jar synergy, two-way spell power scaling, affinity, progression, and resonance."
+    },
+    {
+      "file": "SPELL_LOOM_AND_CROSS_CASTING.md",
+      "slug": "ars-n-spells-spell-loom-and-cross-casting",
+      "title": "Ars 'n Spells: Spell Loom & Cross-Casting",
+      "nav_title": "Spell Loom & Cross-Casting",
+      "section": "players",
+      "order": 3,
+      "summary": "Guide to the Spell Loom workstation, hopper automation, school overrides, binding Ars spells into Iron's books, item casting, and mana rituals."
+    },
+    {
+      "file": "GLYPH_PRESS_AND_IRON_GLYPHS.md",
+      "slug": "ars-n-spells-glyph-press-and-irons-glyphs",
+      "title": "Ars 'n Spells: Glyph Press & Iron's Glyphs",
+      "nav_title": "Glyph Press & Iron's Glyphs",
+      "section": "players",
+      "order": 4,
+      "summary": "How to press Iron's scrolls into learnable Ars Nouveau glyphs, augment and cast them safely, configure display modes, and avoid dormant pitfalls."
+    },
+    {
+      "file": "ITEMS_AND_RECIPES.md",
+      "slug": "ars-n-spells-items-and-recipes",
+      "title": "Ars 'n Spells: Items, Recipes & Advancements",
+      "nav_title": "Items, Recipes & Advancements",
+      "section": "players",
+      "order": 5,
+      "summary": "Complete reference for every block, item, ritual tablet, crafting recipe, Enchanting Apparatus recipe, structure chest loot roll, and advancement."
+    },
+    {
+      "file": "COMMANDS.md",
+      "slug": "ars-n-spells-commands",
+      "title": "Ars 'n Spells: Commands",
+      "nav_title": "Commands",
+      "section": "pack-makers",
+      "order": 6,
+      "summary": "Full /ans command reference covering player diagnostics, mode switching, school overrides, operator reports, and 1.20.1 vs 1.21.1 command changes."
+    },
+    {
+      "file": "CONFIGURATION.md",
+      "slug": "ars-n-spells-configuration",
+      "title": "Ars 'n Spells: Configuration",
+      "nav_title": "Configuration",
+      "section": "pack-makers",
+      "order": 7,
+      "summary": "Complete TOML configuration reference for server and client settings, reload behavior, defaults, valid bounds, and 1.20.1 vs 1.21.1 key differences."
+    },
+    {
+      "file": "COMPATIBILITY.md",
+      "slug": "ars-n-spells-compatibility",
+      "title": "Ars 'n Spells: Compatibility & 1.21.1 Port",
+      "nav_title": "Compatibility & 1.21.1 Port",
+      "section": "pack-makers",
+      "order": 8,
+      "summary": "Supported companion mods, multiplayer protocol enforcement, safe mod removal safeguards, and architectural notes for the 1.21.1 NeoForge port."
+    },
+    {
+      "file": "PACK_AUTHORS.md",
+      "slug": "ars-n-spells-pack-authors",
+      "title": "Ars 'n Spells: Pack Authors & Datapacks",
+      "nav_title": "Pack Authors & Datapacks",
+      "section": "pack-makers",
+      "order": 9,
+      "summary": "Copy-pasteable inline JSON schemas for imported glyph mappings, glyph-to-school datapacks, tags, recipes, and addon catalog packages across loaders."
+    },
+    {
+      "file": "FAQ.md",
+      "slug": "ars-n-spells-faq",
+      "title": "Ars 'n Spells: FAQ & Troubleshooting",
+      "nav_title": "FAQ & Troubleshooting",
+      "section": "players",
+      "order": 10,
+      "summary": "Answers to common player and admin questions on mana HUDs, Spell Loom refusals, Glyph Press Source, dormant glyphs, and bug-report diagnostics."
+    }
+  ]
+}

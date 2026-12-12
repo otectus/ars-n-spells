@@ -8,6 +8,7 @@ import com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry;
 import com.otectus.arsnspells.block.GlyphPressBlockEntity;
 import com.otectus.arsnspells.casting.PaymentTimeline;
 import com.otectus.arsnspells.compat.IronsCompat;
+import com.otectus.arsnspells.glyph.BundledCatalogs;
 import com.otectus.arsnspells.glyph.GlyphAvailability;
 import com.otectus.arsnspells.glyph.ImportedGlyphCatalog;
 import com.otectus.arsnspells.glyph.ImportedGlyphDefinition;
@@ -33,21 +34,22 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.List;
 
 /**
- * 3.4.1 review CATALOG-01: the documented path to Iron's maximum levels above X. Ars 'n' Spells ships the
- * {@code irons_envelope_15} catalog package ({@code catalogs/irons_envelope_15/}): installed on the
- * server and every client and followed by a restart, it reserves identities XI-XV for every Iron's spell
- * of the shipped catalog, under the shipped adapter contracts and with levels I-X unchanged. The live
+ * 3.4.1 review CATALOG-01: the documented path to Iron's maximum levels above X. Ars 'n' Spells bundles
+ * the {@code irons_envelope_15} catalog ({@code catalogs/irons_envelope_15/}) inside the main jar:
+ * when enabled via {@code config/ars_n_spells/bundled_catalogs.json} or {@code -PwithBundledCatalogs=irons_envelope_15}
+ * on the server and every client and followed by a restart, it reserves identities XI-XV for every Iron's
+ * spell of the shipped catalog, under the shipped adapter contracts and with levels I-X unchanged. The live
  * range still follows Iron's maximum: a maximum of 1, 5, 10 or 15 makes exactly the levels above it
  * dormant, a per-spell maximum applies to that spell only, a maximum above XV leaves XVI and up
  * without identities (Amplify may still raise a cast to Iron's maximum), and a lowered maximum makes
  * the higher identities dormant without touching them. Each scenario changes Iron's maximum, so each
- * owns its batch and restores it there. Runs in the {@code -PwithCatalogPackages=irons_envelope_15}
- * profile with Iron's loaded; skips without the package.
+ * owns its batch and restores it there. Runs in the {@code -PwithBundledCatalogs=irons_envelope_15}
+ * profile with Iron's loaded; skips without it enabled.
  */
 @GameTestHolder("ars_n_spells")
 @PrefixGameTestTemplate(false)
 public final class LevelEnvelopeGameTests {
-    static final String PACKAGE = "ans_catalog_irons_envelope_15";
+    static final String CATALOG = "irons_envelope_15";
     private static final String FIREBOLT = "irons_spellbooks:firebolt";
     private static final String HEAL = "irons_spellbooks:heal";
     private static volatile int fireboltBefore = -1;
@@ -57,7 +59,12 @@ public final class LevelEnvelopeGameTests {
 
     private static boolean skip(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return true;
-        return OptionalModGate.skipIfAbsent(helper, PACKAGE);
+        boolean active = ImportedGlyphCatalog.get().registeredMax(new ResourceLocation(FIREBOLT)) >= 15;
+        if (!active && BundledCatalogs.requestedByProperty(CATALOG)) {
+            helper.fail("Bundled catalog " + CATALOG + " was requested (-Dans.bundledCatalogs), but Firebolt XI-XV are not registered");
+            return true;
+        }
+        return OptionalModGate.skipUnless(helper, CATALOG, active);
     }
 
     private static ImportedGlyphDefinition definition(String spell, int level) {
@@ -105,8 +112,8 @@ public final class LevelEnvelopeGameTests {
         ImportedGlyphDefinition first = levels.get(0);
         helper.assertTrue(first.executable() && first.family().adapterId().equals("ars_n_spells:projectile"),
             "Firebolt keeps the shipped projectile contract: " + first.family().adapterId() + " v" + first.adapterVersion());
-        helper.assertTrue(first.source().startsWith("ars_n_spells" + ImportedGlyphCatalog.RESOURCE) && first.source().contains(PACKAGE),
-            "the shipped catalog owns the spell and the package extends it: " + first.source());
+        helper.assertTrue(first.source().startsWith("ars_n_spells" + ImportedGlyphCatalog.RESOURCE) && first.source().contains(CATALOG),
+            "the shipped catalog owns the spell and the bundled extension extends it: " + first.source());
         helper.assertTrue(!levels.get(9).reserved() && levels.get(10).reserved() && levels.get(14).reserved()
                 && "LEGENDARY".equals(levels.get(14).defaultRarity()) && levels.get(14).defaultTier() == 3,
             "I-X keep their catalogued data; XI-XV are reserved: Legendary, tier III");

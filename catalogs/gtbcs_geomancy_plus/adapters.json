@@ -1,0 +1,69 @@
+{
+ "_comment": "Strict adapter assignments for GTBC's Geomancy Plus (gtbcs_geomancy_plus) on Forge 1.20.1.",
+ "spells": {
+  "gtbcs_geomancy_plus:chunker": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (chunker)."
+  },
+  "gtbcs_geomancy_plus:crystalline_conduit": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Places crystalline_conduit at an eye-look ClipContext block target."
+  },
+  "gtbcs_geomancy_plus:dripstone_bolt": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a Geomancy projectile (dripstone_bolt)."
+  },
+  "gtbcs_geomancy_plus:eroding_boulder": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a Geomancy projectile (eroding_boulder)."
+  },
+  "gtbcs_geomancy_plus:fissure": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a Geomancy projectile (fissure)."
+  },
+  "gtbcs_geomancy_plus:geo_conductor": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Places geo_conductor at an eye-look ClipContext block target."
+  },
+  "gtbcs_geomancy_plus:petrivise": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (petrivise)."
+  },
+  "gtbcs_geomancy_plus:pillar_of_the_resounding_earth": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (pillar_of_the_resounding_earth)."
+  },
+  "gtbcs_geomancy_plus:seismic_surf": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (seismic_surf)."
+  },
+  "gtbcs_geomancy_plus:solar_beam": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (solar_beam)."
+  },
+  "gtbcs_geomancy_plus:solar_chorus": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Umvuthana allies owned by the caster."
+  },
+  "gtbcs_geomancy_plus:solar_storm": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (solar_storm)."
+  },
+  "gtbcs_geomancy_plus:tremor_spike": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (tremor_spike)."
+  },
+  "gtbcs_geomancy_plus:tremor_step": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (tremor_step)."
+  },
+  "gtbcs_geomancy_plus:weeping_cluster": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Places weeping_cluster at an eye-look ClipContext block target."
+  },
+  "gtbcs_geomancy_plus:weeping_wall": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative Geomancy cast (weeping_wall)."
+  }
+ }
+}

@@ -18,7 +18,7 @@ import java.util.function.Supplier;
  * overrides, allow and deny lists and the server's digest. Sent on login and after every datapack
  * reload, so the client's editor, tooltips and recipe viewer agree with the server.
  */
-public record GlyphMappingSyncPacket(long publication, @org.jetbrains.annotations.Nullable GlyphMappingSnapshot.ClientView view, String rejection) {
+public record GlyphMappingSyncPacket(long publication, @org.jetbrains.annotations.Nullable GlyphMappingSnapshot.ClientView view, String rejection, byte[] wire) {
     /** No list or map may exceed what the catalog itself could need. */
     private static final int MAX_ENTRIES = 4096;
     private static final int MAX_LEVELS = com.otectus.arsnspells.glyph.ImportedGlyphKey.MAX_LEVEL;
@@ -27,6 +27,14 @@ public record GlyphMappingSyncPacket(long publication, @org.jetbrains.annotation
 
     public GlyphMappingSyncPacket(long publication, GlyphMappingSnapshot.ClientView view) {
         this(publication, view, "");
+    }
+
+    private GlyphMappingSyncPacket(long publication, GlyphMappingSnapshot.ClientView view, String rejection) {
+        this(publication, view, rejection, null);
+    }
+
+    static GlyphMappingSyncPacket encoded(long id, byte[] wire) {
+        return new GlyphMappingSyncPacket(id, null, "", wire);
     }
 
     /** 3.4.1 review SYNC-01: never throws into the network layer; a malformed view arrives as a rejection. */
@@ -154,6 +162,10 @@ public record GlyphMappingSyncPacket(long publication, @org.jetbrains.annotation
     }
 
     public void toBytes(FriendlyByteBuf buffer) {
+        if (wire != null) {
+            buffer.writeBytes(wire);
+            return;
+        }
         buffer.writeVarLong(publication);
         if (view == null) throw new IllegalStateException("a refused view is never sent");
         buffer.writeVarInt(view.tiers().size());

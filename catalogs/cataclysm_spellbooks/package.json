@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Cataclysm: Spellbooks (cataclysm_spellbooks): 58 supported, 0 dormant, 9 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_cataclysm_spellbooks",
+ "mod_version": "3.4.5",
+ "name": "cataclysm_spellbooks",
+ "namespaces": [
+  "cataclysm_spellbooks"
+ ],
+ "strict": true,
+ "when_mod_loaded": "cataclysm_spellbooks",
+ "verified_mod_versions": ["1.2.9-1.20.1"]
+}

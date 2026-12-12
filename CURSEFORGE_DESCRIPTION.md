@@ -11,7 +11,7 @@ Works with **Minecraft 1.20.1** on **Forge**.
 | Mod | Required? |
 |-----|-----------|
 | **Ars Nouveau** (4.12.7+) | Yes |
-| **Iron's Spells 'n Spellbooks** (3.15.0 – 3.x) | No — falls back to native Ars behavior if absent. Tested against both 3.15.0 and 3.16.3; the Glyph Press and Iron's glyphs need it. |
+| **Iron's Spells 'n Spellbooks** (3.15.0 – 3.x) | No — falls back to native Ars behavior if absent. Tested against 3.15.0, 3.16.2, 3.16.3, and 3.16.4; the Glyph Press and Iron's glyphs need it. |
 | **Ars Elemental** (0.6.8.0+) | No — glyphs resolve their schools from Ars metadata; filters resolve as generic and do not decide the spell's school. |
 | **Ars Zero** (2.0.2+) | No — named effects resolve their schools from Ars metadata; control-flow glyphs resolve as generic and do not decide the spell's school. Requires Forge 47.4.10+. |
 | **Covenant of the Seven** (Sanctified Legacy, 2.2.6+) | No — enables LP and aura ring systems; aura is sampled server-side to block casts correctly on dedicated servers. |
@@ -146,9 +146,15 @@ JEI shows every conversion, and the worn notebook has a Glyph Press chapter.
 
 **Also in 3.4.0:** Touch spells cast from exported scrolls, inscribed items and bound Iron's books now hit what you aim at exactly like a spell book. A miss no longer trains your school or starts a cooldown.
 
-**New in 3.4.3** (with the never-published 3.4.1 and 3.4.2): a Projectile spell with an imported Iron's glyph that misses no longer blocks that spell for a minute, and two projectiles of one spell give one effect and one payment. The Ars spellbook gets an **Iron's glyphs** bookmark that groups the levels you know under their original spell; choose **Individual levels** or **Hidden** under Mods → Ars 'n' Spells → Config → Personal display. Imported glyphs follow the server's Iron's settings (maximum level, school, learning), every spell reserves levels up to 10, and Iron's addon spells can get glyphs through catalog packages; Wind's Spellbooks has one. Imported glyphs cast with a Virtue Ring can no longer go off for free after the ring comes off, and Spell Uninscription works on bound books again.
+**New in 3.4.6:** Wearing an Iron's spellbook in the Curios slot no longer leaves its spell bar beside the Ars spell book, its Iron's glyph library or its radial menu. The new **Iron's spell bar over Ars books** option in **Personal display** (on by default) controls this; Iron's casting, wheel and the bar in the world are unchanged. **Hidden** now also hides imported glyphs in spell book editors that another mod replaces, and bound Ars spells keep their name and icon in Iron's wheel while you hold a second bound book. Client-only; protocol 11 unchanged.
 
-Client and server both need the same Ars 'n' Spells version: 3.4.3 for the current release (network protocol 11).
+**New in 3.4.5:** Hardens `/ans glyph inventory export` and `IronsSpellInventory` across modded Iron's addons; adds dedicated integration across supported Iron's addons (`Wind's Spellbooks`, `Cataclysm: Spellbooks`, `Deeper and Darker: Spellbooks`, `Magic From The East`, `GTBC's Geomancy Plus`, `Illage and Spell-age`, `Alshanex's Familiars`, and `Dark Doppelganger`); and bundles every official optional catalog (plus opt-in `irons_envelope_15` for Levels XI–XV via `config/ars_n_spells/bundled_catalogs.json`) directly into the single `ars_n_spells.jar` (auto-activated by addon presence, zero extra catalog jars required).
+
+**New in 3.4.4:** reduces JEI startup overhead on both Forge 1.20.1 and NeoForge 1.21.1 by filtering internal `ars_cross_*` proxy spells upstream from Iron's Arcane Anvil JEI recipes (`MixinIronsArcaneAnvilRecipeMaker`, MixinExtras `@WrapOperation` gated on Iron's + JEI) and eliminating per-recipe list allocations in `IronsProxyRecipeHider`. Also expands and verifies Iron's Spellbooks `3.15.0`–`3.16.4` (`[3.15.0, 4.0.0)`) compatibility across both loaders (`3.15.0`, `3.16.2`, `3.16.3`, `3.16.4` on Forge 1.20.1; `3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, `3.16.4` on NeoForge 1.21.1).
+
+**New in 3.4.3** (with the never-published 3.4.1 and 3.4.2): a Projectile spell with an imported Iron's glyph that misses no longer blocks that spell for a minute, and two projectiles of one spell give one effect and one payment. The Ars spellbook gets an **Iron's glyphs** bookmark that groups the levels you know under their original spell; choose **Individual levels** or **Hidden** under Mods → Ars 'n' Spells → Config → Personal display. Imported glyphs follow the server's Iron's settings (maximum level, school, learning), every spell reserves levels up to 10, and Iron's addon spells can be kept cleanly across modpacks. Imported glyphs cast with a Virtue Ring can no longer go off for free after the ring comes off, and Spell Uninscription works on bound books again.
+
+Client and server both need matching protocol 11 versions: 3.4.6 for the current Forge 1.20.1 release (3.4.3–3.4.5 also connect).
 
 ---
 
@@ -241,9 +247,15 @@ All options ship with balanced defaults — install and play, or fine-tune to yo
 | `/ans school show` | -- | Show the school of each Ars spell on the held item |
 | `/ans school set <school>\|auto [entry]` | Op 2 | Change a held item's Ars spell school without rebuilding it |
 | `/ans bind_scroll_to_irons_book` | Op 2 | Bind a held exported scroll into a held Iron's spellbook |
+| `/ans diagnose` / `/ans inspect` | -- | In-game self-check and live mana/scaling/discount inspection |
+| `/ans journal [view]` / `/ans schools` | -- | Print per-school affinity & progression in chat, or open the GUI Journal (`view`) |
+| `/ans removal_report` | -- | Summarize impact of removing Iron's Spellbooks or Ars 'n' Spells |
 | `/ans glyph inspect` | -- | What the Glyph Press would make of your held scroll, or what a held glyph does |
+| `/ans glyph last` | -- | Show trace/status from your most recent imported Iron's glyph cast |
 | `/ans glyph catalog\|coverage\|mappings` | Op 2 | Imported-glyph catalog, per-spell coverage and the datapack overrides in force |
 | `/ans glyph press <pos>` | Op 2 | One Glyph Press's state and job |
+| `/ans glyph report\|explain\|validate` | Op 2 | Server catalog report, spell/level breakdown, and datapack validation |
+| `/ans glyph inventory export` | Op 2 | Export loaded Iron's & addon spell inventory JSON |
 
 ---
 

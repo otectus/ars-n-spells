@@ -2,6 +2,92 @@
 
 All notable changes to this project will be documented in this file.
 
+
+## [3.4.7] - Unreleased
+
+- Applies live settings on the server tick and discards updates for a stopping world.
+- Journals unresolved cast refunds across restarts, quarantines uncertain provider movements, and returns staged payment when imported-glyph admission fails.
+- Keeps imported glyph IDs while denying unreadable Iron's learning rules and isolating unverified bundled add-on versions.
+- Validates glyph mapping generations before publishing, reuses encoded snapshots, and matches adapter contracts across multiplayer connections.
+- Adds explicit Press tier catalyst counts in mapping schema 3, keeps the previous schemas readable, and rechecks waiting Press jobs when accepted terms change.
+- Adds portable dormant glyph catalogs, in-game identity preflight, and replacement snapshots for category cooldowns.
+- Combines the Scribe's Table ingredient tooltip and spellbook visibility fixes. NeoForge also restores both Worn Notebook guide entries.
+- Adds Hazen 'n Stuff support. On NeoForge, a built-in `hazennstuff` catalog (verified for `1.4.0.14`) turns all 38 spells into Ars glyphs at every level. They use the Radiance, Shadow, Cosmic and Hydro schools; Hazen's own Ars armour mana counts once in the shared pool; Hazen spellbooks take bound Ars spells; and the glyph IDs stay dormant if the mod is removed. On Forge, the equipment-only Watered Down Edition (`1.1.2`) feeds the pool, school power and glyph scaling through Iron's attributes. Each loader adds a `hazennstuff` GameTest profile. See [Hazen 'n Stuff](docs/HAZEN_N_STUFF.md).
+- NeoForge: an imported glyph from an add-on school whose path matches a built-in school (for example `x:fire`) no longer counts as that Iron's school. Forge already handled this.
+
+Clients and servers both need 3.4.7. The gameplay protocols are Forge 12 and NeoForge 14.
+
+## [3.4.6] - Unreleased
+
+Spell visibility fixes for players who wear an Iron's spellbook in the Curios slot. Client-side only on Forge 1.20.1; the network protocol (11) and save data are unchanged, so a 3.4.6 client and a 3.4.5 server work together either way round.
+
+### Fixed
+
+- **Glyph recipe ingredients show full item tooltips in the Scribe's Table.** Hovering an ingredient now shows its name, details and any extra item tooltip content for native and imported glyph recipes.
+- **A worn Iron's spellbook's spells no longer show over the Ars spell book.** Reported as "unable to hide the Iron spellbook spells when using it in a Curios slot, inside the Ars book". Iron's draws the spells of the book in your Curios spellbook slot as its spell bar, a HUD element, and Minecraft draws the HUD underneath every open screen. So the bar stayed next to the Ars spell book editor, its Iron's glyph library and its radial menu in every **Personal display** mode, because those modes only govern glyphs converted from Iron's spells. The bar is now hidden while one of those Ars screens is open. Iron's spells, the Iron's wheel, its casting keys and the bar in the world are unchanged, and Iron's own `spellBarDisplay` setting still decides everywhere else.
+- **Hidden now also hides imported glyphs in spell book editors that another mod replaces.** ANS cannot host its library in such an editor, so it used to leave that editor's palette untouched in every mode, imported glyphs included. Hidden now removes them there too. Organized and Individual levels still leave such an editor's palette exactly as it was built.
+- **Bound Ars spells keep their name and icon in Iron's wheel while you hold a second bound book.** The wheel lists the worn book's entry, but its label was looked up across the worn book and both hands, and a second book in hand with an Ars spell in the same proxy slot made the lookup give up. The entry then showed the generic "Ars Spell" name and icon. Labels now come from the carrier Iron's own wheel entry names. Casting was never affected.
+
+### Added
+
+- **Iron's spell bar over Ars books** in **Personal display** (client option `hide_irons_spell_bar_in_ars_books` in `ars_n_spells-client.toml`, default on). Turn it off to see the bar beside the Ars screens again. Reset in **Personal display** restores it with the display mode.
+
+### Changed
+
+- The Personal display description and the `iron_glyph_display_mode` comment now say that the modes govern converted Iron's glyphs and point to the new option for a worn book's spells. The display-mode documentation now matches the behaviour: Organized keeps imported glyphs out of the palette and browses them through the **Iron's glyphs** bookmark, and Hidden also removes the bookmark, library and Scribe's Table shortcuts. ([Glyph Press & Iron's glyphs](docs/GLYPH_PRESS_AND_IRON_GLYPHS.md#ars-spellbook-display-personal-filter--favorites), [FAQ](docs/FAQ.md))
+
+### Investigated, not changed
+
+- **The imported-glyph palette was already correct with a worn Iron's book.** A real client checked the Organized, Individual levels and Hidden modes with an Iron's spellbook in the Curios slot, in the other hand, in the inventory, absent, and worn while a second one was held. It also checked switching modes and equipping or unequipping the book with the spell book open. Imported glyphs appeared in the ordinary palette only in Individual levels, the bookmark disappeared only in Hidden, and every change applied to the open book without reopening it, reconnecting or restarting. No equipment-related regression was found in the display modes themselves.
+- A glyph already in a saved spell stays visible in that spell's recipe row and radial-menu icon in every mode, by design, so you can see what the spell casts.
+- Iron's keeps one wheel entry per spell. Two containers that list the same proxy slot (the worn book and a non-book container in a hand or another Curios slot) still show as one entry, the worn book's, as before. Books in your hands are never on Iron's wheel, because Iron's books must be equipped.
+
+### For developers
+
+- `SpellVisibilityClientProbe` (`-PwithSpellVisibilityProbe`, needs a disposable save) drives a real client through every placement and mode, the live switches, a replacement editor, the spell-bar option and a proxy slot shared by two books, and saves screenshots under `spell-visibility-review/`. New unit tests are `IronsSpellBarVisibilityTest` and `BrowserModelTest.hiddenAlsoHidesImportsInEditorsAnsCannotHost`. The new GameTest `wornBookNamesTheSharedWheelEntry` checks the wheel-slot carrier lookup with a real player (394 required in total).
+
+## [3.4.5] - 2026-12-06
+
+Single-jar Iron's Spellbooks add-on integration and spell-inventory hardening release across Forge 1.20.1 (protocol 11, unchanged) and NeoForge 1.21.1 (protocol 13, unchanged).
+
+### Fixed
+
+- **Hardened `/ans glyph inventory export` and native `IronsSpellInventory` reading.**
+  - `GlyphReportCommands.exportInventory` now wraps the entire inventory capture and export path in a `RuntimeException` handler that logs the full failure and reports non-null diagnostic text instead of leaking raw exceptions to Minecraft's generic `"An unexpected error occurred trying to execute that command"` fallback.
+  - Per-spell reads are now isolated (`SpellInventoryReader`): unreadable addon spells are recorded in `"skipped"` instead of aborting the whole export, missing/`null` `SchoolType` falls back safely to `irons_spellbooks:evocation`, invalid rarity bounds/null rarities fall back cleanly, and recast counts handle null entities without throwing `NullPointerException`.
+
+### Added
+
+- **Single-jar built-in optional catalogs (`ars_n_spells/bundled_catalogs/`).** All official Iron's add-on catalogs and `irons_envelope_15` now ship directly inside `ars_n_spells-3.4.5.jar` — no companion `ans_catalog_*.jar` mods are required.
+  - Each add-on catalog activates automatically only when its add-on mod is loaded (`ModList.get().isLoaded(...)`), leaving packs without those add-ons clean and unpolluted, while `RetainedCatalogs` automatically archives active optional catalogs for SAVE-01 world safety if an add-on is later removed.
+  - `irons_envelope_15` (reserving levels XI–XV across all 111 core Iron's spells) ships dormant by default and can be toggled on via `config/ars_n_spells/bundled_catalogs.json` (`{"enable": ["irons_envelope_15"]}`) or `-Dans.bundledCatalogs=irons_envelope_15`.
+- **Dedicated integration for eight Iron's Spellbooks add-ons on Forge 1.20.1** (part of the 10-addon cross-loader initiative):
+  - **Wind's Spellbooks** (updated catalog: `6` supported including promoted `Tornado`, `1` dormant `Iron Slash`)
+  - **Cataclysm: Spellbooks** (`58` supported, `9` restricted)
+  - **Deeper and Darker: Spellbooks (`darkermagic`)** (`4` supported)
+  - **Magic From The East** (`22` supported)
+  - **GTBC's Geomancy Plus** (`16` supported)
+  - **Illage and Spell-age (`ias_spellbooks`)** (`11` supported)
+  - **Alshanex's Familiars** (`8` supported player glyphs, `6` restricted familiar-only spells)
+  - **Dark Doppelganger** (`2` supported)
+  - Upstream `requiresLearning` and familiar/mob/equipment restrictions remain enforced in Glyph Press planning and casting; `MixinClipContextGlyph` hardens raycast-based add-on spell targeting.
+
+### For developers
+
+- 12 new add-on GameTests (`393` required total) plus JUnit unit suites for `IronsSpellInventory`, `GlyphReportCommands` error handling, and `BundledCatalogs` gating.
+
+## [3.4.4] - 2026-12-05
+
+JEI Arcane Anvil performance and expanded Iron's Spellbooks compatibility release across Forge 1.20.1 (protocol 11) and NeoForge 1.21.1 (protocol 13).
+
+### Performance
+
+- **Filter `ars_cross_*` proxy recipes upstream in Iron's Arcane Anvil JEI registration.** `MixinIronsArcaneAnvilRecipeMaker` drops internal proxy scroll and affinity-attunement recipes inside `ArcaneAnvilRecipeMaker.getScrollRecipes` and `getAffinityAttuneRecipes` before JEI indexes them (hardened with MixinExtras `@WrapOperation` and gated on Iron's + JEI presence), and `IronsProxyRecipeHider` avoids per-recipe `ArrayList` allocations when hiding remaining proxy recipes.
+
+### Compatibility
+
+- **Expanded and verified Iron's Spellbooks `3.15.0`–`3.16.4` (`[3.15.0, 4.0.0)`) support across Forge 1.20.1 and NeoForge 1.21.1.** Lowered the NeoForge 1.21.1 optional-dependency floor from `1.21.1-3.16.3` to `1.21.1-3.15.0` so packs running `3.16.2` or earlier `3.15.x`/`3.16.x` builds boot cleanly, hardened `VersionRangeTest`, and verified the full GameTest suites against `3.15.0`, `3.16.2`, `3.16.3`, and `3.16.4` on Forge 1.20.1 alongside `3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, and `3.16.4` on NeoForge 1.21.1.
+
 ## [3.4.3] - 2026-11-27
 
 3.4.1 and 3.4.2 were never published; 3.4.3 also ships everything listed under them below.

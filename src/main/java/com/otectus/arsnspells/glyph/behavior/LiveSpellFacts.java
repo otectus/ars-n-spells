@@ -21,7 +21,12 @@ import java.util.List;
  * @param rarities rarity names for levels {@code 1..rarities.size()} (the registered envelope)
  */
 public record LiveSpellFacts(boolean registered, boolean enabled, int minLevel, int maxLevel, ResourceLocation school,
-                             boolean requiresLearning, List<String> rarities) {
+                             boolean requiresLearning, List<String> rarities, boolean learningReadable, boolean validBounds) {
+    public LiveSpellFacts(boolean registered, boolean enabled, int minLevel, int maxLevel, ResourceLocation school,
+                          boolean requiresLearning, List<String> rarities) {
+        this(registered, enabled, minLevel, maxLevel, school, requiresLearning, rarities, true, true);
+    }
+
     public LiveSpellFacts {
         rarities = List.copyOf(rarities);
     }

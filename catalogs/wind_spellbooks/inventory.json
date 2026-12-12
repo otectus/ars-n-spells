@@ -1,17 +1,14 @@
 {
- "_comment": "Exported by GlyphCatalogInventoryGameTests with Wind's Spellbooks 1.20.1-1.0.0 and Iron's 1.20.1-3.16.3 loaded, trimmed to the wind_spellbooks namespace.",
- "irons_spellbooks": "1.20.1-3.16.3",
+ "_comment": "Extracted from live run-345-inv-forge-rr/ars_n_spells/reports/glyph-inventory.json for Wind's Spellbooks (wind_spellbooks) 1.0.3, trimmed to wind_spellbooks.",
+ "irons_spellbooks": "1.20.1-3.16.4",
  "spells": [
   {
-   "ans_proxy": false,
+   "spell": "wind_spellbooks:aeropic",
+   "school": "wind_spellbooks:wind",
    "cast_type": "INSTANT",
-   "class": "net.raptorzizi.wind_spellbooks.spells.wind.AeropicSpell",
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/aeropic.png",
+   "min_level": 1,
    "max_level": 4,
-   "min_level": 1,
    "min_rarity": 1,
-   "none": false,
    "rarity_by_level": [
     "UNCOMMON",
     "RARE",
@@ -19,85 +16,85 @@
     "LEGENDARY"
    ],
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:aeropic"
+   "enabled": true,
+   "class": "net.raptorzizi.wind_spellbooks.spells.wind.AeropicSpell",
+   "icon": "wind_spellbooks:textures/gui/spell_icons/aeropic.png",
+   "ans_proxy": false,
+   "none": false
   },
   {
-   "ans_proxy": false,
+   "spell": "wind_spellbooks:almighty_push",
+   "school": "wind_spellbooks:wind",
    "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "min_rarity": 1,
+   "rarity_by_level": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "requires_learning": false,
+   "enabled": true,
    "class": "net.raptorzizi.wind_spellbooks.spells.wind.AlmightyPushSpell",
-   "enabled": true,
    "icon": "wind_spellbooks:textures/gui/spell_icons/almighty_push.png",
-   "max_level": 10,
+   "ans_proxy": false,
+   "none": false
+  },
+  {
+   "spell": "wind_spellbooks:iron_slash",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "LONG",
    "min_level": 1,
+   "max_level": 5,
    "min_rarity": 1,
-   "none": false,
    "rarity_by_level": [
     "UNCOMMON",
-    "UNCOMMON",
-    "UNCOMMON",
-    "RARE",
     "RARE",
     "RARE",
     "EPIC",
-    "EPIC",
-    "LEGENDARY",
     "LEGENDARY"
    ],
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:almighty_push"
-  },
-  {
-   "ans_proxy": false,
-   "cast_type": "LONG",
+   "enabled": true,
    "class": "net.raptorzizi.wind_spellbooks.spells.wind.IronSlashSpell",
-   "enabled": true,
    "icon": "wind_spellbooks:textures/gui/spell_icons/iron_slash.png",
-   "max_level": 5,
-   "min_level": 1,
-   "min_rarity": 1,
-   "none": false,
-   "rarity_by_level": [
-    "UNCOMMON",
-    "RARE",
-    "RARE",
-    "EPIC",
-    "LEGENDARY"
-   ],
-   "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:iron_slash"
+   "ans_proxy": false,
+   "none": false
   },
   {
-   "ans_proxy": false,
+   "spell": "wind_spellbooks:tailwind",
+   "school": "wind_spellbooks:wind",
    "cast_type": "INSTANT",
-   "class": "net.raptorzizi.wind_spellbooks.spells.wind.TailwindSpell",
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/tailwind.png",
-   "max_level": 3,
    "min_level": 1,
+   "max_level": 3,
    "min_rarity": 2,
-   "none": false,
    "rarity_by_level": [
     "RARE",
     "EPIC",
     "LEGENDARY"
    ],
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:tailwind"
+   "enabled": true,
+   "class": "net.raptorzizi.wind_spellbooks.spells.wind.TailwindSpell",
+   "icon": "wind_spellbooks:textures/gui/spell_icons/tailwind.png",
+   "ans_proxy": false,
+   "none": false
   },
   {
-   "ans_proxy": false,
+   "spell": "wind_spellbooks:tornado",
+   "school": "wind_spellbooks:wind",
    "cast_type": "LONG",
-   "class": "net.raptorzizi.wind_spellbooks.spells.wind.TornadoSpell",
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/tornado.png",
-   "max_level": 5,
    "min_level": 1,
+   "max_level": 5,
    "min_rarity": 3,
-   "none": false,
    "rarity_by_level": [
     "EPIC",
     "EPIC",
@@ -106,19 +103,19 @@
     "LEGENDARY"
    ],
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:tornado"
+   "enabled": true,
+   "class": "net.raptorzizi.wind_spellbooks.spells.wind.TornadoSpell",
+   "icon": "wind_spellbooks:textures/gui/spell_icons/tornado.png",
+   "ans_proxy": false,
+   "none": false
   },
   {
-   "ans_proxy": false,
+   "spell": "wind_spellbooks:wind_blade",
+   "school": "wind_spellbooks:wind",
    "cast_type": "INSTANT",
-   "class": "net.raptorzizi.wind_spellbooks.spells.wind.WindBladeSpell",
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_blade.png",
+   "min_level": 1,
    "max_level": 10,
-   "min_level": 1,
    "min_rarity": 0,
-   "none": false,
    "rarity_by_level": [
     "COMMON",
     "COMMON",
@@ -132,28 +129,30 @@
     "LEGENDARY"
    ],
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:wind_blade"
+   "enabled": true,
+   "class": "net.raptorzizi.wind_spellbooks.spells.wind.WindBladeSpell",
+   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_blade.png",
+   "ans_proxy": false,
+   "none": false
   },
   {
-   "ans_proxy": false,
+   "spell": "wind_spellbooks:wind_jump",
+   "school": "wind_spellbooks:wind",
    "cast_type": "INSTANT",
-   "class": "net.raptorzizi.wind_spellbooks.spells.wind.WindJumpSpell",
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_jump.png",
-   "max_level": 3,
    "min_level": 1,
+   "max_level": 3,
    "min_rarity": 0,
-   "none": false,
    "rarity_by_level": [
     "UNCOMMON",
     "RARE",
     "LEGENDARY"
    ],
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:wind_jump"
+   "enabled": true,
+   "class": "net.raptorzizi.wind_spellbooks.spells.wind.WindJumpSpell",
+   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_jump.png",
+   "ans_proxy": false,
+   "none": false
   }
- ],
- "wind_spellbooks": "1.20.1-1.0.0"
+ ]
 }

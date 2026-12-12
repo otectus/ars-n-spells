@@ -1,0 +1,57 @@
+{
+ "_comment": "Strict adapter assignments for Alshanex's Familiars (alshanex_familiars) v4.1.2 on Forge 1.20.1.",
+ "spells": {
+  "alshanex_familiars:birds_spell": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons BlueBirdEntity allies owned by the caster."
+  },
+  "alshanex_familiars:default_note": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Fires a sound projectile (default_note)."
+  },
+  "alshanex_familiars:explosion_melody": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity or hit location for HarpExplosionEntity."
+  },
+  "alshanex_familiars:guardian_angel": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered sound spell (guardian_angel)."
+  },
+  "alshanex_familiars:harp_symphony": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered sound spell (harp_symphony)."
+  },
+  "alshanex_familiars:lullaby": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered sound spell (lullaby)."
+  },
+  "alshanex_familiars:music_bolt": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Fires a sound projectile (music_bolt)."
+  },
+  "alshanex_familiars:sonata": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered sound spell (sonata)."
+  }
+ },
+ "restricted": {
+  "alshanex_familiars:end_mayhem": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:fire_fist": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:ice_age": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:ice_chamber": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:megido": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:summon_shadows": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  }
+ }
+}

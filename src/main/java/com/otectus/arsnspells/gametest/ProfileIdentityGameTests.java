@@ -45,7 +45,9 @@ public final class ProfileIdentityGameTests {
 
     @GameTest(template = "platform", batch = "ans_profile_identity")
     public static void requestedProfile_matchesRuntimeMods(GameTestHelper helper) {
-        for (String modId : new String[] {IronsCompat.MODID, ARS_ELEMENTAL, "ars_zero", "toomanyglyphs", "covenant_of_the_seven", "wind_spellbooks"}) {
+        for (String modId : new String[] {IronsCompat.MODID, ARS_ELEMENTAL, "ars_zero", "toomanyglyphs", "covenant_of_the_seven",
+                "wind_spellbooks", "cataclysm_spellbooks", "darkermagic", "iss_magicfromtheeast",
+                "gtbcs_geomancy_plus", "alshanex_familiars", "ias_spellbooks", "darkdoppelganger", "hazennstuff"}) {
             String expectedValue = System.getProperty("ans.gametest.expected." + modId);
             if (!"true".equals(expectedValue) && !"false".equals(expectedValue)) {
                 helper.fail("Missing expected profile property for " + modId

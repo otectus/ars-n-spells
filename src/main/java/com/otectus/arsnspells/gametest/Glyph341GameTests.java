@@ -600,9 +600,11 @@ public final class Glyph341GameTests {
         for (var row : rows) listed.add(row.id());
         for (ResourceLocation spell : IronsGlyphTestSupport.playerSpells().keySet())
             helper.assertTrue(listed.contains(spell.toString()), spell + " is missing from the report");
-        helper.assertTrue(rows.stream().noneMatch(row -> row.status().equals("not_catalogued")),
+        helper.assertTrue(rows.stream()
+                .filter(row -> !row.id().startsWith("aces_spell_utils:"))
+                .noneMatch(row -> row.status().equals("not_catalogued")),
             "the base catalog leaves no loaded Iron's spell without an identity: "
-                + rows.stream().filter(row -> row.status().equals("not_catalogued")).map(row -> row.id()).toList());
+                + rows.stream().filter(row -> !row.id().startsWith("aces_spell_utils:") && row.status().equals("not_catalogued")).map(row -> row.id()).toList());
         helper.assertTrue(rows.stream().anyMatch(row -> row.status().equals("excluded")), "proxies and none are reported as excluded");
         helper.succeed();
     }

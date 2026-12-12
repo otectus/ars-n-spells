@@ -71,6 +71,8 @@ public final class IronTargetingScope {
             this.nativePipeline = nativePipeline;
         }
 
+        public ServerPlayer caster() { return caster; }
+        public boolean redirectAim() { return redirectAim; }
         public List<Entity> spawned() { return spawned; }
         public int redirects() { return redirects; }
         public GlyphInvocation invocation() { return invocation; }

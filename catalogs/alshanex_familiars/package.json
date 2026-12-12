@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Alshanex's Familiars (alshanex_familiars) v4.1.2: 8 supported, 0 dormant, 6 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_alshanex_familiars",
+ "mod_version": "3.4.5",
+ "name": "alshanex_familiars",
+ "namespaces": [
+  "alshanex_familiars"
+ ],
+ "strict": true,
+ "when_mod_loaded": "alshanex_familiars",
+ "verified_mod_versions": ["1.20.1_v4.1.2"]
+}

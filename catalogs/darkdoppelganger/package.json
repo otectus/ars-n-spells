@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Dark Doppelganger (darkdoppelganger): 2 supported, 0 dormant, 0 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_darkdoppelganger",
+ "mod_version": "3.4.5",
+ "name": "darkdoppelganger",
+ "namespaces": [
+  "darkdoppelganger"
+ ],
+ "strict": true,
+ "when_mod_loaded": "darkdoppelganger",
+ "verified_mod_versions": ["10.1.0-1.20.1"]
+}

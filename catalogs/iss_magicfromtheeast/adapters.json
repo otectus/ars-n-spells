@@ -1,0 +1,93 @@
+{
+ "_comment": "Strict adapter assignments for Magic From The East (iss_magicfromtheeast) on Forge 1.20.1.",
+ "spells": {
+  "iss_magicfromtheeast:anchoring_kunai": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile along the caster's aim (anchoring_kunai)."
+  },
+  "iss_magicfromtheeast:ashigaru_squad": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned MFE entities at the target spot (ashigaru_squad)."
+  },
+  "iss_magicfromtheeast:bagua_array_circle": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (bagua_array_circle)."
+  },
+  "iss_magicfromtheeast:bone_hands": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Places/cuts at a raycast target (bone_hands)."
+  },
+  "iss_magicfromtheeast:calamity_cut": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Places/cuts at a raycast target (calamity_cut)."
+  },
+  "iss_magicfromtheeast:cloud_ride": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned MFE entities at the target spot (cloud_ride)."
+  },
+  "iss_magicfromtheeast:dragon_glide": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile along the caster's aim (dragon_glide)."
+  },
+  "iss_magicfromtheeast:drapes_of_reflection": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Places/cuts at a raycast target (drapes_of_reflection)."
+  },
+  "iss_magicfromtheeast:jade_bullet": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile along the caster's aim (jade_bullet)."
+  },
+  "iss_magicfromtheeast:jade_judgement": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (jade_judgement)."
+  },
+  "iss_magicfromtheeast:jiangshi_invoke": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned MFE entities at the target spot (jiangshi_invoke)."
+  },
+  "iss_magicfromtheeast:kitsune_pack": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned MFE entities at the target spot (kitsune_pack)."
+  },
+  "iss_magicfromtheeast:nephrite_slash": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative MFE spell (nephrite_slash)."
+  },
+  "iss_magicfromtheeast:phantom_charge": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile along the caster's aim (phantom_charge)."
+  },
+  "iss_magicfromtheeast:punishing_heaven": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned MFE entities at the target spot (punishing_heaven)."
+  },
+  "iss_magicfromtheeast:revenant_of_honor": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned MFE entities at the target spot (revenant_of_honor)."
+  },
+  "iss_magicfromtheeast:soul_burst": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative MFE spell (soul_burst)."
+  },
+  "iss_magicfromtheeast:soul_catalyst": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile along the caster's aim (soul_catalyst)."
+  },
+  "iss_magicfromtheeast:spirit_challenging": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (spirit_challenging)."
+  },
+  "iss_magicfromtheeast:splitting_shuriken": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile along the caster's aim (splitting_shuriken)."
+  },
+  "iss_magicfromtheeast:sword_dance": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Self-relative MFE spell (sword_dance)."
+  },
+  "iss_magicfromtheeast:underworld_aid": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (underworld_aid)."
+  }
+ }
+}

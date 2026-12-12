@@ -32,6 +32,7 @@ final class CatalogSources {
 
     static List<ImportedGlyphCatalog.Source> discover() {
         List<ImportedGlyphCatalog.Source> sources = new ArrayList<>();
+        sources.addAll(BundledCatalogs.discover());
         sources.addAll(fromModFiles());
         sources.addAll(fromConfig());
         return sources;
@@ -81,7 +82,11 @@ final class CatalogSources {
                         LOGGER.error("Imported-glyph catalog {} is larger than {} bytes and was ignored", name, ImportedGlyphCatalog.MAX_SOURCE_BYTES);
                         return;
                     }
-                    into.put(name, Files.readString(path, StandardCharsets.UTF_8));
+                    String text = Files.readString(path, StandardCharsets.UTF_8);
+                    PortableGlyphCatalog.verifyFileName(path, text);
+                    if (path.getFileName().toString().startsWith(PortableGlyphCatalog.PREFIX))
+                        into.put(RetainedCatalogs.SOURCE_PREFIX + name, RetainedCatalogs.identityOnly(text));
+                    else into.put(name, text);
                 } catch (IOException unreadable) {
                     LOGGER.error("Imported-glyph catalog {} could not be read: {}", name, unreadable.toString());
                 }

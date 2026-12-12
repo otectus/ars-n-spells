@@ -43,18 +43,49 @@ public final class IronsGlyphRuntime implements IronGlyphBridge {
     public com.otectus.arsnspells.glyph.behavior.LiveSpellFacts liveFacts(ResourceLocation id, int registeredMax) {
         AbstractSpell spell = spell(id);
         if (spell == null) return com.otectus.arsnspells.glyph.behavior.LiveSpellFacts.missing(id);
-        int max = spell.getMaxLevel();
+        int max = safeMaxLevel(spell);
+        int min = safeMinLevel(spell);
+        boolean validBounds = min > 0 && max >= min;
+        NativeLearningRule rule = NativeLearningRule.read(id, spell);
         java.util.List<String> rarities = new java.util.ArrayList<>(Math.max(0, registeredMax));
-        for (int level = 1; level <= registeredMax; level++) rarities.add(spell.getRarity(level).name());
-        return new com.otectus.arsnspells.glyph.behavior.LiveSpellFacts(true, spell.isEnabled(), Math.max(1, spell.getMinLevel()), max,
-            spell.getSchoolType().getId(), spell.requiresLearning(), rarities);
+        for (int level = 1; level <= registeredMax; level++) rarities.add(safeRarityName(spell, level));
+        return new com.otectus.arsnspells.glyph.behavior.LiveSpellFacts(true, safeEnabled(spell), Math.max(1, min), Math.max(0, max),
+            safeSchoolId(spell), rule != NativeLearningRule.UNRESTRICTED, rarities, rule != NativeLearningRule.UNREADABLE, validBounds);
     }
 
     @Override
     public String rarity(ResourceLocation id, int level) {
         AbstractSpell spell = spell(id);
-        if (spell == null || level < 1 || level > spell.getMaxLevel()) return null;
-        return spell.getRarity(level).name();
+        if (spell == null || level < 1 || level > safeMaxLevel(spell)) return null;
+        return safeRarityName(spell, level);
+    }
+
+    private static int safeMinLevel(AbstractSpell spell) {
+        try { return spell.getMinLevel(); } catch (RuntimeException | LinkageError ignored) { return 0; }
+    }
+
+    private static int safeMaxLevel(AbstractSpell spell) {
+        try { return spell.getMaxLevel(); } catch (RuntimeException | LinkageError ignored) { return 0; }
+    }
+
+    private static boolean safeEnabled(AbstractSpell spell) {
+        try { return spell.isEnabled(); } catch (RuntimeException | LinkageError ignored) { return false; }
+    }
+
+    private static ResourceLocation safeSchoolId(AbstractSpell spell) {
+        try {
+            var school = spell.getSchoolType();
+            if (school != null && school.getId() != null) return school.getId();
+        } catch (RuntimeException | LinkageError ignored) {}
+        return new ResourceLocation(SpellInventoryReader.FALLBACK_SCHOOL);
+    }
+
+    private static String safeRarityName(AbstractSpell spell, int level) {
+        try {
+            var r = spell.getRarity(level);
+            if (r != null && SpellInventoryReader.VALID_RARITIES.contains(r.name())) return r.name();
+        } catch (RuntimeException | LinkageError ignored) {}
+        return "COMMON";
     }
 
     /** Live maximum level, or 0 when the spell is missing. */
@@ -66,7 +97,7 @@ public final class IronsGlyphRuntime implements IronGlyphBridge {
     @Override
     public boolean meetsLearning(Player player, ResourceLocation id) {
         AbstractSpell spell = spell(id);
-        return spell != null && (!spell.requiresLearning() || spell.isLearned(player));
+        return spell != null && NativeLearningRule.permits(id, spell, player);
     }
 
     @Override
@@ -178,18 +209,26 @@ public final class IronsGlyphRuntime implements IronGlyphBridge {
     @Override
     public java.util.List<NativeSpell> nativeSpells() {
         java.util.List<NativeSpell> out = new java.util.ArrayList<>();
-        for (AbstractSpell spell : SpellRegistry.REGISTRY.get().getValues()) {
-            ResourceLocation id = spell.getSpellResource();
-            boolean none = spell == SpellRegistry.none();
-            boolean proxy = spell instanceof com.otectus.arsnspells.spell.irons.ArsCrossProxySpell;
-            String version = net.minecraftforge.fml.ModList.get().getModContainerById(id.getNamespace())
-                .map(c -> c.getModInfo().getVersion().toString()).orElse("?");
-            out.add(new NativeSpell(id, id.getNamespace(), version, none ? 0 : spell.getMaxLevel(),
-                none ? new ResourceLocation("irons_spellbooks", "none") : spell.getSchoolType().getId(),
-                spell.getCastType().name(), !none && spell.isEnabled(), proxy, none));
+        for (SpellInventoryReader.NativeSpellData data : SpellInventoryReader.readNativeSpells(IronsSpellInventory.probes())) {
+            ResourceLocation id = ResourceLocation.tryParse(data.id());
+            if (id == null) continue;
+            String version = "?";
+            try {
+                version = net.minecraftforge.fml.ModList.get().getModContainerById(id.getNamespace())
+                    .map(c -> c.getModInfo().getVersion().toString()).orElse("?");
+            } catch (RuntimeException | LinkageError ignored) {
+            }
+            ResourceLocation school = ResourceLocation.tryParse(data.school());
+            if (school == null) school = new ResourceLocation("irons_spellbooks", "none");
+            out.add(new NativeSpell(id, id.getNamespace(), version, data.maxLevel(),
+                school, data.castType(), data.enabled(), data.proxy(), data.none()));
         }
-        out.sort(java.util.Comparator.comparing(spell -> spell.id().toString()));
         return out;
+    }
+
+    @Override
+    public InventoryExport exportInventory() {
+        return IronsSpellInventory.export();
     }
 
     @Override

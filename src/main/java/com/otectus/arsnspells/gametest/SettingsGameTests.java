@@ -47,33 +47,30 @@ public final class SettingsGameTests {
         if (modeBefore != null) applyMode(modeBefore);
     }
 
-    /**
-     * Apply {@code mode} as the console, through the service. The GameTest harness re-applies values
-     * earlier tests asked for whenever Forge reloads the file, which the service's own save triggers;
-     * declaring the mode as wanted first keeps that guard from reverting the service's write.
-     */
     private static AnsSettingsService.Result applyMode(String mode) {
-        TestConfig.want(AnsConfig.MANA_UNIFICATION_MODE, mode);
         return AnsSettingsService.apply(null, Map.of(AnsSettings.MODE, mode));
     }
 
     @GameTest(template = "platform", batch = BATCH)
     public static void settings_consoleApplyReachesRoutingPlayersAndTheFile(GameTestHelper helper) {
-        String target = "iss_primary".equals(AnsConfig.MANA_UNIFICATION_MODE.get()) ? "separate" : "iss_primary";
-        AnsSettingsService.Result outcome = applyMode(target);
-        helper.assertTrue(outcome.applied() && outcome.changed(), "the console may change the mode: " + outcome);
-        helper.assertTrue(target.equals(AnsConfig.MANA_UNIFICATION_MODE.get()), "the value is in force");
-        if (IronsCompat.isLoaded())
-            helper.assertTrue(target.equals(BridgeManager.getCurrentMode().getConfigName()), "the routing follows at once");
-        helper.assertTrue("ars_n_spells.settings.result.applied".equals(outcome.resultKey()), "and the file was saved: " + outcome);
-        try {
-            String file = Files.readString(AnsConfig.loadedPath());
-            helper.assertTrue(file.contains("mana_unification_mode = \"" + target + "\""), "the saved file holds the new mode");
-        } catch (java.io.IOException | NullPointerException unreadable) {
-            helper.fail("the saved config file cannot be read: " + unreadable);
-        }
-        AnsSettingsService.Result again = applyMode(target);
-        helper.assertTrue(again.applied() && !again.changed(), "applying the values in force changes nothing: " + again);
+        TestConfig.withPersistedSettings(() -> {
+            String target = "iss_primary".equals(AnsConfig.MANA_UNIFICATION_MODE.get()) ? "separate" : "iss_primary";
+            AnsSettingsService.Result outcome = applyMode(target);
+            helper.assertTrue(outcome.applied() && outcome.changed(), "the console may change the mode: " + outcome);
+            helper.assertTrue(target.equals(AnsConfig.MANA_UNIFICATION_MODE.get()), "the value is in force");
+            if (IronsCompat.isLoaded())
+                helper.assertTrue(target.equals(BridgeManager.getCurrentMode().getConfigName()), "the routing follows at once");
+            helper.assertTrue("ars_n_spells.settings.result.applied".equals(outcome.resultKey()), "and the file was saved: " + outcome);
+            try {
+                String file = Files.readString(AnsConfig.loadedPath());
+                helper.assertTrue(file.contains("mana_unification_mode = \"" + target + "\""), "the saved file holds the new mode");
+            } catch (java.io.IOException | NullPointerException unreadable) {
+                helper.fail("the saved config file cannot be read: " + unreadable);
+            }
+            AnsSettingsService.Result again = applyMode(target);
+            helper.assertTrue(again.applied() && !again.changed(), "applying the values in force changes nothing: " + again);
+            return null;
+        });
         helper.succeed();
     }
 

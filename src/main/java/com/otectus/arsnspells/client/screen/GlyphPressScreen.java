@@ -355,7 +355,8 @@ public class GlyphPressScreen extends AbstractContainerScreen<GlyphPressMenu> {
         for (int i = 0; i < names.length; i++) {
             var slot = menu.getSlot(i);
             if (!slot.hasItem() && inside(mouseX, mouseY, leftPos + slot.x, topPos + slot.y, 16, 16))
-                g.renderTooltip(font, Component.translatable("ars_n_spells.glyph_press.slot." + names[i]), mouseX, mouseY);
+                g.renderTooltip(font, Component.translatable(i == GlyphPressBlockEntity.SLOT_CATALYST
+                    ? "ars_n_spells.glyph_press.slot.catalyst_acceptance" : "ars_n_spells.glyph_press.slot." + names[i]), mouseX, mouseY);
         }
     }
 

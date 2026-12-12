@@ -12,22 +12,26 @@ import org.slf4j.LoggerFactory;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
-/**
- * The server's one way to tell clients the imported-glyph behaviour in force (3.4.1 review SYNC-01):
- * the mapping view and the live facts of the same accepted generation, under one publication id, which
- * a remote client applies together ({@link com.otectus.arsnspells.glyph.behavior.PublicationStage}).
- *
- * <p>Both halves are encoded and measured before anything is sent: a generation that would not fit a
- * payload is not sent at all (clients keep their last accepted one, or stay "not synced") and the
- * server says why, instead of every joining client being disconnected by an undecodable packet.
- */
+/** Encodes one paired mapping/live publication and reuses it for every player in that generation. */
 public final class GlyphPublication {
     private static final Logger LOGGER = LoggerFactory.getLogger(GlyphPublication.class);
     private static final AtomicLong PUBLICATIONS = new AtomicLong();
-    private static volatile long oversizeReported = -1;
+    private static Publication cached;
+
+    private record Publication(GlyphMappingSnapshot mappings, GlyphLiveSnapshot facts,
+                               GlyphMappingSyncPacket mappingPacket, GlyphLiveSyncPacket livePacket) {}
 
     private GlyphPublication() {}
+
+    public static boolean canEncodeMappings(GlyphMappingSnapshot mappings) {
+        return mappingBytes(Long.MAX_VALUE, mappings) != null;
+    }
+
+    public static boolean canEncodeLive(GlyphLiveSnapshot live) {
+        return liveBytes(Long.MAX_VALUE, live) != null;
+    }
 
     public static void send(ServerPlayer player) {
         send(List.of(player));
@@ -35,34 +39,52 @@ public final class GlyphPublication {
 
     public static void send(Collection<ServerPlayer> players) {
         if (players.isEmpty()) return;
-        long id = PUBLICATIONS.incrementAndGet();
-        GlyphMappingSyncPacket mapping = new GlyphMappingSyncPacket(id, GlyphMappingSnapshot.current().clientView());
+        GlyphMappingSnapshot mappings = GlyphMappingSnapshot.current();
         GlyphLiveSnapshot facts = GlyphBehavior.live();
-        GlyphLiveSyncPacket live = new GlyphLiveSyncPacket(id, facts);
-        int mappingBytes = size(mapping::toBytes), liveBytes = size(live::toBytes);
-        if (mappingBytes > GlyphMappingSyncPacket.MAX_PAYLOAD_BYTES || liveBytes > GlyphLiveSyncPacket.MAX_PAYLOAD_BYTES) {
-            if (oversizeReported != facts.digest().hashCode()) {
-                oversizeReported = facts.digest().hashCode();
-                LOGGER.error("[Glyph] not sending the imported-glyph behaviour: it encodes to {} + {} bytes, above the {}-byte payload "
-                    + "limit; clients keep their last view. Reduce the installed glyph catalogs or mapping files.", mappingBytes, liveBytes,
-                    GlyphLiveSyncPacket.MAX_PAYLOAD_BYTES);
+        Publication publication = cached;
+        if (publication == null || publication.mappings() != mappings || publication.facts() != facts) {
+            long id = PUBLICATIONS.incrementAndGet();
+            byte[] mapping = mappingBytes(id, mappings);
+            byte[] live = liveBytes(id, facts);
+            if (mapping == null || live == null) {
+                LOGGER.error("[Glyph] In-force behaviour could not be encoded; disconnecting players with an explicit sync failure");
+                for (ServerPlayer player : players) player.connection.disconnect(
+                    net.minecraft.network.chat.Component.translatable("ars_n_spells.glyph.sync_unavailable"));
+                return;
             }
-            return;
+            publication = new Publication(mappings, facts, GlyphMappingSyncPacket.encoded(id, mapping), GlyphLiveSyncPacket.encoded(id, live));
+            cached = publication;
         }
         for (ServerPlayer player : players) {
-            PacketHandler.sendToClient(mapping, player);
-            PacketHandler.sendToClient(live, player);
+            PacketHandler.sendToClient(publication.mappingPacket(), player);
+            PacketHandler.sendToClient(publication.livePacket(), player);
         }
     }
 
-    private static int size(java.util.function.Consumer<FriendlyByteBuf> writer) {
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+    public static void reset() {
+        cached = null;
+    }
+
+    private static byte[] mappingBytes(long id, GlyphMappingSnapshot mappings) {
+        return encode(GlyphMappingSyncPacket.MAX_PAYLOAD_BYTES, new GlyphMappingSyncPacket(id, mappings.clientView())::toBytes,
+            bytes -> new GlyphMappingSyncPacket(bytes).view() != null);
+    }
+
+    private static byte[] liveBytes(long id, GlyphLiveSnapshot live) {
+        return encode(GlyphLiveSyncPacket.MAX_PAYLOAD_BYTES, new GlyphLiveSyncPacket(id, live)::toBytes,
+            bytes -> new GlyphLiveSyncPacket(bytes).snapshot() != null);
+    }
+
+    private static byte[] encode(int limit, Consumer<FriendlyByteBuf> writer, java.util.function.Predicate<FriendlyByteBuf> reader) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer(256, limit));
         try {
             writer.accept(buffer);
-            return buffer.readableBytes();
+            byte[] bytes = new byte[buffer.readableBytes()];
+            buffer.getBytes(0, bytes);
+            return reader.test(buffer) ? bytes : null;
         } catch (RuntimeException unwritable) {
-            LOGGER.error("[Glyph] the imported-glyph behaviour cannot be encoded: {}", unwritable.toString());
-            return Integer.MAX_VALUE;
+            LOGGER.debug("[Glyph] Unrepresentable imported-glyph behaviour: {}", unwritable.toString());
+            return null;
         } finally {
             buffer.release();
         }

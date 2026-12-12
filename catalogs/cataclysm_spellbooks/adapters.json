@@ -1,0 +1,266 @@
+{
+ "_comment": "Strict adapter assignments for Cataclysm: Spellbooks (cataclysm_spellbooks) on Forge 1.20.1.",
+ "spells": {
+  "cataclysm_spellbooks:abyss_fireball": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (abyss_fireball)."
+  },
+  "cataclysm_spellbooks:abyssal_blast": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (abyssal_blast)."
+  },
+  "cataclysm_spellbooks:abyssal_predator": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (abyssal_predator)."
+  },
+  "cataclysm_spellbooks:abyssal_slash": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (abyssal_slash)."
+  },
+  "cataclysm_spellbooks:aerial_assault": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Continuous targeted missile strike area."
+  },
+  "cataclysm_spellbooks:amethyst_puncture": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (amethyst_puncture)."
+  },
+  "cataclysm_spellbooks:ashen_breath": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Continuous self-anchored Cataclysm cast (ashen_breath)."
+  },
+  "cataclysm_spellbooks:atomic_laser": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (atomic_laser)."
+  },
+  "cataclysm_spellbooks:bone_storm": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Continuous self-anchored Cataclysm cast (bone_storm)."
+  },
+  "cataclysm_spellbooks:comet_shower": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (comet_shower)."
+  },
+  "cataclysm_spellbooks:conjure_amethyst_crab": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_amethyst_crab)."
+  },
+  "cataclysm_spellbooks:conjure_clawdian": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_clawdian)."
+  },
+  "cataclysm_spellbooks:conjure_coral_golem": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_coral_golem)."
+  },
+  "cataclysm_spellbooks:conjure_coralssus": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_coralssus)."
+  },
+  "cataclysm_spellbooks:conjure_ignited_reinforcement": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_ignited_reinforcement)."
+  },
+  "cataclysm_spellbooks:conjure_koboldiator": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_koboldiator)."
+  },
+  "cataclysm_spellbooks:conjure_thralls": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (conjure_thralls)."
+  },
+  "cataclysm_spellbooks:construct_prowler": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (construct_prowler)."
+  },
+  "cataclysm_spellbooks:construct_watchers": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (construct_watchers)."
+  },
+  "cataclysm_spellbooks:cursed_rush": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (cursed_rush)."
+  },
+  "cataclysm_spellbooks:ddos": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (ddos)."
+  },
+  "cataclysm_spellbooks:depth_charge": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (depth_charge)."
+  },
+  "cataclysm_spellbooks:desert_winds": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (desert_winds)."
+  },
+  "cataclysm_spellbooks:dimensional_rift": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Spawns entity at raycast hit point (dimensional_rift)."
+  },
+  "cataclysm_spellbooks:disabling_swipe": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (disabling_swipe)."
+  },
+  "cataclysm_spellbooks:dos_swarm": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned Watchers."
+  },
+  "cataclysm_spellbooks:emp_blast": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (emp_blast)."
+  },
+  "cataclysm_spellbooks:flash_bang": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (flash_bang)."
+  },
+  "cataclysm_spellbooks:forgone_rage": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (forgone_rage)."
+  },
+  "cataclysm_spellbooks:gear_shift": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (gear_shift)."
+  },
+  "cataclysm_spellbooks:gravitation_pull": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Continuous self-anchored Cataclysm cast (gravitation_pull)."
+  },
+  "cataclysm_spellbooks:gravity_storm": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Spawns entity at raycast hit point (gravity_storm)."
+  },
+  "cataclysm_spellbooks:hardware_update": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (hardware_update)."
+  },
+  "cataclysm_spellbooks:hellish_blade": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (hellish_blade)."
+  },
+  "cataclysm_spellbooks:incineration": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (incineration)."
+  },
+  "cataclysm_spellbooks:infernal_strike": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (infernal_strike)."
+  },
+  "cataclysm_spellbooks:intrusion_prevention_system": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (intrusion_prevention_system)."
+  },
+  "cataclysm_spellbooks:laserbolt": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (laserbolt)."
+  },
+  "cataclysm_spellbooks:lock_on": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (lock_on)."
+  },
+  "cataclysm_spellbooks:malevolent_battlefield": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (malevolent_battlefield)."
+  },
+  "cataclysm_spellbooks:meteor_spew": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (meteor_spew)."
+  },
+  "cataclysm_spellbooks:missile_launch": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (missile_launch)."
+  },
+  "cataclysm_spellbooks:monolith_crash": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (monolith_crash)."
+  },
+  "cataclysm_spellbooks:overcharged": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (overcharged)."
+  },
+  "cataclysm_spellbooks:phantasmal_blade": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (phantasmal_blade)."
+  },
+  "cataclysm_spellbooks:piercing_bone": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches a projectile (piercing_bone)."
+  },
+  "cataclysm_spellbooks:pilfer": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (pilfer)."
+  },
+  "cataclysm_spellbooks:reboot": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (reboot)."
+  },
+  "cataclysm_spellbooks:rewire": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (rewire)."
+  },
+  "cataclysm_spellbooks:sandstorm": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (sandstorm)."
+  },
+  "cataclysm_spellbooks:shutdown": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (shutdown)."
+  },
+  "cataclysm_spellbooks:software_update": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (software_update)."
+  },
+  "cataclysm_spellbooks:summon_koboleton": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons Cataclysm allies owned by the caster (summon_koboleton)."
+  },
+  "cataclysm_spellbooks:surveillance_drone": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Spawns SurveillanceDroneEntity after preCastTargetHelper entity targeting."
+  },
+  "cataclysm_spellbooks:tidal_grab": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Continuous tentacle pull onto a targeted entity."
+  },
+  "cataclysm_spellbooks:void_beam": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (void_beam)."
+  },
+  "cataclysm_spellbooks:void_bulwark": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Caster-centered Cataclysm spell (void_bulwark)."
+  },
+  "cataclysm_spellbooks:void_rune": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity via preCastTargetHelper (void_rune)."
+  }
+ },
+ "restricted": {
+  "cataclysm_spellbooks:cryopiercer": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:final_rend": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:hemorrhaging_impact": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:parting_shot": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:pharaohs_wrath": {
+   "reason": "Equipment-reserved preset spell on Desert Spellbook in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:quick_strike": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:scorched_earth": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:tectonic_tremble": {
+   "reason": "Equipment-reserved preset spell in Cataclysm: Spellbooks (allowCrafting=false, allowLooting=false)."
+  },
+  "cataclysm_spellbooks:thoths_witness": {
+   "reason": "Equipment-reserved preset requiring Pharaoh Mage Helmet and forbidding scroll casting (allowCrafting=false, allowLooting=false)."
+  }
+ }
+}

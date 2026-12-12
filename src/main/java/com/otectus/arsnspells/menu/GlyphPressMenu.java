@@ -219,7 +219,9 @@ public class GlyphPressMenu extends AbstractContainerMenu {
             // Vanilla's merge into a non-empty slot never asks mayPlace, so a running job's locked
             // inputs must be excluded here or shift-click would top up the catalyst stack.
             if (locked(GlyphPressBlockEntity.SLOT_SCROLL)) return ItemStack.EMPTY;
-            if (!moveItemStackTo(stack, GlyphPressBlockEntity.SLOT_SCROLL, GlyphPressBlockEntity.SLOT_OUTPUT, false))
+            int end = press == null || press.acceptsSelectedCatalyst(stack)
+                ? GlyphPressBlockEntity.SLOT_OUTPUT : GlyphPressBlockEntity.SLOT_CATALYST;
+            if (!moveItemStackTo(stack, GlyphPressBlockEntity.SLOT_SCROLL, end, false))
                 return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.set(ItemStack.EMPTY);

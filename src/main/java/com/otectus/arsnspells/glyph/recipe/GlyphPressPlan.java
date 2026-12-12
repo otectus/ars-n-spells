@@ -42,7 +42,9 @@ public record GlyphPressPlan(Reason reason, @Nullable ImportedGlyphDefinition de
         /** The catalog registers the spell but marks it unsupported or retired. */
         UNSUPPORTED_ADAPTER("unsupported_adapter"),
         /** Iron's configuration has not been built yet (a server before its first datapack sync). */
-        CONFIG_PENDING("config_pending");
+        CONFIG_PENDING("config_pending"),
+        /** Upstream restricts this spell to mobs, familiars, or equipment, so it has no glyph. */
+        RESTRICTED_UPSTREAM("restricted_upstream");
 
         private final String code;
 

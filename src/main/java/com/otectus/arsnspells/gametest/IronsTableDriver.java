@@ -104,6 +104,16 @@ final class IronsTableDriver {
     static ItemStack findNativeInscribableBook() {
         for (Item item : ForgeRegistries.ITEMS) {
             if (item instanceof SpellBook book && book.getMaxSpellSlots() > 0) {
+                var key = ForgeRegistries.ITEMS.getKey(item);
+                if (key != null && IronsCompat.MODID.equals(key.getNamespace())) {
+                    ItemStack stack = new ItemStack(item);
+                    book.initializeSpellContainer(stack);
+                    return stack;
+                }
+            }
+        }
+        for (Item item : ForgeRegistries.ITEMS) {
+            if (item instanceof SpellBook book && book.getMaxSpellSlots() > 0) {
                 ItemStack stack = new ItemStack(item);
                 book.initializeSpellContainer(stack);
                 return stack;

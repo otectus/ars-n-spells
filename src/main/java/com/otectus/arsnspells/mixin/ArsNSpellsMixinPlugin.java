@@ -18,6 +18,12 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
     private boolean sanctifiedPresent;
     /** 3.4.0: Iron's 3.16.x has RaycastBuilder; 3.15.0 does not. */
     private boolean raycastBuilderPresent;
+    /** ArcaneAnvilRecipeMaker is only loaded when Iron's JEI integration and JEI are present. */
+    private boolean ironsJeiAnvilPresent;
+    /** GameTest userdev workaround target for Illage and Spillage 1.2.8. */
+    private boolean illageAndSpillagePresent;
+    /** GameTest dedicated-server workaround target for Deeper and Darker: Spellbooks 1.4.0. */
+    private boolean darkerMagicArmorPresent;
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -41,6 +47,10 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
         // classload.
         sanctifiedPresent = resourceExists("net/llenzzz/covenant_of_the_seven/CovenantOfTheSeven.class");
         raycastBuilderPresent = resourceExists("io/redspace/ironsspellbooks/api/util/RaycastBuilder.class");
+        ironsJeiAnvilPresent = resourceExists("io/redspace/ironsspellbooks/jei/ArcaneAnvilRecipeMaker.class")
+            && resourceExists("mezz/jei/api/IModPlugin.class");
+        illageAndSpillagePresent = resourceExists("com/yellowbrossproductions/illageandspillage/IllageAndSpillage.class");
+        darkerMagicArmorPresent = resourceExists("net/rev/darkermagic/item/WardenMageArmorItem.class");
     }
 
     @Override
@@ -54,6 +64,12 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
         // normal game: only the GameTest run configuration sets the property.
         if (mixinClassName.endsWith("MixinCastProbe")) {
             return ironsPresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
+        }
+        if (mixinClassName.endsWith("MixinIllageSpillageDevDist")) {
+            return illageAndSpillagePresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
+        }
+        if (mixinClassName.endsWith("MixinDarkerMagicArmorDevDist")) {
+            return darkerMagicArmorPresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
         }
         // ANS-HIGH-009: MixinSanctifiedAbstractSpell needs BOTH Iron's (to load AbstractSpell)
         // AND Sanctified Legacy (which adds the canBeCraftedBy method). Without Sanctified,
@@ -91,7 +107,11 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("MixinIronsRaycastBuilder")) {
             return ironsPresent && raycastBuilderPresent;
         }
+        if (mixinClassName.endsWith("MixinIronsArcaneAnvilRecipeMaker")) {
+            return ironsPresent && ironsJeiAnvilPresent;
+        }
         if (mixinClassName.endsWith("MixinIronsAimHelpers")
+            || mixinClassName.endsWith("MixinClipContextGlyph")
             || mixinClassName.endsWith("MixinIronsSpellDamage")
             || mixinClassName.endsWith("MixinIronsMagicDataMana")
             || mixinClassName.endsWith("MixinIronsManaBarVisibility")

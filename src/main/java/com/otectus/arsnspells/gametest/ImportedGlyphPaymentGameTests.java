@@ -50,6 +50,28 @@ public final class ImportedGlyphPaymentGameTests {
 
     private ImportedGlyphPaymentGameTests() {}
 
+    @GameTest(template = "platform", batch = "ans_review_admission")
+    public static void ironsLoaded_secondGlyphLevelFailureReturnsFirstHold(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = TouchRegressionGameTests.aimingPlayer(helper, "admission_fault");
+        player.setGameMode(GameType.SURVIVAL);
+        TouchRegressionGameTests.fundArs(player);
+        IronsGlyphTestSupport.clearCooldowns(player);
+        double ars = nativeArs(player);
+        double irons = IronsProxyCastDriver.ironsMana(player);
+        float health = player.getHealth();
+        Spell spell = new Spell(MethodSelf.INSTANCE, ImportedGlyphGameTests.glyph(HEAL, 1), ImportedGlyphGameTests.glyph("irons_spellbooks:firebolt", 1));
+        var ledger = com.otectus.arsnspells.casting.CastLedger.ledger();
+        boolean firstHeld = AdmissionFault.cast(player, () -> ImportedGlyphGameTests.cast(helper, player, spell));
+        helper.assertTrue(firstHeld, "the first imported occurrence must hold payment before the failure");
+        helper.assertTrue(Math.abs(ars - nativeArs(player)) < .02 && Math.abs(irons - IronsProxyCastDriver.ironsMana(player)) < .02,
+            "both native pools return to their pre-admission balances");
+        helper.assertTrue(ledger.openFor(player.getUUID()).isEmpty() && GlyphSessions.activeFor(player.getUUID()) == 0,
+            "the failed admission leaves no held payment or session");
+        helper.assertTrue(player.getHealth() == health, "the first imported effect must never run");
+        helper.succeed();
+    }
+
     @GameTest(template = "platform", batch = BATCH, timeoutTicks = 100)
     public static void ironsLoaded_importedSpell_paysEachPoolExactlyItsQuotedLegOnceInEveryMode(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
@@ -157,5 +179,27 @@ public final class ImportedGlyphPaymentGameTests {
     static double nativeArs(ServerPlayer player) {
         return NativeManaAccess.with(player, ResourceUnit.ARS_MANA,
             () -> ManaUtil.getNativeMana(player).orElseThrow(IllegalStateException::new).getCurrentMana());
+    }
+    private static final class AdmissionFault {
+        private AdmissionFault() {}
+
+        static boolean cast(ServerPlayer player, Runnable cast) {
+            var ledger = com.otectus.arsnspells.casting.CastLedger.ledger();
+            boolean[] firstHeld = {false};
+            java.util.function.Consumer<io.redspace.ironsspellbooks.api.events.ModifySpellLevelEvent> fault = event -> {
+                if (event.getEntity() == player && event.getSpell().getSpellId().equals("irons_spellbooks:firebolt")) {
+                    firstHeld[0] = ledger.openFor(player.getUUID()).stream().anyMatch(attempt -> attempt.paymentAccepted());
+                    throw new IllegalStateException("ANS GameTest injected second-glyph level failure");
+                }
+            };
+            var bus = net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+            bus.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, io.redspace.ironsspellbooks.api.events.ModifySpellLevelEvent.class, fault);
+            try {
+                cast.run();
+            } finally {
+                bus.unregister(fault);
+            }
+            return firstHeld[0];
+        }
     }
 }

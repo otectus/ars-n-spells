@@ -54,10 +54,12 @@ import java.util.TreeSet;
  * and always win.
  */
 public final class GlyphMappingSnapshot {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GlyphMappingSnapshot.class);
     /** The canonical schema; {@link #LEGACY_SCHEMA_VERSION} files are still read. */
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
+    public static final int PREVIOUS_SCHEMA_VERSION = 2;
     public static final int LEGACY_SCHEMA_VERSION = 1;
-    public static final int MAX_FILES = 2048;
+    public static final int MAX_FILES = com.otectus.arsnspells.glyph.GlyphMappingInputs.MAX_FILES;
     public static final int MAX_SOURCE_COST = 100_000;
     /** One hour: the same bound on both loaders (NeoForge has always allowed it; Forge 3.4.0 stopped at ten minutes). */
     public static final int MAX_DURATION_TICKS = 20 * 60 * 60;
@@ -153,6 +155,21 @@ public final class GlyphMappingSnapshot {
             List.of(), List.of(), 0);
     }
 
+    public static GlyphMappingSnapshot failClosed(ImportedGlyphCatalog catalog, int generation) {
+        Set<ResourceLocation> disabled = new TreeSet<>();
+        catalog.definitions().forEach(definition -> disabled.add(definition.spell()));
+        return new GlyphMappingSnapshot(DEFAULT_TIERS, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(),
+            disabled, List.of(), List.of(), generation);
+    }
+
+    public GlyphMappingSnapshot withErrors(List<String> added) {
+        if (added.isEmpty()) return this;
+        List<String> all = new ArrayList<>(errors);
+        all.addAll(added);
+        return new GlyphMappingSnapshot(tiers, spells, allowSpells, denySpells, allowSchools, denySchools,
+            failedClosed, all, winners, generation);
+    }
+
     public static GlyphMappingSnapshot current() {
         return current;
     }
@@ -185,7 +202,8 @@ public final class GlyphMappingSnapshot {
             allowSchools = new TreeSet<>(), denySchools = new TreeSet<>(), failedClosed = new TreeSet<>();
         if (sources.size() > MAX_FILES) {
             errors.add("too many ans_iron_glyphs files: " + sources.size() + " (at most " + MAX_FILES + " are read)");
-            sources = sources.subList(0, MAX_FILES);
+            return new GlyphMappingSnapshot(DEFAULT_TIERS, Map.of(), Set.of(), Set.of(), Set.of(), Set.of(),
+                Set.of(), errors, List.of(), generation);
         }
         List<Source> ordered = new ArrayList<>(sources);
         ordered.sort((a, b) -> a.packRank() != b.packRank() ? Integer.compare(a.packRank(), b.packRank())
@@ -199,29 +217,36 @@ public final class GlyphMappingSnapshot {
                 if (source.json() == null || !source.json().isJsonObject())
                     throw new MappingJson.Invalid("not a JSON object");
                 int schema = MappingJson.whole(source.json().getAsJsonObject().get("schema_version"), "schema_version", 0, Integer.MAX_VALUE);
-                if (schema != SCHEMA_VERSION && schema != LEGACY_SCHEMA_VERSION)
+                if (schema != SCHEMA_VERSION && schema != PREVIOUS_SCHEMA_VERSION && schema != LEGACY_SCHEMA_VERSION)
                     throw new MappingJson.Invalid("schema_version: " + schema + " is not supported (expected " + SCHEMA_VERSION
-                        + ", or " + LEGACY_SCHEMA_VERSION + " for 3.4.0 files)");
+                        + ", " + PREVIOUS_SCHEMA_VERSION + ", or " + LEGACY_SCHEMA_VERSION + " for 3.4.0 files)");
                 String type = MappingJson.optionalString(source.json().getAsJsonObject(), "type", "ars_n_spells:spell");
                 switch (type) {
                     case "ars_n_spells:press_tiers" -> {
                         MappingJson json = MappingJson.object(source.json(), "", TIERS_KEYS);
                         MappingJson tierJson = json.child("tiers", Set.of("1", "2", "3"));
+                        Map<Integer, PressTerms> validated = new TreeMap<>();
                         for (Map.Entry<String, JsonElement> entry : tierJson.raw().entrySet()) {
                             if (entry.getKey().startsWith("_")) continue;
                             int tier = MappingJson.levelKey(entry.getKey(), tierJson.where(entry.getKey()), 1, 3);
-                            PressTerms terms = tierTerms(MappingJson.object(entry.getValue(), tierJson.where(entry.getKey()), TIER_TERMS_KEYS));
-                            tierCandidates.computeIfAbsent(tier, ignored -> new ArrayList<>()).add(new TierCandidate(source, terms));
+                            PressTerms terms = tierTerms(MappingJson.object(entry.getValue(), tierJson.where(entry.getKey()), TIER_TERMS_KEYS), schema, where);
+                            validated.put(tier, terms);
                         }
+                        validated.forEach((tier, terms) -> tierCandidates.computeIfAbsent(tier, ignored -> new ArrayList<>())
+                            .add(new TierCandidate(source, terms)));
                     }
                     case "ars_n_spells:policy", "policy" -> {
                         if ("policy".equals(type) && schema != LEGACY_SCHEMA_VERSION)
                             throw new MappingJson.Invalid("type: \"policy\" is the 3.4.0 alias; schema " + SCHEMA_VERSION + " uses \"ars_n_spells:policy\"");
                         MappingJson json = MappingJson.object(source.json(), "", POLICY_KEYS);
-                        if (json.has("allow_spells")) allowSpells.addAll(json.ids("allow_spells"));
-                        if (json.has("deny_spells")) denySpells.addAll(json.ids("deny_spells"));
-                        if (json.has("allow_schools")) allowSchools.addAll(json.ids("allow_schools"));
-                        if (json.has("deny_schools")) denySchools.addAll(json.ids("deny_schools"));
+                        List<ResourceLocation> allowedSpells = json.has("allow_spells") ? json.ids("allow_spells") : List.of();
+                        List<ResourceLocation> deniedSpells = json.has("deny_spells") ? json.ids("deny_spells") : List.of();
+                        List<ResourceLocation> allowedSchools = json.has("allow_schools") ? json.ids("allow_schools") : List.of();
+                        List<ResourceLocation> deniedSchools = json.has("deny_schools") ? json.ids("deny_schools") : List.of();
+                        allowSpells.addAll(allowedSpells);
+                        denySpells.addAll(deniedSpells);
+                        allowSchools.addAll(allowedSchools);
+                        denySchools.addAll(deniedSchools);
                     }
                     case "ars_n_spells:spell" -> {
                         MappingJson json = MappingJson.object(source.json(), "", SPELL_KEYS);
@@ -326,7 +351,7 @@ public final class GlyphMappingSnapshot {
     }
 
     /** A complete tier: Source and duration are required, the catalyst defaults to the shipped tag and none. */
-    private static PressTerms tierTerms(MappingJson json) {
+    private static PressTerms tierTerms(MappingJson json, int schema, String sourceFile) {
         if (!json.has("source_cost") || !json.has("duration_ticks"))
             throw new MappingJson.Invalid(json.path() + ": a press tier needs source_cost and duration_ticks");
         int source = json.whole("source_cost", 0, MAX_SOURCE_COST);
@@ -335,6 +360,12 @@ public final class GlyphMappingSnapshot {
         int count = 0;
         if (json.has("catalyst")) {
             MappingJson catalyst = json.child("catalyst", CATALYST_KEYS);
+            if (!catalyst.has("count")) {
+                if (schema >= SCHEMA_VERSION)
+                    throw new MappingJson.Invalid(catalyst.where("count") + ": explicit count required (use 0 for none)");
+                LOGGER.warn("[ImportedGlyphs] {}: {} omitted; legacy schema retains count 0. Set count explicitly before migration.",
+                    sourceFile, catalyst.where("count"));
+            }
             if (catalyst.has("tag")) tag = catalyst.id("tag");
             if (catalyst.has("count")) count = catalyst.whole("count", 0, MAX_CATALYSTS);
         } else {

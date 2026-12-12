@@ -1,12 +1,8 @@
 package com.otectus.arsnspells.bridge;
 
-import com.otectus.arsnspells.ArsNSpells;
 import com.otectus.arsnspells.contract.ResourceUnit;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,10 +41,7 @@ import org.slf4j.LoggerFactory;
  * the persisted per-school cast counts are untouched, so re-enabling the feature restores the
  * same bonus rather than starting the player at zero.
  *
- * <p>MOD bus, because {@code ModConfigEvent} is a mod-bus event. The command path calls
- * {@link #reconcileAll()} directly.
  */
-@Mod.EventBusSubscriber(modid = ArsNSpells.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class ModeChangeCleanup {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModeChangeCleanup.class);
@@ -60,30 +53,12 @@ public final class ModeChangeCleanup {
     }
 
     /**
-     * A config file edit or {@code /reload}. {@code BridgeManager.refreshMode} has already run
-     * from {@code ArsNSpells}, so the routing generation is current by the time this lands.
-     */
-    @SubscribeEvent
-    public static void onConfigReloading(final ModConfigEvent.Reloading event) {
-        if (!com.otectus.arsnspells.config.AnsClientConfig.isServerSpec(event.getConfig())) {
-            return;
-        }
-        reconcileAll();
-    }
-
-    /**
      * Reconcile every online player. Safe to call when no server is running (config reloads
      * can fire on the client before a world exists) and safe to call repeatedly.
      */
     public static void reconcileAll() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
-            return;
-        }
-        if (!server.isSameThread()) {
-            server.execute(ModeChangeCleanup::reconcileAll);
-            return;
-        }
+        if (server == null || !server.isSameThread()) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             try {
                 reconcile(player);

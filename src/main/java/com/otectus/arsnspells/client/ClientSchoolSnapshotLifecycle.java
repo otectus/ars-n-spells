@@ -11,11 +11,13 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 public final class ClientSchoolSnapshotLifecycle {
     private ClientSchoolSnapshotLifecycle() {}
     @SubscribeEvent public static void connect(ClientPlayerNetworkEvent.LoggingIn event) {
+        com.otectus.arsnspells.cooldown.UnifiedCooldownManager.getClientTracker().clear();
         GlyphClientSync.onLoggingIn();
         // Audit ANS-003: another world's ring state never answers this one's HUD.
         com.otectus.arsnspells.compat.SanctifiedLegacyCompat.clearClientCache();
     }
     @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        com.otectus.arsnspells.cooldown.UnifiedCooldownManager.getClientTracker().clear();
         SchoolMappings.reset();
         GlyphClientSync.onLoggingOut();
         ClientSettings.reset();

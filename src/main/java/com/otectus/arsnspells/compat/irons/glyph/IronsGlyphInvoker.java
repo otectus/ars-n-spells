@@ -61,11 +61,19 @@ final class IronsGlyphInvoker {
         if (spell == null) return IronGlyphBridge.InvocationOutcome.rejected("message.ars_n_spells.glyph.dormant.spell_missing");
         if (ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING.get() && player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE)
             return IronGlyphBridge.InvocationOutcome.rejected("ui.irons_spellbooks.cast_error_adventure");
-        if (spell.requiresLearning() && !spell.isLearned(player))
+        if (!NativeLearningRule.permits(invocation.definition().spell(), spell, player))
             return IronGlyphBridge.InvocationOutcome.rejected("message.ars_n_spells.glyph.requires_irons_learning");
         MagicData data = MagicData.getPlayerMagicData(player);
         if (!invocation.definition().instant()) return startChild(invocation, spell, data);
         return runInstant(invocation, spell, data);
+    }
+
+    private static MagicData probeSlot(MagicData real) {
+        MagicData probe = new MagicData();
+        probe.getSyncedData();
+        probe.setMana(Float.MAX_VALUE);
+        ((com.otectus.arsnspells.mixin.irons.MagicDataAccessor) probe).arsnspells$setPlayerRecasts(real.getPlayerRecasts());
+        return probe;
     }
 
     private static IronGlyphBridge.InvocationOutcome runInstant(GlyphInvocation invocation, AbstractSpell spell, MagicData data) {
@@ -82,6 +90,15 @@ final class IronsGlyphInvoker {
         boolean effectStarted = false;
         try {
             data.setAdditionalCastData(null);
+            io.redspace.ironsspellbooks.api.spells.CastResult castCheck =
+                spell.canBeCastedBy(castLevel, CastSource.SPELLBOOK, probeSlot(data), player);
+            if (!castCheck.isSuccess()) {
+                if (castCheck.message != null) {
+                    player.displayClientMessage(castCheck.message.copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+                    return IronGlyphBridge.InvocationOutcome.rejected("");
+                }
+                return IronGlyphBridge.InvocationOutcome.rejected("message.ars_n_spells.glyph.refused.no_valid_target");
+            }
             if (!spell.checkPreCastConditions(level, castLevel, player, data))
                 return IronGlyphBridge.InvocationOutcome.rejected("message.ars_n_spells.glyph.refused.no_valid_target");
             if (MinecraftForge.EVENT_BUS.post(new SpellPreCastEvent(player, spell.getSpellId(), castLevel, spell.getSchoolType(), CastSource.SPELLBOOK)))
@@ -337,7 +354,7 @@ final class IronsGlyphInvoker {
             origin = point.subtract(direction.scale(clearance));
         }
         double speed = Math.max(0.2, projectile.getDeltaMovement().length());
-        projectile.setPos(origin.x, origin.y - projectile.getBbHeight() * 0.5, origin.z);
+        projectile.setPos(origin.x, origin.y, origin.z);
         projectile.xo = projectile.getX();
         projectile.yo = projectile.getY();
         projectile.zo = projectile.getZ();

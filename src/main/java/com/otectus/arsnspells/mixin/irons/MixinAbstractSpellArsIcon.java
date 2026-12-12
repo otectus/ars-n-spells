@@ -64,10 +64,33 @@ public abstract class MixinAbstractSpellArsIcon {
             return null;
         }
         var hovered = com.otectus.arsnspells.client.icons.CarrierRenderContext.current();
-        var carrier = hovered != null
-            ? com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.from(hovered, poolId)
-            : com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.unambiguous(player, poolId);
+        if (hovered != null) {
+            var carrier = com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.from(hovered, poolId);
+            return carrier == null ? null : carrier.entry();
+        }
+        // The wheel, the spell bar and the cast HUD draw the entry Iron's selection lists: name
+        // the carrier by that entry's slot before falling back to an unambiguous carried book.
+        var carrier = com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.inSelectionSlot(
+            player, arsnspells$selectionSlot(poolId), poolId);
+        if (carrier == null) carrier = com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.unambiguous(player, poolId);
         return carrier == null ? null : carrier.entry();
+    }
+
+    /** The selection slot of the local player's wheel entry for this proxy, or null. */
+    private static String arsnspells$selectionSlot(int poolId) {
+        try {
+            var manager = io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager();
+            if (manager == null) return null;
+            for (var option : manager.getAllSpells()) {
+                if (option != null && option.spellData != null
+                    && option.spellData.getSpell() instanceof ArsCrossProxySpell listed && listed.getPoolId() == poolId) {
+                    return option.slot;
+                }
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            // Cosmetic: an Iron's API change degrades to the unambiguous lookup.
+        }
+        return null;
     }
 
     private static CompoundTag arsnspells$entryFrom(ItemStack stack, int poolId) {
