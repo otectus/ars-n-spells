@@ -138,10 +138,7 @@ public class BridgeManager {
      */
     public static synchronized void refreshMode() {
         var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-        if (server != null && !server.isSameThread()) {
-            server.execute(BridgeManager::refreshMode);
-            return;
-        }
+        if (server != null && !server.isSameThread()) return;
         publish(buildRouting(AnsConfig.getManaMode(), isIronsLoaded));
         ModeChangeCleanup.reconcileAll();
         logInitialization();

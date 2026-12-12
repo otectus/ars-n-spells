@@ -73,8 +73,18 @@ public abstract class MixinGuiSpellBookGlyphBrowser extends SpellSlottedScreen i
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void arsnspells$constructBrowser(InteractionHand hand, CallbackInfo ci) {
-        // A subclass may replace init, the palette, or insertion independently.
-        if (!getClass().equals(GuiSpellBook.class)) return;
+        // A subclass may replace init, the palette, or insertion independently, so it keeps its own
+        // palette and has no library. Hidden is still honoured, before its first layout reads it.
+        if (!getClass().equals(GuiSpellBook.class)) {
+            if (!com.otectus.arsnspells.client.glyph.BrowserModel.inUnsupportedEditorPalette(
+                    com.otectus.arsnspells.config.AnsClientConfig.mode())) {
+                unlockedSpells = unlockedSpells.stream()
+                    .filter(part -> !(part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect))
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                displayedGlyphs = new ArrayList<>(unlockedSpells);
+            }
+            return;
+        }
         arsnspells$hotbarSlot = player.getInventory().selected;
         arsnspells$browser = new BrowserController(this);
         // Apply the local default before the first layout. Controller refreshes rebuild from live knowledge.

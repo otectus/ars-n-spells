@@ -34,7 +34,7 @@ public final class CatalogManifests {
 
     /** Every manifest source and its text; ANS's own are marked required. */
     public static java.util.List<ImportedGlyphCatalog.Manifest> discoverAll() {
-        java.util.List<ImportedGlyphCatalog.Manifest> out = new java.util.ArrayList<>();
+        java.util.List<ImportedGlyphCatalog.Manifest> out = new java.util.ArrayList<>(BundledCatalogs.discover());
         for (IModFileInfo info : ModList.get().getModFiles()) {
             Path dir;
             try {
@@ -73,7 +73,11 @@ public final class CatalogManifests {
                         LOGGER.error("[ImportedGlyphs] {} exceeds {} bytes and was ignored", source, ImportedGlyphCatalog.MAX_MANIFEST_BYTES);
                         return;
                     }
-                    out.add(new ImportedGlyphCatalog.Manifest(source, Files.readString(p, StandardCharsets.UTF_8), required));
+                    String text = Files.readString(p, StandardCharsets.UTF_8);
+                    com.otectus.arsnspells.glyph.PortableGlyphCatalog.verifyFileName(p, text);
+                    if (p.getFileName().toString().startsWith(com.otectus.arsnspells.glyph.PortableGlyphCatalog.PREFIX))
+                        out.add(new ImportedGlyphCatalog.Manifest(RetainedCatalogs.SOURCE_PREFIX + source, RetainedCatalogs.identityOnly(text), false));
+                    else out.add(new ImportedGlyphCatalog.Manifest(source, text, required));
                 } catch (IOException e) {
                     LOGGER.error("[ImportedGlyphs] could not read {}: {}", source, e.toString());
                 }

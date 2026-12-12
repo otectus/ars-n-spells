@@ -48,7 +48,9 @@ public final class GlyphPressPlan {
         SOURCE_OVER_CAPACITY,
         OUTPUT_FULL,
         /** A job is already running. */
-        BUSY;
+        BUSY,
+        /** Upstream restricts this spell to mobs, familiars, or equipment, so it has no glyph. */
+        RESTRICTED_UPSTREAM;
 
         public String translationKey() {
             return "ars_n_spells.glyph_press.reason." + name().toLowerCase(Locale.ROOT);
@@ -106,6 +108,7 @@ public final class GlyphPressPlan {
             case INVALID_LEVEL -> { return refuse(Reason.INVALID_LEVEL); }
             case SPELL -> { }
         }
+        if (catalog.restricted(scroll.spellId()) != null) return refuse(Reason.RESTRICTED_UPSTREAM);
         CatalogEntry entry = catalog.entry(scroll.spellId());
         if (entry == null) return refuse(Reason.NO_ADAPTER);
         if (!entry.supported()) return new Plan(Reason.UNSUPPORTED_SPELL, null, entry, null);
@@ -138,7 +141,7 @@ public final class GlyphPressPlan {
             case AVAILABLE -> null;
             case FEATURE_DISABLED -> Reason.GLYPHS_DISABLED;
             case IRONS_ABSENT -> Reason.IRONS_ABSENT;
-            case SPELL_NOT_REGISTERED, SPELL_DISABLED_BY_IRONS -> Reason.SPELL_DISABLED;
+            case SPELL_NOT_REGISTERED, SPELL_DISABLED_BY_IRONS, LEARNING_UNREADABLE, INVALID_NATIVE_BOUNDS -> Reason.SPELL_DISABLED;
             case DISABLED_BY_PACK -> Reason.DISABLED_BY_PACK;
             case LEVEL_ABOVE_SERVER_MAX -> Reason.LEVEL_ABOVE_SERVER_MAX;
             case UNSUPPORTED, RETIRED -> Reason.UNSUPPORTED_SPELL;

@@ -31,7 +31,7 @@ import java.util.Arrays;
  * size before sending ({@link #encode}), so a catalog that loads cannot produce a payload no client
  * can take. A client whose startup catalog differs disconnects with a readable message.
  */
-public record ImportedGlyphSyncPayload(@Nullable GlyphBehaviorSnapshot snapshot, String catalogHash, String rejection)
+public record ImportedGlyphSyncPayload(@Nullable GlyphBehaviorSnapshot snapshot, String catalogHash, String rejection, byte[] wireBody, byte[] wireDigest)
     implements CustomPacketPayload {
     private static final Logger LOGGER = LoggerFactory.getLogger(ImportedGlyphSyncPayload.class);
     /** Vanilla's clientbound custom-payload limit, less room for the frame. */
@@ -42,29 +42,50 @@ public record ImportedGlyphSyncPayload(@Nullable GlyphBehaviorSnapshot snapshot,
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ImportedGlyphSyncPayload> STREAM_CODEC = StreamCodec.of(
         (buf, value) -> {
-            byte[] body = encode(value.snapshot());
+            byte[] body = value.wireBody() != null ? value.wireBody() : encode(value.snapshot());
             if (body == null) throw new IllegalStateException("imported-glyph snapshot exceeds " + MAX_BODY_BYTES + " bytes");
             buf.writeVarInt(body.length);
-            buf.writeBytes(sha256(body));
+            buf.writeBytes(value.wireDigest() != null ? value.wireDigest() : sha256(body));
             buf.writeBytes(body);
         },
         ImportedGlyphSyncPayload::decode);
 
     public ImportedGlyphSyncPayload(GlyphBehaviorSnapshot snapshot) {
-        this(snapshot, snapshot.catalogHash(), "");
+        this(snapshot, snapshot.catalogHash(), "", null, null);
+    }
+
+    /** Encode and validate the actual framed body before the server commits the generation. */
+    @Nullable
+    public static ImportedGlyphSyncPayload prepare(GlyphBehaviorSnapshot snapshot) {
+        byte[] body = encode(snapshot);
+        if (body == null) return null;
+        FriendlyByteBuf reader = new FriendlyByteBuf(Unpooled.wrappedBuffer(body));
+        try {
+            var decoded = GlyphBehaviorSnapshot.read(reader, ImportedGlyphCatalog.get());
+            if (reader.readableBytes() != 0 || !snapshot.digest().equals(decoded.digest())) return null;
+            return new ImportedGlyphSyncPayload(snapshot, snapshot.catalogHash(), "", body, sha256(body));
+        } catch (RuntimeException malformed) {
+            LOGGER.debug("[ImportedGlyphs] Unrepresentable behaviour: {}", malformed.toString());
+            return null;
+        } finally {
+            reader.release();
+        }
     }
 
     /** The snapshot's encoded body, or null when it would not fit a payload. */
     @Nullable
     public static byte[] encode(@Nullable GlyphBehaviorSnapshot snapshot) {
         if (snapshot == null) return null;
-        FriendlyByteBuf body = new FriendlyByteBuf(Unpooled.buffer());
+        FriendlyByteBuf body = new FriendlyByteBuf(Unpooled.buffer(256, MAX_BODY_BYTES));
         try {
             snapshot.write(body, ImportedGlyphCatalog.get());
             if (body.readableBytes() > MAX_BODY_BYTES) return null;
             byte[] bytes = new byte[body.readableBytes()];
             body.readBytes(bytes);
             return bytes;
+        } catch (RuntimeException unwritable) {
+            LOGGER.debug("[ImportedGlyphs] Unrepresentable behaviour: {}", unwritable.toString());
+            return null;
         } finally {
             body.release();
         }
@@ -82,9 +103,13 @@ public record ImportedGlyphSyncPayload(@Nullable GlyphBehaviorSnapshot snapshot,
             buf.readBytes(body);
             if (!Arrays.equals(expected, sha256(body))) return rejected(buf, "", "content does not match its digest");
             FriendlyByteBuf reader = new FriendlyByteBuf(Unpooled.wrappedBuffer(body));
-            GlyphBehaviorSnapshot snapshot = GlyphBehaviorSnapshot.read(reader, ImportedGlyphCatalog.get());
-            if (reader.readableBytes() != 0) return rejected(buf, snapshot.catalogHash(), reader.readableBytes() + " unread bytes after the snapshot");
-            return new ImportedGlyphSyncPayload(snapshot, snapshot.catalogHash(), "");
+            try {
+                GlyphBehaviorSnapshot snapshot = GlyphBehaviorSnapshot.read(reader, ImportedGlyphCatalog.get());
+                if (reader.readableBytes() != 0) return rejected(buf, snapshot.catalogHash(), reader.readableBytes() + " unread bytes after the snapshot");
+                return new ImportedGlyphSyncPayload(snapshot);
+            } finally {
+                reader.release();
+            }
         } catch (RuntimeException malformed) {
             return rejected(buf, "", malformed.toString());
         }
@@ -92,7 +117,7 @@ public record ImportedGlyphSyncPayload(@Nullable GlyphBehaviorSnapshot snapshot,
 
     private static ImportedGlyphSyncPayload rejected(FriendlyByteBuf buf, String hash, String why) {
         if (buf.readableBytes() > 0) buf.skipBytes(buf.readableBytes());
-        return new ImportedGlyphSyncPayload(null, hash, why);
+        return new ImportedGlyphSyncPayload(null, hash, why, null, null);
     }
 
     static byte[] sha256(byte[] body) {
@@ -109,7 +134,7 @@ public record ImportedGlyphSyncPayload(@Nullable GlyphBehaviorSnapshot snapshot,
     }
 
     public static void handleOnClient(ImportedGlyphSyncPayload payload, IPayloadContext context) {
-        String local = ImportedGlyphCatalog.get().hash();
+        String local = ImportedGlyphCatalog.get().executionHash();
         if (!payload.catalogHash().isEmpty() && !local.equals(payload.catalogHash())) {
             context.disconnect(net.minecraft.network.chat.Component.translatable("ars_n_spells.glyph.catalog_mismatch",
                 payload.catalogHash().substring(0, Math.min(12, payload.catalogHash().length())), local.substring(0, 12)));

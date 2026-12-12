@@ -26,7 +26,6 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: neoforge-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
-      - run: chmod +x ./gradlew
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -40,14 +39,42 @@ jobs:
       - name: Verify shared domain and golden fixture manifest
         run: python3 tools/contract_parity.py
 
-      - run: ./gradlew compileJava test --no-daemon --stacktrace
+      - run: ./gradlew build --no-daemon --stacktrace
+      - name: Verify and reproduce the installable JAR
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          jar="build/libs/ars_n_spells-${version}.jar"
+          mkdir -p "$RUNNER_TEMP/ans-first"
+          cp "$jar" "$RUNNER_TEMP/ans-first/"
+          cp -r build/test-results build/reports "$RUNNER_TEMP/ans-first/"
+          ./gradlew clean build -x test --no-daemon
+          python3 tools/verify_release_artifact.py "$jar" --compare "$RUNNER_TEMP/ans-first/${jar##*/}" --report build/release-evidence.json
+      - name: Boot the installable JAR
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          ./gradlew stageProductionSmokeMods --no-daemon
+          python3 tools/smoke_production.py "build/libs/ars_n_spells-${version}.jar" \
+            --mods build/production-smoke-mods --report build/production-smoke --accept-eula
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-smoke
+          path: build/production-smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: |
+            build/libs/ars_n_spells-*.jar
+            !build/libs/*-slim.jar
+            !build/libs/*-sources.jar
+            build/release-evidence.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: neo-unit-results
           path: |
-            build/reports/tests/test
-            build/test-results/test
+            ${{ runner.temp }}/ans-first/reports/tests/test
+            ${{ runner.temp }}/ans-first/test-results/test
 
   gametest:
     name: NeoForge GameTests (${{ matrix.profile }})
@@ -60,14 +87,12 @@ jobs:
         include:
           - profile: absent
             flags: ""
-            executed: 1
-            skipped: 427
-            identity: "--absent irons_spellbooks --absent ars_elemental --absent ars_zero --absent ars_elemancy"
           - profile: loaded
             flags: "-PwithIronsRuntimeGameTests -PwithArsElemental -PwithArsZero -PwithArsElemancy"
-            executed: 408
-            skipped: 20
-            identity: "--present irons_spellbooks --present ars_elemental --present ars_zero --present ars_elemancy"
+          - profile: addons
+            flags: "-PwithIronsRuntimeGameTests -PwithWindSpellbooks -PwithGeomancyPlus -PwithAlshanexFamiliars -PwithDarkerMagic -PwithDarkDoppelganger -PwithCataclysmSpellbooks -PwithMagicFromTheEast -PwithChronomancy -PwithDiscerningTheEldritch -PwithBundledCatalogs=irons_envelope_15"
+          - profile: hazennstuff
+            flags: "-PwithIronsRuntimeGameTests -PwithHazenNStuff"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -80,13 +105,12 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: neoforge-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
-      - run: chmod +x ./gradlew
       - name: Run isolated profile
         run: ./gradlew runGameTestServer -PgametestRunDir=run-${{ matrix.profile }} ${{ matrix.flags }} --no-daemon --stacktrace
       - name: Verify completed tests and actual runtime profile
         run: >
           python3 tools/verify_gametest_log.py run-${{ matrix.profile }}/logs/latest.log
-          --required 500 --executed ${{ matrix.executed }} --skipped ${{ matrix.skipped }} ${{ matrix.identity }}
+          --profiles tools/gametest_profiles.json --profile ${{ matrix.profile }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

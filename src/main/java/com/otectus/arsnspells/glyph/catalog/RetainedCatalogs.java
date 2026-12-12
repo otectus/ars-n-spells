@@ -10,10 +10,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -129,13 +127,7 @@ public final class RetainedCatalogs {
                     break;
                 }
                 Path target = dir.resolve(fileName(catalogName(source), hash));
-                Path temporary = dir.resolve(target.getFileName() + ".tmp");
-                Files.writeString(temporary, source.json(), StandardCharsets.UTF_8);
-                try {
-                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } catch (AtomicMoveNotSupportedException notAtomic) {
-                    Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-                }
+                com.otectus.arsnspells.glyph.PortableGlyphCatalog.publish(target, source.json());
                 kept.add(hash);
                 written++;
                 LOGGER.info("Retained imported-glyph catalog {} as {}: its identities stay registered if the package is removed", source.source(), target);
@@ -169,6 +161,7 @@ public final class RetainedCatalogs {
             converted.add(spell);
         }
         root.add("spells", converted);
+        root.remove("restricted");
         if (legacy) root.addProperty("schema_version", ImportedGlyphCatalog.SCHEMA_VERSION);
         return root.toString();
     }

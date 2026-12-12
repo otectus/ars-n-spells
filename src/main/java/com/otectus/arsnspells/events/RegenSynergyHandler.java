@@ -86,6 +86,7 @@ public class RegenSynergyHandler {
         }
         maybeLogDebugSummary(now);
         if (!nearSource) return;
+        if (com.otectus.arsnspells.compat.ChronomancyCompat.isManaRegenFrozen(player)) return;
         try {
             double rate = AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get()
                 * AnsConfig.SOURCE_JAR_SYNERGY_MULTIPLIER.get();

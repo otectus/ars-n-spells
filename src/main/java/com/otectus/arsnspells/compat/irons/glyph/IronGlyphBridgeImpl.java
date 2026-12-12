@@ -16,6 +16,7 @@ import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.magic.MagicHelper;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastResult;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.ICastData;
 import io.redspace.ironsspellbooks.player.SpinAttackType;
@@ -36,8 +37,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -79,6 +82,7 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
     private static final Logger LOGGER = LoggerFactory.getLogger(IronGlyphBridgeImpl.class);
     private static final CastSource SOURCE = CastSource.SPELLBOOK;
     private static final Map<Class<?>, Method> DISTANCE = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, Boolean> OVERRIDES_CAST_COMPLETE = new ConcurrentHashMap<>();
     /** Used only if a teleport spell's own range cannot be read; Iron's base teleports stay well inside it. */
     static final float FALLBACK_TELEPORT_RANGE = 24.0f;
 
@@ -93,17 +97,53 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
     }
 
     @Override
+    public SpellInventoryEntry.Snapshot inventorySnapshot() {
+        return IronsSpellInventory.snapshotReport();
+    }
+
+    @Override
     public GlyphBehaviorSnapshot.LiveSpell liveSpell(ResourceLocation spellId, int registeredMax) {
         AbstractSpell spell = SpellRegistry.REGISTRY.get(spellId);
         if (spell == null || spell == SpellRegistry.none()) {
             return new GlyphBehaviorSnapshot.LiveSpell(false, false, 0, List.of());
         }
-        int max = Math.max(1, spell.getMaxLevel());
+        int max = safeMaxLevel(spell);
+        int min = safeMinLevel(spell);
+        boolean validBounds = min > 0 && max >= min;
+        NativeLearningRule rule = NativeLearningRule.read(spellId, spell);
         // Rarity for the registered levels only: an extreme configured maximum costs nothing extra.
         List<String> rarities = new ArrayList<>(Math.max(0, registeredMax));
-        for (int level = 1; level <= registeredMax; level++) rarities.add(spell.getRarity(level).name());
-        return new GlyphBehaviorSnapshot.LiveSpell(true, spell.isEnabled(), max, rarities, spell.getSchoolType().getId(),
-            spell.requiresLearning(), Math.max(1, spell.getMinLevel()));
+        for (int level = 1; level <= registeredMax; level++) rarities.add(safeRarity(spell, level));
+        return new GlyphBehaviorSnapshot.LiveSpell(true, safeEnabled(spell), Math.max(0, max), rarities, safeSchoolId(spell),
+            rule != NativeLearningRule.UNRESTRICTED, Math.max(1, min), rule != NativeLearningRule.UNREADABLE, validBounds);
+    }
+
+    private static int safeMinLevel(AbstractSpell spell) {
+        try { return spell.getMinLevel(); } catch (RuntimeException | LinkageError ignored) { return 0; }
+    }
+
+    private static int safeMaxLevel(AbstractSpell spell) {
+        try { return spell.getMaxLevel(); } catch (RuntimeException | LinkageError ignored) { return 0; }
+    }
+
+    private static boolean safeEnabled(AbstractSpell spell) {
+        try { return spell.isEnabled(); } catch (RuntimeException | LinkageError ignored) { return false; }
+    }
+
+    private static ResourceLocation safeSchoolId(AbstractSpell spell) {
+        try {
+            var school = spell.getSchoolType();
+            if (school != null && school.getId() != null) return school.getId();
+        } catch (RuntimeException | LinkageError ignored) {}
+        return ResourceLocation.parse(SpellInventoryReader.FALLBACK_SCHOOL);
+    }
+
+    private static String safeRarity(AbstractSpell spell, int level) {
+        try {
+            var rarity = spell.getRarity(level);
+            if (rarity != null && SpellInventoryReader.VALID_RARITIES.contains(rarity.name())) return rarity.name();
+        } catch (RuntimeException | LinkageError ignored) {}
+        return SpellInventoryReader.FALLBACK_RARITY;
     }
 
     @Override
@@ -115,7 +155,7 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
     @Override
     public boolean hasLearned(ServerPlayer player, ResourceLocation spellId) {
         AbstractSpell spell = SpellRegistry.REGISTRY.get(spellId);
-        return spell != null && (!spell.requiresLearning() || spell.isLearned(player));
+        return spell != null && NativeLearningRule.permits(spellId, spell, player);
     }
 
     // ---- Glyph Press ----
@@ -180,11 +220,17 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
     public int schoolColor(ResourceLocation spellId) {
         AbstractSpell spell = spell(spellId);
         if (spell == null) return 0x9B6BD6;
-        org.joml.Vector3f color = spell.getSchoolType().getTargetingColor();
-        int r = Math.round(Math.max(0, Math.min(1, color.x())) * 255);
-        int g = Math.round(Math.max(0, Math.min(1, color.y())) * 255);
-        int b = Math.round(Math.max(0, Math.min(1, color.z())) * 255);
-        return (r << 16) | (g << 8) | b;
+        try {
+            var school = spell.getSchoolType();
+            if (school == null || school.getTargetingColor() == null) return 0x9B6BD6;
+            org.joml.Vector3f color = school.getTargetingColor();
+            int r = Math.round(Math.max(0, Math.min(1, color.x())) * 255);
+            int g = Math.round(Math.max(0, Math.min(1, color.y())) * 255);
+            int b = Math.round(Math.max(0, Math.min(1, color.z())) * 255);
+            return (r << 16) | (g << 8) | b;
+        } catch (RuntimeException | LinkageError ignored) {
+            return 0x9B6BD6;
+        }
     }
 
     @Nullable
@@ -203,7 +249,7 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
         if (ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING.get() && player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE) {
             return Component.translatable("ui.irons_spellbooks.cast_error_adventure");
         }
-        if (spell.requiresLearning() && !spell.isLearned(player)) {
+        if (!NativeLearningRule.permits(spellId, spell, player)) {
             return Component.translatable("ui.irons_spellbooks.cast_error_unlearned");
         }
         if (checkCooldown && MagicData.getPlayerMagicData(player).getPlayerCooldowns().isOnCooldown(spell)
@@ -254,6 +300,28 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
 
     // ---- Execution ----
 
+    /** Probe slot for upstream {@code canBeCastedBy}: max mana so ANS's own payment remains authoritative. */
+    static MagicData probeSlot(ServerPlayer player) {
+        MagicData real = MagicData.getPlayerMagicData(player);
+        MagicData probe = new MagicData();
+        probe.getSyncedData();
+        probe.setMana(Float.MAX_VALUE);
+        ((MagicDataAccessor) probe).arsnspells$setPlayerRecasts(real.getPlayerRecasts());
+        return probe;
+    }
+
+    /** Only spells that actually override {@code onServerCastComplete} run completion hooks (avoids base client reset). */
+    static boolean overridesCastComplete(AbstractSpell spell) {
+        return OVERRIDES_CAST_COMPLETE.computeIfAbsent(spell.getClass(), type -> {
+            try {
+                return type.getMethod("onServerCastComplete", Level.class, int.class, LivingEntity.class, MagicData.class, boolean.class)
+                    .getDeclaringClass() != AbstractSpell.class;
+            } catch (ReflectiveOperationException ignored) {
+                return false;
+            }
+        });
+    }
+
     /** A detached casting slot sharing the player's real recasts and cooldowns. */
     static MagicData childSlot(ServerPlayer player) {
         MagicData real = MagicData.getPlayerMagicData(player);
@@ -280,12 +348,15 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
         int finalLevel = -1;
         GlyphInvocationScope.enter(request.invocationId());
         try {
-            SpellPreCastEvent pre = new SpellPreCastEvent(player, spell.getSpellId(), request.nativeLevel(), spell.getSchoolType(), SOURCE);
-            if (NeoForge.EVENT_BUS.post(pre).isCanceled()) {
-                return ExecutionResult.refused(Component.translatable("ars_n_spells.glyph.refused.vetoed", spell.getDisplayName(player)));
-            }
             child = childSlot(player);
             Family family = Family.of(request.entry());
+            AdapterFrame frame = frame(family, request, player);
+            MagicData probe = probeSlot(player);
+            CastResult castCheck = AdapterFrame.call(frame, () -> spell.canBeCastedBy(request.nativeLevel(), SOURCE, probe, player));
+            if (!castCheck.isSuccess()) {
+                return ExecutionResult.refused(castCheck.message != null ? castCheck.message
+                    : Component.translatable("ars_n_spells.glyph.refused.native_condition", spell.getDisplayName(player)));
+            }
             if (family == Family.TELEPORT && !request.selfHit()) {
                 Vec3 destination = teleportDestination(spell, request, level);
                 if (destination == null) {
@@ -293,11 +364,14 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
                 }
                 child.setAdditionalCastData(new TeleportSpell.TeleportData(destination));
             }
-            AdapterFrame frame = frame(family, request, player);
             MagicData slot = child;
             boolean ready = AdapterFrame.call(frame, () -> spell.checkPreCastConditions(level, request.nativeLevel(), player, slot));
             if (!ready) {
                 return ExecutionResult.refused(Component.translatable("ars_n_spells.glyph.refused.native_condition", spell.getDisplayName(player)));
+            }
+            SpellPreCastEvent pre = new SpellPreCastEvent(player, spell.getSpellId(), request.nativeLevel(), spell.getSchoolType(), SOURCE);
+            if (NeoForge.EVENT_BUS.post(pre).isCanceled()) {
+                return ExecutionResult.refused(Component.translatable("ars_n_spells.glyph.refused.vetoed", spell.getDisplayName(player)));
             }
             hadRecast = real.getPlayerRecasts().hasRecastForSpell(spell.getSpellId());
             SpellOnCastEvent onCast = new SpellOnCastEvent(player, spell.getSpellId(), request.nativeLevel(),
@@ -455,7 +529,7 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
         if (direction.lengthSqr() < 1.0e-6) direction = player.getViewVector(1.0f);
         direction = direction.normalize();
         Vec3 start = target.subtract(direction.scale(standOff));
-        projectile.moveTo(start.x, start.y - projectile.getBbHeight() * 0.5, start.z, projectile.getYRot(), projectile.getXRot());
+        projectile.moveTo(start.x, start.y, start.z, projectile.getYRot(), projectile.getXRot());
         projectile.setDeltaMovement(direction.scale(speed));
         projectile.hasImpulse = true;
     }
@@ -474,7 +548,9 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
      * the owner itself ({@code SummonManager.initSummon}).
      */
     private static boolean isOwnedSummon(Mob mob, ServerPlayer player) {
-        return mob instanceof io.redspace.ironsspellbooks.entity.mobs.IMagicSummon;
+        if (mob instanceof io.redspace.ironsspellbooks.entity.mobs.IMagicSummon) return true;
+        if (mob instanceof OwnableEntity ownable && player.getUUID().equals(ownable.getOwnerUUID())) return true;
+        return mob.getTarget() != player;
     }
 
     /** A free standing spot within two blocks of {@code anchor}, on solid ground, or null. */
@@ -557,12 +633,6 @@ public final class IronGlyphBridgeImpl implements IronGlyphBridge {
         ServerPlayer player = request.caster();
         GlyphInvocationScope.enter(request.invocationId());
         try {
-            SpellPreCastEvent pre = new SpellPreCastEvent(player, spell.getSpellId(), request.nativeLevel(), spell.getSchoolType(), SOURCE);
-            if (NeoForge.EVENT_BUS.post(pre).isCanceled()) {
-                player.displayClientMessage(Component.translatable("ars_n_spells.glyph.refused.vetoed", spell.getDisplayName(player))
-                    .withStyle(ChatFormatting.RED), true);
-                return null;
-            }
             IronGlyphChannel channel = new IronGlyphChannel(spell, request, childSlot(player),
                 frame(Family.CHANNEL, request, player), extraPulses, pulses);
             return channel.begin(gate) ? channel : null;

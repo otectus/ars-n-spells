@@ -38,6 +38,21 @@ class GameTestEvidenceTests(unittest.TestCase):
     def test_changed_required_inventory_needs_review(self):
         self.assertTrue(self.check(self.LOG.replace("All 88", "All 87")))
 
+    def test_shutdown_stack_overflow_fails_after_pass(self):
+        self.assertTrue(self.check(self.LOG + "[Server/INFO] Stopping server\njava.lang.StackOverflowError"))
+
+    def test_profile_requires_completed_shutdown_with_no_errors(self):
+        def check(log):
+            return verify(log, required=88, executed=53, skipped=10, require_shutdown=True,
+                          versions={"irons_spellbooks": "1.20.1-3.15.0"},
+                          scenarios={"PaymentTests#fault": "executed"})
+        passed = self.LOG + "ANS-SCENARIO id=PaymentTests#fault verdict=executed\n"
+        self.assertTrue(check(passed))
+        passed += "[Server thread/INFO] Stopping server\n[Server thread/INFO] ANS-GAMETEST shutdown=complete\n"
+        self.assertEqual([], check(passed))
+        self.assertTrue(check(passed + "[Thread-1/ERROR] Error in watcher"))
+        self.assertTrue(check(passed.replace("1.20.1-3.15.0", "1.20.1-3.16.4")))
+
     def test_upstream_missing_recipe_is_not_ans_failure(self):
         self.assertEqual([], self.check(self.LOG + "Unknown item 'minecraft:wind_charge'"))
 

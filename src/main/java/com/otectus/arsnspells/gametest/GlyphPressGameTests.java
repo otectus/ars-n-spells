@@ -654,7 +654,7 @@ public final class GlyphPressGameTests {
         helper.succeed();
     }
 
-    /** A reload that changes a running job's recipe cancels it cleanly instead of making an obsolete glyph. */
+    /** A job waiting for Source unlocks promptly when the accepted recipe terms change. */
     @GameTest(template = "platform", batch = "ans_glyph_press_settings_recipe", timeoutTicks = 400)
     public static void ironsLoaded_press_recipeChangeCancelsTheJob(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
@@ -663,9 +663,11 @@ public final class GlyphPressGameTests {
         ImportedGlyphKey key = new ImportedGlyphKey(FIREBOLT, 1);
         VariantBehavior terms = GlyphBehavior.current().variant(key);
         load(press, IronGlyphBridges.get().scrollStack(FIREBOLT, 1), 1, terms.pressGems());
-        fillSource(press, 4000);
+        int bufferedSource = terms.pressSource() / 2;
+        fillSource(press, bufferedSource);
         ItemStack[] before = snapshot(press);
         request(player, open(player, press), GlyphPressActionPayload.ACTION_INSCRIBE);
+        helper.assertTrue(press.job() != null, "short Source starts a waiting job");
         GlyphMappings.Result previous = GlyphBehavior.mappings();
         String json = "{\"schema_version\":1,\"spell\":\"irons_spellbooks:firebolt\",\"levels\":{\"1\":{\"source_cost\":"
             + (terms.pressSource() + 7) + "}}}";
@@ -675,11 +677,11 @@ public final class GlyphPressGameTests {
         helper.assertTrue(changed.valid(), "the test mapping is valid: " + changed.errors());
         GlyphBehavior.acceptMappings(changed);
         GlyphBehavior.rebuild();
-        helper.runAfterDelay(terms.pressTicks() + 10, () -> {
+        helper.runAfterDelay(3, () -> {
             try {
                 helper.assertTrue(press.job() == null && press.getItems().getStackInSlot(GlyphPressBlockEntity.SLOT_OUTPUT).isEmpty(),
-                    "the job under the old terms is cancelled, not completed");
-                helper.assertTrue(same(before, snapshot(press)) && press.freeSource() == 4000, "inputs and Source are returned");
+                    "changed terms unlock a waiting job within three ticks");
+                helper.assertTrue(same(before, snapshot(press)) && press.freeSource() == bufferedSource, "inputs and Source are returned");
             } finally {
                 GlyphBehavior.acceptMappings(previous);
                 GlyphBehavior.rebuild();

@@ -9,6 +9,7 @@ import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastResult;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.ICastData;
 import io.redspace.ironsspellbooks.network.casting.OnClientCastPacket;
@@ -64,13 +65,17 @@ final class IronGlyphCharge implements GlyphCharge {
         MagicData slot = null;
         GlyphInvocationScope.enter(request.invocationId());
         try {
-            SpellPreCastEvent pre = new SpellPreCastEvent(player, spell.getSpellId(), request.nativeLevel(), spell.getSchoolType(), SOURCE);
-            if (NeoForge.EVENT_BUS.post(pre).isCanceled()) {
-                refusalOut[0] = Component.translatable("ars_n_spells.glyph.refused.vetoed", spell.getDisplayName(player));
-                return null;
-            }
             slot = IronGlyphBridgeImpl.childSlot(player);
             IronGlyphBridgeImpl.Family family = IronGlyphBridgeImpl.Family.of(request.entry());
+            AdapterFrame frame = IronGlyphBridgeImpl.frame(family, request, player);
+            MagicData probe = IronGlyphBridgeImpl.probeSlot(player);
+            CastResult castCheck = AdapterFrame.call(frame, () -> spell.canBeCastedBy(request.nativeLevel(), SOURCE, probe, player));
+            if (!castCheck.isSuccess()) {
+                refusalOut[0] = castCheck.message != null ? castCheck.message
+                    : Component.translatable("ars_n_spells.glyph.refused.native_condition", spell.getDisplayName(player));
+                resetQuietly(slot);
+                return null;
+            }
             if (family == IronGlyphBridgeImpl.Family.TELEPORT && !request.selfHit()) {
                 Vec3 destination = IronGlyphBridgeImpl.teleportDestination(spell, request, level);
                 if (destination == null) {
@@ -80,11 +85,16 @@ final class IronGlyphCharge implements GlyphCharge {
                 }
                 slot.setAdditionalCastData(new TeleportSpell.TeleportData(destination));
             }
-            AdapterFrame frame = IronGlyphBridgeImpl.frame(family, request, player);
             MagicData target = slot;
             boolean ready = AdapterFrame.call(frame, () -> spell.checkPreCastConditions(level, request.nativeLevel(), player, target));
             if (!ready) {
                 refusalOut[0] = Component.translatable("ars_n_spells.glyph.refused.native_condition", spell.getDisplayName(player));
+                resetQuietly(slot);
+                return null;
+            }
+            SpellPreCastEvent pre = new SpellPreCastEvent(player, spell.getSpellId(), request.nativeLevel(), spell.getSchoolType(), SOURCE);
+            if (NeoForge.EVENT_BUS.post(pre).isCanceled()) {
+                refusalOut[0] = Component.translatable("ars_n_spells.glyph.refused.vetoed", spell.getDisplayName(player));
                 resetQuietly(slot);
                 return null;
             }
@@ -152,6 +162,13 @@ final class IronGlyphCharge implements GlyphCharge {
             ICastData castData = slot.getAdditionalCastData();
             PacketDistributor.sendToPlayer(player, new OnClientCastPacket(spell.getSpellId(), finalLevel, SOURCE, castData),
                 new CustomPacketPayload[0]);
+            if (IronGlyphBridgeImpl.overridesCastComplete(spell)) {
+                try {
+                    AdapterFrame.run(frame, () -> spell.onServerCastComplete(level, castLevel, player, slot, false));
+                } catch (RuntimeException | LinkageError failure) {
+                    LOGGER.warn("[ImportedGlyphs] {} completion hook failed: {}", request.key(), failure.toString());
+                }
+            }
             return new IronGlyphBridge.ExecutionResult(IronGlyphBridge.Stage.COMPLETED, null, paid, finalLevel);
         } catch (RuntimeException | LinkageError failure) {
             LOGGER.warn("[ImportedGlyphs] {} release failed {} its effect began: {}", request.key(), effectStarted ? "after" : "before", failure.toString());
@@ -174,7 +191,20 @@ final class IronGlyphCharge implements GlyphCharge {
     public void cancel() {
         if (ended) return;
         ended = true;
-        resetQuietly(slot);
+        if (IronGlyphBridgeImpl.overridesCastComplete(spell)) {
+            ServerPlayer player = request.caster();
+            GlyphInvocationScope.enter(request.invocationId());
+            try {
+                AdapterFrame.run(frame, () -> spell.onServerCastComplete(player.serverLevel(), request.nativeLevel(), player, slot, true));
+            } catch (RuntimeException | LinkageError failure) {
+                LOGGER.warn("[ImportedGlyphs] {} cancel completion hook failed: {}", request.key(), failure.toString());
+            } finally {
+                resetQuietly(slot);
+                GlyphInvocationScope.exit(request.invocationId());
+            }
+        } else {
+            resetQuietly(slot);
+        }
     }
 
     @Override

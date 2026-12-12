@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Iron's Spells 'n Spellbooks: Chronomancy (chronomancy): 16 supported, 0 dormant, 2 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_chronomancy",
+ "mod_version": "3.4.5",
+ "name": "chronomancy",
+ "namespaces": [
+  "chronomancy"
+ ],
+ "strict": true,
+ "when_mod_loaded": "chronomancy",
+ "verified_mod_versions": ["1.0.7.2"]
+}

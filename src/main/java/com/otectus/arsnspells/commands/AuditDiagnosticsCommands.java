@@ -48,6 +48,7 @@ public final class AuditDiagnosticsCommands {
                 .map(container -> container.getModInfo().getVersion().toString()).orElse("absent");
             say(source, "mod", id, version);
         }
+        say(source, "imported_payment_hooks", com.otectus.arsnspells.casting.ImportedPaymentHooks.available());
         var routing = BridgeManager.getRoutingSnapshot();
         say(source, "routing", routing.requestedMode(), routing.effectiveMode(), routing.authoritativeUnit(), routing.generation());
         say(source, "adapters", routing.nativeArsAdapterId(), routing.nativeIronsAdapterId().orElse("absent"));

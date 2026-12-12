@@ -1,15 +1,17 @@
 package com.otectus.arsnspells.compat.irons.glyph;
 
 import com.otectus.arsnspells.glyph.catalog.SpellInventoryEntry;
-import com.otectus.arsnspells.spell.CrossModSpellComponents;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastType;
+import io.redspace.ironsspellbooks.api.spells.SchoolType;
+import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Reads the loaded Iron's spell registry into plain {@link SpellInventoryEntry} records.
@@ -25,46 +27,72 @@ public final class IronsSpellInventory {
     }
 
     public static List<SpellInventoryEntry> snapshot() {
-        List<SpellInventoryEntry> out = new ArrayList<>();
-        AbstractSpell none = SpellRegistry.none();
-        for (AbstractSpell spell : SpellRegistry.REGISTRY) {
-            out.add(entry(spell, spell == none));
+        return snapshotReport().entries();
+    }
+
+    public static SpellInventoryEntry.Snapshot snapshotReport() {
+        return SpellInventoryReader.readAll(probes());
+    }
+
+    static List<SpellInventoryReader.SpellProbe> probes() {
+        AbstractSpell none;
+        try {
+            none = SpellRegistry.none();
+        } catch (RuntimeException | LinkageError ignored) {
+            none = null;
         }
-        out.sort(Comparator.comparing(SpellInventoryEntry::spellId));
+        List<SpellInventoryReader.SpellProbe> out = new ArrayList<>();
+        for (AbstractSpell spell : SpellRegistry.REGISTRY) {
+            if (spell == null) continue;
+            out.add(probeFor(spell, spell == none));
+        }
         return out;
     }
 
-    static SpellInventoryEntry entry(AbstractSpell spell, boolean isNone) {
-        String id = spell.getSpellId();
-        int min = Math.max(1, spell.getMinLevel());
-        // Bounded: an extreme configured maximum must not become an extreme loop or list.
-        int max = Math.min(com.otectus.arsnspells.glyph.ImportedGlyphKey.MAX_LEVEL, Math.max(min, spell.getMaxLevel()));
-        List<String> rarities = new ArrayList<>();
-        List<Integer> costs = new ArrayList<>();
-        List<Integer> castTimes = new ArrayList<>();
-        for (int level = min; level <= max; level++) {
-            rarities.add(isNone ? "COMMON" : spell.getRarity(level).name());
-            costs.add(spell.getManaCost(level));
-            castTimes.add(spell.getCastTime(level));
-        }
-        String school = isNone || spell.getSchoolType() == null ? "" : spell.getSchoolType().getId().toString();
-        String name = Component.translatable(spell.getComponentId()).getString();
-        if (name.equals(spell.getComponentId())) {
-            name = titleCase(spell.getSpellName());
-        }
-        return new SpellInventoryEntry(id, school, spell.getCastType().name(), min, max, rarities, costs, castTimes,
-            spell.getSpellCooldown(), isNone ? 0 : spell.getRecastCount(max, null), spell.requiresLearning(),
-            spell.isEnabled(), spell.allowCrafting(), spell.allowLooting(), isNone,
-            CrossModSpellComponents.isArsCrossProxyId(id), name, isNone ? "" : spell.getSpellIconResource().toString());
+    private static SpellInventoryReader.SpellProbe probeFor(AbstractSpell spell, boolean isNone) {
+        return new SpellInventoryReader.SpellProbe() {
+            @Override public String spellClassName() { return spell.getClass().getName(); }
+            @Override public @Nullable String registryKey() {
+                ResourceLocation key = SpellRegistry.REGISTRY.getKey(spell);
+                return key == null ? null : key.toString();
+            }
+            @Override public boolean isNone() { return isNone; }
+            @Override public @Nullable String spellId() { return spell.getSpellId(); }
+            @Override public @Nullable String schoolId() {
+                SchoolType school = spell.getSchoolType();
+                if (school == null) return null;
+                ResourceLocation id = school.getId();
+                return id == null ? null : id.toString();
+            }
+            @Override public @Nullable String castTypeName() {
+                CastType castType = spell.getCastType();
+                return castType == null ? null : castType.name();
+            }
+            @Override public int minLevel() { return spell.getMinLevel(); }
+            @Override public int maxLevel() { return spell.getMaxLevel(); }
+            @Override public @Nullable String rarityName(int level) {
+                SpellRarity rarity = spell.getRarity(level);
+                return rarity == null ? null : rarity.name();
+            }
+            @Override public int manaCost(int level) { return spell.getManaCost(level); }
+            @Override public int castTime(int level) { return spell.getCastTime(level); }
+            @Override public int spellCooldown() { return spell.getSpellCooldown(); }
+            @Override public int recastCountAtMax(int maxLevel) { return spell.getRecastCount(maxLevel, null); }
+            @Override public boolean requiresLearning() { return spell.requiresLearning(); }
+            @Override public boolean isEnabled() { return spell.isEnabled(); }
+            @Override public boolean allowCrafting() { return spell.allowCrafting(); }
+            @Override public boolean allowLooting() { return spell.allowLooting(); }
+            @Override public @Nullable String componentId() { return spell.getComponentId(); }
+            @Override public @Nullable String translate(String componentId) { return Component.translatable(componentId).getString(); }
+            @Override public @Nullable String spellName() { return spell.getSpellName(); }
+            @Override public @Nullable String iconResource() {
+                ResourceLocation icon = spell.getSpellIconResource();
+                return icon == null ? null : icon.toString();
+            }
+        };
     }
 
     static String titleCase(String path) {
-        StringBuilder sb = new StringBuilder();
-        for (String word : path.split("_")) {
-            if (word.isEmpty()) continue;
-            if (!sb.isEmpty()) sb.append(' ');
-            sb.append(word.substring(0, 1).toUpperCase(Locale.ROOT)).append(word.substring(1));
-        }
-        return sb.toString();
+        return SpellInventoryReader.titleCase(path);
     }
 }

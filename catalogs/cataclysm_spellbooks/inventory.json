@@ -1,0 +1,2294 @@
+{
+ "_comment": "Extracted from live run-345-inv-neo-7/ars_n_spells/reports/glyph-inventory.json for Cataclysm: Spellbooks (cataclysm_spellbooks), trimmed to cataclysm_spellbooks.",
+ "mod_id": "irons_spellbooks",
+ "mod_version": "1.21.1-3.16.4",
+ "spells": [
+  {
+   "spell": "cataclysm_spellbooks:abyss_fireball",
+   "name": "Unfolding Coruscation",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    130,
+    145,
+    160,
+    175,
+    190,
+    205,
+    220,
+    235
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 8,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/abyss_fireball.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:abyssal_blast",
+   "name": "Abyssal Blast",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    200,
+    250,
+    300
+   ],
+   "cast_time": [
+    60,
+    60,
+    60
+   ],
+   "cooldown_ticks": 9000,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/abyssal_blast.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:abyssal_predator",
+   "name": "Abyssal Predator",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    55,
+    80,
+    105
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 800,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/abyssal_predator.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:abyssal_slash",
+   "name": "Tidal Tear",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    35,
+    55,
+    75,
+    95,
+    115,
+    135,
+    155,
+    175
+   ],
+   "cast_time": [
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15,
+    15
+   ],
+   "cooldown_ticks": 800,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/abyssal_slash.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:aerial_assault",
+   "name": "Aerial Assault",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "cast_time": [
+    160,
+    160,
+    160,
+    160,
+    160,
+    160,
+    160,
+    160,
+    160,
+    160
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/aerial_assault.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:amethyst_puncture",
+   "name": "Amethyst Puncture",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    15,
+    20,
+    25,
+    30,
+    35
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 100,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/amethyst_puncture.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:ashen_breath",
+   "name": "Ashen Breath",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    15,
+    25,
+    35,
+    45,
+    55
+   ],
+   "cast_time": [
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/ashen_breath.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:atomic_laser",
+   "name": "Atomic Laser",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    600,
+    700,
+    800
+   ],
+   "cast_time": [
+    60,
+    60,
+    60
+   ],
+   "cooldown_ticks": 6000,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/atomic_laser.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:bone_storm",
+   "name": "Bone Storm",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    15,
+    25,
+    35,
+    45,
+    55
+   ],
+   "cast_time": [
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "cooldown_ticks": 1600,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/bone_storm.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:comet_shower",
+   "name": "Comet Shower",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70,
+    75
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/comet_shower.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:conjure_amethyst_crab",
+   "name": "Conjure: Amethyst Crab",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    200
+   ],
+   "cast_time": [
+    80
+   ],
+   "cooldown_ticks": 4000,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/conjure_amethyst_crab.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:conjure_ignited_reinforcement",
+   "name": "Ignited Reinforcements",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150,
+    170,
+    190
+   ],
+   "cast_time": [
+    80,
+    80,
+    80
+   ],
+   "cooldown_ticks": 3000,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/conjure_ignited_reinforcement.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:conjure_koboldiator",
+   "name": "Conjure: Koboldiator",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    250
+   ],
+   "cast_time": [
+    80
+   ],
+   "cooldown_ticks": 4000,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/conjure_koboldiator.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:conjure_thralls",
+   "name": "Conjure: Undead Thralls",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    65,
+    80,
+    95,
+    110,
+    125,
+    140,
+    155,
+    170,
+    185
+   ],
+   "cast_time": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/conjure_thralls.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:construct_prowler",
+   "name": "Construct: Prowler",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    250
+   ],
+   "cast_time": [
+    80
+   ],
+   "cooldown_ticks": 3600,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/construct_prowler.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:construct_watchers",
+   "name": "Construct: Watchers",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    75,
+    85,
+    95,
+    105,
+    115
+   ],
+   "cast_time": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 1600,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/construct_watchers.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:cursed_rush",
+   "name": "Cursed Rush",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    105,
+    110
+   ],
+   "cast_time": [
+    10,
+    10,
+    10
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/cursed_rush.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:ddos",
+   "name": "Distributed Denial of Service",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150,
+    165,
+    180,
+    195,
+    210,
+    225,
+    240,
+    255
+   ],
+   "cast_time": [
+    22,
+    20,
+    17,
+    15,
+    12,
+    10,
+    7,
+    5
+   ],
+   "cooldown_ticks": 480,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/ddos.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:depth_charge",
+   "name": "Depth Charge",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    100,
+    150
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 800,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/depth_charge.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:desert_winds",
+   "name": "Desert Winds",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    20,
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90,
+    100,
+    110
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 100,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/desert_winds.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:dimensional_rift",
+   "name": "Dimensional Rift",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    500,
+    510,
+    520,
+    530,
+    540,
+    550
+   ],
+   "cast_time": [
+    40,
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/dimensional_rift.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:disabling_swipe",
+   "name": "Disabling Swipe",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "COMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    30,
+    40,
+    50,
+    60,
+    70
+   ],
+   "cast_time": [
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "cooldown_ticks": 40,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/disabling_swipe.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:dos_swarm",
+   "name": "DoS Swarm",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    90,
+    100,
+    110,
+    120,
+    130
+   ],
+   "cast_time": [
+    35,
+    35,
+    35,
+    35,
+    35
+   ],
+   "cooldown_ticks": 2000,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/dos_swarm.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:emp_blast",
+   "name": "EMP",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    90,
+    95,
+    100,
+    105,
+    110
+   ],
+   "cast_time": [
+    15,
+    15,
+    15,
+    15,
+    15
+   ],
+   "cooldown_ticks": 900,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/emp_blast.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:flash_bang",
+   "name": "Flash Bang",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/flash_bang.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:forgone_rage",
+   "name": "Forgone Rage",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    55,
+    80,
+    105
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/forgone_rage.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:gear_shift",
+   "name": "Gear Shift",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65,
+    70
+   ],
+   "cast_time": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 8,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/gear_shift.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:gravitation_pull",
+   "name": "Gravitational Pull",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    10,
+    15,
+    20,
+    25,
+    30
+   ],
+   "cast_time": [
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/gravitation_pull.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:gravity_storm",
+   "name": "Gravity Storm",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    115,
+    130
+   ],
+   "cast_time": [
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 800,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/gravity_storm.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:hardware_update",
+   "name": "Hardware Update",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    60,
+    70
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/hardware_update.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:hellish_blade",
+   "name": "Hellish Blade",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150,
+    165,
+    180,
+    195,
+    210
+   ],
+   "cast_time": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 1800,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/hellish_blade.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:hijack",
+   "name": "Hijack",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    190,
+    210,
+    230
+   ],
+   "cast_time": [
+    60,
+    60,
+    60
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/hijack.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:incineration",
+   "name": "Incineration",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    120,
+    130,
+    140,
+    150,
+    160
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 800,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/incineration.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:infernal_strike",
+   "name": "Infernal Strike",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    110,
+    120,
+    130,
+    140,
+    150,
+    160,
+    170,
+    180
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/infernal_strike.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:intrusion_prevention_system",
+   "name": "Intrusion Prevention System",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150
+   ],
+   "cast_time": [
+    15
+   ],
+   "cooldown_ticks": 5200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/intrusion_prevention_system.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:laserbolt",
+   "name": "Laserbolt",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 100,
+   "recast_count_at_max": 10,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/laserbolt.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:lock_on",
+   "name": "Lock-On",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    25,
+    35,
+    45,
+    55,
+    65
+   ],
+   "cast_time": [
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/lock_on.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:malevolent_battlefield",
+   "name": "Malevolent Battlefield",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    120,
+    140,
+    160,
+    180,
+    200,
+    220,
+    240,
+    260,
+    280
+   ],
+   "cast_time": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "cooldown_ticks": 1200,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/malevolent_battlefield.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:meteor_spew",
+   "name": "Meteor Spew",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    40,
+    50,
+    60
+   ],
+   "cast_time": [
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 2000,
+   "recast_count_at_max": 3,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/meteor_spew.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:missile_launch",
+   "name": "Missile Barrage",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 8,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/missile_launch.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:monolith_crash",
+   "name": "Monolith Crash",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    60,
+    70,
+    80,
+    90,
+    100,
+    110,
+    120
+   ],
+   "cast_time": [
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 800,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/monolith_crash.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:overcharged",
+   "name": "Overcharged",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150
+   ],
+   "cast_time": [
+    20
+   ],
+   "cooldown_ticks": 1800,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/overcharged.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:phantasmal_blade",
+   "name": "Phantasmal Blade",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    60,
+    70,
+    80,
+    90,
+    100,
+    110,
+    120,
+    130,
+    140
+   ],
+   "cast_time": [
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 3,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/phantasmal_blade.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:pharaohs_wrath",
+   "name": "Pharaoh's Wrath",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    95,
+    115,
+    135
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/pharaohs_wrath.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:piercing_bone",
+   "name": "Piercing Bone",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    80,
+    90,
+    100,
+    110,
+    120,
+    130,
+    140,
+    150
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 8,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/piercing_bone.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:pilfer",
+   "name": "Pilfer",
+   "school": "irons_spellbooks:evocation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    110,
+    111,
+    112
+   ],
+   "cast_time": [
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 2000,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/pilfer.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:reboot",
+   "name": "Reboot",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/reboot.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:rewire",
+   "name": "Rewire",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 8,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/rewire.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:sandstorm",
+   "name": "Sandstorm",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    60,
+    70,
+    80
+   ],
+   "cast_time": [
+    25,
+    25,
+    25
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/sandstorm.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:shutdown",
+   "name": "Shutdown",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    25,
+    35,
+    45,
+    55,
+    65
+   ],
+   "cast_time": [
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/shutdown.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:software_update",
+   "name": "Software Update",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    60,
+    70
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/software_update.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:summon_koboleton",
+   "name": "Conjure: Koboleton",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    75,
+    85,
+    95,
+    105,
+    115
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 1600,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/summon_koboleton.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:surveillance_drone",
+   "name": "Construct: Surveillance Drone",
+   "school": "aces_spell_utils:technomancy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    53,
+    56,
+    59,
+    62,
+    65,
+    68,
+    71
+   ],
+   "cast_time": [
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/surveillance_drone.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:tectonic_tremble",
+   "name": "Tectonic Tremble",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150
+   ],
+   "cast_time": [
+    15
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/tectonic_tremble.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:thoths_witness",
+   "name": "Thoth's Witness",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    650
+   ],
+   "cast_time": [
+    100
+   ],
+   "cooldown_ticks": 12000,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/thoths_witness.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:tidal_grab",
+   "name": "Tentacle Laceration",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "cast_time": [
+    100,
+    100,
+    100,
+    100,
+    100
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/tidal_grab.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:void_beam",
+   "name": "Abyssal Beam",
+   "school": "cataclysm_spellbooks:abyssal",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    110,
+    120
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 4,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/void_beam.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:void_bulwark",
+   "name": "Void Bulwark",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    55,
+    60,
+    65,
+    70
+   ],
+   "cast_time": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 1000,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/void_bulwark.png"
+  },
+  {
+   "spell": "cataclysm_spellbooks:void_rune",
+   "name": "Conjure: Void Rune",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    55,
+    60,
+    65,
+    70,
+    75,
+    80,
+    85,
+    90,
+    95
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "cataclysm_spellbooks:textures/gui/spell_icons/void_rune.png"
+  }
+ ]
+}

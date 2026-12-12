@@ -54,11 +54,13 @@ import java.util.TreeSet;
  * mappings stay in force; at first load, spells named by a rejected file fail closed.
  */
 public final class GlyphMappings {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(GlyphMappings.class);
 
     public static final String DIRECTORY = "ans_iron_glyphs";
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
+    public static final int PREVIOUS_SCHEMA_VERSION = 2;
     public static final int LEGACY_SCHEMA_VERSION = 1;
-    public static final int MAX_FILES = 2048;
+    public static final int MAX_FILES = com.otectus.arsnspells.glyph.GlyphMappingInputs.MAX_FILES;
     public static final int MAX_SOURCE_COST = 100_000;
     public static final int MAX_DURATION_TICKS = 72_000;
     public static final int MAX_CATALYST_COUNT = 64;
@@ -138,7 +140,7 @@ public final class GlyphMappings {
         List<Source> sorted = new ArrayList<>(sources);
         if (sorted.size() > MAX_FILES) {
             errors.add("too many ans_iron_glyphs files: " + sorted.size() + " (at most " + MAX_FILES + " are read)");
-            sorted = new ArrayList<>(sorted.subList(0, MAX_FILES));
+            return new Result(Map.of(), Policy.OPEN, List.copyOf(errors), Set.of(), Map.of(), Map.of());
         }
         sorted.sort((a, b) -> a.rank() != b.rank() ? Integer.compare(a.rank(), b.rank()) : a.file().compareNamespaced(b.file()));
         Map<ResourceLocation, List<Candidate>> spellCandidates = new TreeMap<>(ResourceLocation::compareNamespaced);
@@ -155,9 +157,9 @@ public final class GlyphMappings {
                 if (source.json() == null || !source.json().isJsonObject()) throw new MappingJson.Invalid("not a JSON object");
                 JsonObject o = source.json().getAsJsonObject();
                 int schema = MappingJson.whole(o.get("schema_version"), "schema_version", 0, Integer.MAX_VALUE);
-                if (schema != SCHEMA_VERSION && schema != LEGACY_SCHEMA_VERSION) {
+                if (schema != SCHEMA_VERSION && schema != PREVIOUS_SCHEMA_VERSION && schema != LEGACY_SCHEMA_VERSION) {
                     throw new MappingJson.Invalid("schema_version: " + schema + " is not supported (expected " + SCHEMA_VERSION
-                        + ", or " + LEGACY_SCHEMA_VERSION + " for 3.4.0 files)");
+                        + ", " + PREVIOUS_SCHEMA_VERSION + ", or " + LEGACY_SCHEMA_VERSION + " for 3.4.0 files)");
                 }
                 String type = MappingJson.optionalString(o, "type", "ars_n_spells:spell");
                 switch (type) {
@@ -165,10 +167,14 @@ public final class GlyphMappings {
                         if ("policy".equals(type) && schema != LEGACY_SCHEMA_VERSION)
                             throw new MappingJson.Invalid("type: \"policy\" is the 3.4.0 alias; schema " + SCHEMA_VERSION + " uses \"ars_n_spells:policy\"");
                         MappingJson json = MappingJson.object(o, "", POLICY_KEYS);
-                        if (json.has("allow_spells")) allowSpells.addAll(json.ids("allow_spells"));
-                        if (json.has("deny_spells")) denySpells.addAll(json.ids("deny_spells"));
-                        if (json.has("allow_schools")) allowSchools.addAll(json.ids("allow_schools"));
-                        if (json.has("deny_schools")) denySchools.addAll(json.ids("deny_schools"));
+                        List<ResourceLocation> allowedSpells = json.has("allow_spells") ? json.ids("allow_spells") : List.of();
+                        List<ResourceLocation> deniedSpells = json.has("deny_spells") ? json.ids("deny_spells") : List.of();
+                        List<ResourceLocation> allowedSchools = json.has("allow_schools") ? json.ids("allow_schools") : List.of();
+                        List<ResourceLocation> deniedSchools = json.has("deny_schools") ? json.ids("deny_schools") : List.of();
+                        allowSpells.addAll(allowedSpells);
+                        denySpells.addAll(deniedSpells);
+                        allowSchools.addAll(allowedSchools);
+                        denySchools.addAll(deniedSchools);
                     }
                     case "ars_n_spells:press_tiers" -> {
                         MappingJson json = MappingJson.object(o, "", TIERS_KEYS);
@@ -176,7 +182,7 @@ public final class GlyphMappings {
                         for (var entry : tiers.raw().entrySet()) {
                             if (entry.getKey().startsWith("_")) continue;
                             int tier = MappingJson.levelKey(entry.getKey(), tiers.where(entry.getKey()), 1, 3);
-                            TierTerms terms = tierTerms(MappingJson.object(entry.getValue(), tiers.where(entry.getKey()), TIER_TERMS_KEYS));
+                            TierTerms terms = tierTerms(MappingJson.object(entry.getValue(), tiers.where(entry.getKey()), TIER_TERMS_KEYS), schema, where);
                             tierCandidates.computeIfAbsent(tier, k -> new ArrayList<>()).add(new TierCandidate(source, terms));
                         }
                     }
@@ -271,10 +277,16 @@ public final class GlyphMappings {
         return new LevelOverride(enabled, tier, cost, ticks, tag, count);
     }
 
-    private static TierTerms tierTerms(MappingJson o) {
+    private static TierTerms tierTerms(MappingJson o, int schema, String sourceFile) {
         if (!o.has("source_cost") || !o.has("duration_ticks") || !o.has("catalyst"))
             throw new MappingJson.Invalid(o.path() + ": a press tier needs source_cost, duration_ticks and catalyst (count 0 for none)");
         MappingJson catalyst = o.child("catalyst", CATALYST_KEYS);
+        if (!catalyst.has("count")) {
+            if (schema >= SCHEMA_VERSION)
+                throw new MappingJson.Invalid(catalyst.where("count") + ": explicit count required (use 0 for none)");
+            LOGGER.warn("[ImportedGlyphs] {}: {} omitted; legacy schema retains count 0. Set count explicitly before migration.",
+                sourceFile, catalyst.where("count"));
+        }
         return new TierTerms(o.whole("source_cost", 0, MAX_SOURCE_COST), o.whole("duration_ticks", 1, MAX_DURATION_TICKS),
             catalyst.has("tag") ? catalyst.id("tag").toString() : VariantBehavior.DEFAULT_CATALYST,
             catalyst.has("count") ? catalyst.whole("count", 0, MAX_CATALYST_COUNT) : 0);

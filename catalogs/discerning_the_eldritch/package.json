@@ -1,0 +1,15 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Discerning The Eldritch (discerning_the_eldritch): 15 supported, 0 dormant, 7 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_discerning_the_eldritch",
+ "mod_version": "3.4.5",
+ "name": "discerning_the_eldritch",
+ "namespaces": [
+  "discerning_the_eldritch"
+ ],
+ "strict": true,
+ "when_mod_loaded": "discerning_the_eldritch",
+ "verified_mod_versions": ["1.4.6-1.21"]
+}

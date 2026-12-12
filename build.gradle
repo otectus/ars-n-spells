@@ -80,9 +80,14 @@ repositories {
 }
 
 ext.gametestRunDir = project.findProperty('gametestRunDir') ?: 'run'
+def requestedBundledCatalogs = (
+    ((project.findProperty('withBundledCatalogs') ?: '').toString().split(',').toList()) +
+    ((project.findProperty('withCatalogPackages') ?: '').toString().split(',').toList())
+).collect { it.trim() }.findAll { it }.unique()
+ext.ironsRuntimeVersion = (project.findProperty('ironsRuntimeVersion') ?: ((project.hasProperty('withChronomancy') || project.hasProperty('withDiscerningTheEldritch') || project.hasProperty('withHazenNStuff')) ? '1.21.1-3.16.4' : irons_spellbooks_version)).toString()
 
 neoForge {
-    version = neoforge_version
+    version = project.hasProperty('withChronomancy') ? '21.1.268' : neoforge_version
 
     if (parchment_version?.trim() && parchment_mc_version?.trim()) {
         parchment {
@@ -94,6 +99,9 @@ neoForge {
     runs {
         configureEach {
             logLevel = org.slf4j.event.Level.DEBUG
+            if (!requestedBundledCatalogs.isEmpty()) {
+                systemProperty 'ans.bundledCatalogs', requestedBundledCatalogs.join(',')
+            }
         }
         client {
             client()
@@ -101,6 +109,7 @@ neoForge {
             systemProperty 'ans.iconSmoke', project.hasProperty('withIconClientSmoke').toString()
             systemProperty 'ans.iconSmoke.packs', project.hasProperty('withIconPackReview').toString()
             systemProperty 'ans.browserSmoke', project.hasProperty('withGlyphBrowserSmoke').toString()
+            systemProperty 'ans.spellVisibilityProbe', project.hasProperty('withSpellVisibilityProbe').toString()
             systemProperty 'ans.browserInteractionProbe', project.hasProperty('withGlyphBrowserInteractionProbe').toString()
             systemProperty 'ans.browserSmoke.address', (project.findProperty('browserSmokeAddress') ?: '').toString()
             systemProperty 'ans.worldUiSmoke', project.hasProperty('withWorldUiSmoke').toString()
@@ -135,11 +144,21 @@ neoForge {
             // Applies the GameTest-only MixinCastProbe (see ArsNSpellsMixinPlugin); inert until a test arms it.
             systemProperty 'ans.gametest.castProbe', 'true'
             systemProperty 'ans.gametest.expected.irons_spellbooks', project.hasProperty('withIronsRuntimeGameTests').toString()
+            systemProperty 'ans.gametest.expected.irons_version', ironsRuntimeVersion
             systemProperty 'ans.gametest.expected.ars_elemental', (project.hasProperty('withArsElemental') || project.hasProperty('withArsZero') || project.hasProperty('withArsElemancy') || project.hasProperty('withArsAffinity')).toString()
             systemProperty 'ans.gametest.expected.ars_affinity', project.hasProperty('withArsAffinity').toString()
             systemProperty 'ans.gametest.expected.ars_zero', project.hasProperty('withArsZero').toString()
             systemProperty 'ans.gametest.expected.ars_elemancy', project.hasProperty('withArsElemancy').toString()
             systemProperty 'ans.gametest.expected.wind_spellbooks', project.hasProperty('withWindSpellbooks').toString()
+            systemProperty 'ans.gametest.expected.cataclysm_spellbooks', project.hasProperty('withCataclysmSpellbooks').toString()
+            systemProperty 'ans.gametest.expected.chronomancy', project.hasProperty('withChronomancy').toString()
+            systemProperty 'ans.gametest.expected.darkermagic', project.hasProperty('withDarkerMagic').toString()
+            systemProperty 'ans.gametest.expected.discerning_the_eldritch', project.hasProperty('withDiscerningTheEldritch').toString()
+            systemProperty 'ans.gametest.expected.iss_magicfromtheeast', project.hasProperty('withMagicFromTheEast').toString()
+            systemProperty 'ans.gametest.expected.gtbcs_geomancy_plus', project.hasProperty('withGeomancyPlus').toString()
+            systemProperty 'ans.gametest.expected.alshanex_familiars', project.hasProperty('withAlshanexFamiliars').toString()
+            systemProperty 'ans.gametest.expected.darkdoppelganger', project.hasProperty('withDarkDoppelganger').toString()
+            systemProperty 'ans.gametest.expected.hazennstuff', project.hasProperty('withHazenNStuff').toString()
             // -PglyphCatalogDump=<file>: write the loaded Iron's spell inventory, the input of
             // tools/generate_iron_glyph_catalog.py, which regenerates the shipped glyph catalog.
             systemProperty 'ans.glyphCatalogDump', (project.findProperty('glyphCatalogDump') ?: '').toString()
@@ -185,7 +204,8 @@ dependencies {
     // Infiniverse) and `runClient` boots a genuine Ars install.
     implementation("com.hollingsworth.ars_nouveau:ars_nouveau-${minecraft_version}:${ars_nouveau_version}") {
         // Patchouli 87's service provider does not load under the ModDev browser test launcher.
-        if (project.hasProperty('withGlyphBrowserSmoke') || project.hasProperty('withGlyphBrowserInteractionProbe')) {
+        if (project.hasProperty('withGlyphBrowserSmoke') || project.hasProperty('withGlyphBrowserInteractionProbe')
+                || project.hasProperty('withSpellVisibilityProbe')) {
             exclude group: 'vazkii.patchouli', module: 'Patchouli'
         }
     }
@@ -206,7 +226,7 @@ dependencies {
     // so it is pulled by coordinate like the Ars addon profiles below.
     compileOnly "io.redspace:irons_spellbooks:${irons_spellbooks_version}"
     if (project.hasProperty('withIronsRuntimeGameTests')) {
-        runtimeOnly "io.redspace:irons_spellbooks:${irons_spellbooks_version}"
+        runtimeOnly "io.redspace:irons_spellbooks:${ironsRuntimeVersion}"
         // Iron's own mods.toml dependencies. The jar's POM does not declare them, so adding
         // only irons_spellbooks left mod loading refusing to start with three "requires ..."
         // errors - which is why this profile had never actually run.
@@ -214,7 +234,19 @@ dependencies {
         // transitive = false on all three: these are published for multiple loaders and their
         // POMs name Fabric artifacts (player-animation-lib pulls fabric-loader), which do not
         // resolve here and are not wanted on a NeoForge run classpath anyway.
-        runtimeOnly("io.redspace:irons_lib:${irons_lib_version}") { transitive = false }
+        //
+        // Select the matching irons_lib line when testing older/newer Iron's jars via
+        // -PironsRuntimeVersion=...: 3.15.0..3.15.5 have no irons_lib dependency,
+        // 3.15.6..3.16.1 require irons_lib 1.x, and 3.16.2+ require irons_lib 2.x.
+        if (ironsRuntimeVersion ==~ /.*-3\.15\.[0-5](?:\..+)?/) {
+            // No irons_lib required on 3.15.0..3.15.5.
+        } else if (ironsRuntimeVersion ==~ /.*-(?:3\.15\.6|3\.16\.[01])(?:\..+)?/) {
+            runtimeOnly("io.redspace:irons_lib:1.21.1-1.1.0") { transitive = false }
+        } else if (ironsRuntimeVersion ==~ /.*-3\.16\.[4-9](?:\..+)?/) {
+            runtimeOnly("io.redspace:irons_lib:1.21.1-2.4.0") { transitive = false }
+        } else {
+            runtimeOnly("io.redspace:irons_lib:${irons_lib_version}") { transitive = false }
+        }
         // CurseForge, not kosmx's maven: only the CurseForge NeoForge build carries the
         // neoforge.mods.toml that registers the `playeranimator` modid. The file id below is
         // player-animation-lib-forge-${player_animation_version}.jar ("forge" is NeoForge on
@@ -223,7 +255,10 @@ dependencies {
         // Ars Nouveau pins GeckoLib 4.6.6; Iron's requires 4.7.5.1 or above. 4.7.5.1 is the
         // lowest version that satisfies Iron's, so it is the smallest possible step away from
         // what Ars was tested against.
-        runtimeOnly("software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_runtime_version}") {
+        def geckoRuntimeVersion = (project.hasProperty('withAlshanexFamiliars') || project.hasProperty('withGeomancyPlus'))
+            ? '4.8.4'
+            : geckolib_runtime_version
+        runtimeOnly("software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckoRuntimeVersion}") {
             transitive = false
         }
     }
@@ -247,7 +282,61 @@ dependencies {
     // Ars Elemental as a required dependency, so the Zero profile implies the Elemental one.
     // 3.4.1 review CATALOG-01: a real Iron's addon. Needs the Iron's profile.
     if (project.hasProperty('withWindSpellbooks')) {
-        runtimeOnly "maven.modrinth:winds-spellbooks:${winds_spellbooks_modrinth_version}"
+        runtimeOnly "curse.maven:winds-spellbooks-1519158:8485822"
+    }
+    if (project.hasProperty('withGeomancyPlus')) {
+        runtimeOnly "curse.maven:gtbcs-geomancy-plus-1352485:7041615"
+        runtimeOnly "curse.maven:gtbcs-spelllib-1194714:9943896"
+        runtimeOnly("maven.modrinth:mowzies-mobs:xgAXTl17") { transitive = false }
+    }
+    if (project.hasProperty('withAlshanexFamiliars')) {
+        def alshanexFile = (project.findProperty('alshanexFileId') ?: '9681347').toString()
+        def familiarsLibFile = (project.findProperty('familiarsLibFileId') ?: '9681334').toString()
+        runtimeOnly "curse.maven:alshanexs-familiars-1171602:${alshanexFile}"
+        runtimeOnly "curse.maven:familiarslib-1316458:${familiarsLibFile}"
+        runtimeOnly("maven.modrinth:addonslib:7SEGJEQj") { transitive = false }
+    }
+    if (project.hasProperty('withDarkerMagic')) {
+        runtimeOnly "curse.maven:deeper-and-darker-spellbooks-1432746:7897469"
+        runtimeOnly("maven.modrinth:deeperdarker:TuD0Zvi3") { transitive = false }
+    }
+    if (project.hasProperty('withDarkDoppelganger')) {
+        runtimeOnly "curse.maven:dark-doppelganger-1110803:9676803"
+        runtimeOnly "curse.maven:azurelib-817423:9880523"
+    }
+    if (project.hasProperty('withChronomancy')) {
+        runtimeOnly "curse.maven:irons-spells-n-spellbooks-chronomancy-1726665:10069265"
+        runtimeOnly("top.theillusivec4.curios:curios-neoforge:9.6.1+1.21.1") { transitive = false }
+    }
+    if (project.hasProperty('withCataclysmSpellbooks')) {
+        runtimeOnly "curse.maven:cataclysm-spellbooks-1099461:9332055"
+        runtimeOnly "curse.maven:l_enders-cataclysm-551586:8931182"
+        runtimeOnly "curse.maven:lionfish-api-1001614:8345326"
+        runtimeOnly "curse.maven:azurelib-817423:9880523"
+        runtimeOnly "curse.maven:aces-spell-utils-1299492:9300944"
+    }
+    if (project.hasProperty('withDiscerningTheEldritch')) {
+        runtimeOnly "curse.maven:discerning-the-eldritch-1143065:9709805"
+        runtimeOnly "curse.maven:azurelib-817423:9880523"
+        runtimeOnly "curse.maven:aces-spell-utils-1299492:9300944"
+    }
+    if (project.hasProperty('withMagicFromTheEast')) {
+        runtimeOnly "curse.maven:magic-from-the-east-1224162:7385201"
+    }
+    // 3.4.7: Hazen 'n Stuff 1.4.0.14 (Modrinth lM9aiPSW). Its 1.21.1 jar declares only Iron's and
+    // HazentouveLib in neoforge.mods.toml, but its classes also link Ace's Spell Utils (the Hydro school),
+    // AzureLib (armour/staff renderers) and Prometheus (Soul Fire'd's fire API). Modrinth lists all of
+    // them as required. HazentouveLib registers the Radiance, Shadow and Cosmic schools and needs Caelus.
+    // Needs the Iron's profile; it selects Iron's 1.21.1-3.16.4 (irons_lib 2.x) above.
+    if (project.hasProperty('withHazenNStuff')) {
+        runtimeOnly("maven.modrinth:hazen-n-stuff:lM9aiPSW") { transitive = false }
+        runtimeOnly("maven.modrinth:hazentouvelib:YX7dC2gE") { transitive = false }
+        runtimeOnly("maven.modrinth:caelus:KsfI4QsR") { transitive = false }
+        runtimeOnly("maven.modrinth:soul-fire-d:j16Kori6") { transitive = false }
+        runtimeOnly("maven.modrinth:prometheus-api:zedA2rPJ") { transitive = false }
+        runtimeOnly("maven.modrinth:cobweb:c10AZba0") { transitive = false }
+        runtimeOnly "curse.maven:aces-spell-utils-1299492:9300944"
+        runtimeOnly "curse.maven:azurelib-817423:9880523"
     }
     if (project.hasProperty('withArsElemental') || project.hasProperty('withArsZero')
             || project.hasProperty('withArsElemancy') || project.hasProperty('withArsAffinity')) {
@@ -333,43 +422,78 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 21
 }
 
-// 3.4.1 review CATALOG-01: the imported-glyph catalog packages Ars 'n' Spells ships, one per catalogs/<name>/,
-// built by the shared tools/build_catalog_packages.py into catalog-only jars and loose catalogs (validated
-// against this loader's own catalog rules before anything is written). Part of `build`.
-def catalogPackagesDir = layout.buildDirectory.dir('catalog-packages')
-tasks.register('catalogPackages', Exec) {
-    group = 'build'
-    description = 'Builds the imported-glyph catalog packages in catalogs/ (catalog-only jars and loose catalogs).'
-    inputs.dir('catalogs')
-    inputs.files('tools/glyph_catalog_pack.py', 'tools/build_catalog_packages.py')
-    outputs.dir(catalogPackagesDir)
-    doFirst {
-        project.delete(catalogPackagesDir)
-        catalogPackagesDir.get().asFile.mkdirs()
-    }
-    commandLine 'python3', '-I', 'tools/build_catalog_packages.py', '--loader', 'neoforge', '--catalogs', 'catalogs',
-        '--out', catalogPackagesDir.get().asFile.path
-}
-tasks.named('build') { dependsOn 'catalogPackages' }
-
-// -PwithCatalogPackages=<name>[,<name>...] installs those packages into the GameTest run directory's mods/
-// folder; every run first removes packages a previous run staged there (ans_catalog_*.jar only).
-tasks.register('stageCatalogPackages') {
-    def requested = (project.findProperty('withCatalogPackages') ?: '').toString().split(',').collect { it.trim() }.findAll { it }
-    if (!requested.isEmpty()) dependsOn 'catalogPackages'
-    def modsDir = file("${gametestRunDir}/mods")
-    doLast {
-        modsDir.mkdirs()
-        fileTree(modsDir) { include 'ans_catalog_*.jar' }.each { it.delete() }
-        requested.each { name ->
-            def definition = file("catalogs/${name}/package.json")
-            if (!definition.isFile()) throw new GradleException("no catalog package named ${name} in catalogs/")
-            def pkg = new groovy.json.JsonSlurper().parse(definition)
-            def jar = catalogPackagesDir.get().file("${pkg.mod_id}-${pkg.mod_version}.jar").asFile
-            if (!jar.isFile()) throw new GradleException("catalog package ${name} was not built: ${jar}")
-            copy { from jar; into modsDir }
-            logger.lifecycle("Staged catalog package ${name} into ${modsDir}")
+// All optional imported-glyph catalogs (addon catalogs + opt-in extensions like irons_envelope_15)
+// are validated by tools/build_catalog_packages.py --bundled and bundled directly into the main jar under
+// ars_n_spells/bundled_catalogs/, so users ship a single jar with zero companion ans_catalog_*.jar files.
+def bundledCatalogsDir = layout.buildDirectory.dir('generated/bundledCatalogs')
+sourceSets {
+    main {
+        resources {
+            srcDir bundledCatalogsDir
         }
     }
 }
-tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'stageCatalogPackages' }
+tasks.register('generateBundledCatalogs', Exec) {
+    group = 'build'
+    description = 'Validates and generates bundled optional imported-glyph catalog JSON manifests.'
+    inputs.dir('catalogs')
+    inputs.files('tools/glyph_catalog_pack.py', 'tools/build_catalog_packages.py')
+    outputs.dir(bundledCatalogsDir)
+    doFirst {
+        project.delete(bundledCatalogsDir)
+        project.delete(layout.buildDirectory.dir('catalog-packages'))
+        bundledCatalogsDir.get().file('ars_n_spells/bundled_catalogs').asFile.mkdirs()
+    }
+    commandLine 'python3', '-I', 'tools/build_catalog_packages.py', '--loader', 'neoforge', '--bundled',
+        '--catalogs', 'catalogs', '--out', bundledCatalogsDir.get().file('ars_n_spells/bundled_catalogs').asFile.path
+}
+tasks.matching { it.name in ['processResources', 'sourcesJar'] }.configureEach {
+    dependsOn 'generateBundledCatalogs'
+}
+
+// Validates optional -PwithBundledCatalogs=<name>[,<name>...] (or -PwithCatalogPackages alias) and cleans any
+// legacy ans_catalog_*.jar files from the GameTest run directory's mods/ folder.
+tasks.register('prepareBundledCatalogRun') {
+    def modsDir = file("${gametestRunDir}/mods")
+    doLast {
+        requestedBundledCatalogs.each { name ->
+            def definition = file("catalogs/${name}/package.json")
+            if (!definition.isFile()) throw new GradleException("no bundled catalog named ${name} in catalogs/")
+        }
+        if (modsDir.isDirectory()) {
+            fileTree(modsDir) { include 'ans_catalog_*.jar' }.each { it.delete() }
+        }
+    }
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach { dependsOn 'prepareBundledCatalogRun' }
+
+// The distribution and source archives use stable entry ordering and timestamps.
+tasks.withType(AbstractArchiveTask).configureEach {
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+}
+processResources {
+    exclude '**/*.orig', '**/*.bak', '**/*~'
+}
+
+// Use the original published mod JARs for the production startup check.
+configurations {
+    productionBase { transitive = false }
+    productionIrons { transitive = false }
+}
+dependencies {
+    productionBase "com.hollingsworth.ars_nouveau:ars_nouveau-${minecraft_version}:${ars_nouveau_version}"
+    productionBase "top.theillusivec4.curios:curios-neoforge:${curios_version}"
+    productionBase "software.bernie.geckolib:geckolib-neoforge-${minecraft_version}:${geckolib_runtime_version}"
+    productionBase "com.hollingsworth.nuggets:nuggets-neoforge-${minecraft_version}:1.1.0.48"
+    productionBase "vazkii.patchouli:Patchouli:1.21-87-NEOFORGE"
+    productionBase "com.github.glitchfiend:TerraBlender-neoforge:1.21.1-4.1.0.8"
+    productionIrons "io.redspace:irons_spellbooks:${irons_spellbooks_version}"
+    productionIrons "io.redspace:irons_lib:1.21.1-2.1.0"
+    productionIrons "curse.maven:player-animator-${player_animator_project}:${player_animator_file}"
+}
+tasks.register('stageProductionSmokeMods', Sync) {
+    into layout.buildDirectory.dir('production-smoke-mods')
+    from(configurations.productionBase) { into 'base' }
+    from(configurations.productionIrons) { into 'irons' }
+}

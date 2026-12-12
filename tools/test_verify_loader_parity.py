@@ -2,7 +2,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from verify_loader_parity import canonical, glyph_identity_exceptions, identities, ledger, resource_path
+from verify_loader_parity import (PRESS_RECIPE, canonical, glyph_identity_exceptions, identities,
+                                  ledger, press_resource, resource_path)
 
 class LoaderParityNormalizationTest(unittest.TestCase):
     def test_registry_rename_preserves_nested_advancement_recipe_path(self):
@@ -33,6 +34,17 @@ class LoaderParityNormalizationTest(unittest.TestCase):
     def test_multiple_recipe_alternatives_are_not_silently_dropped(self):
         with self.assertRaises(ValueError):
             canonical({'type': 'forge:conditional', 'recipes': [{}, {}]})
+
+    def test_press_ingredient_exception_requires_the_reviewed_tag(self):
+        def recipe(source, archwood):
+            return {'type': 'minecraft:crafting_shaped', 'key': {'S': source, 'P': archwood}}
+
+        forge = recipe({'item': 'ars_nouveau:source_gem'}, {'item': 'ars_nouveau:archwood_planks'})
+        neo = recipe({'tag': 'c:gems/source'}, {'tag': 'c:planks/archwood'})
+        invalid = recipe({'tag': 'other:source'}, {'tag': 'c:planks/archwood'})
+        expected = press_resource(PRESS_RECIPE, forge, neo=False)
+        self.assertEqual(expected, press_resource(PRESS_RECIPE, neo, neo=True))
+        self.assertNotEqual(expected, press_resource(PRESS_RECIPE, invalid, neo=True))
 
 class GlyphIdentityParityTest(unittest.TestCase):
     def write(self, path: Path, data) -> Path:

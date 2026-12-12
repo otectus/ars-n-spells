@@ -44,10 +44,13 @@ public final class GlyphBehavior {
     private static volatile GlyphBehaviorSnapshot server;
     private static volatile GlyphBehaviorSnapshot client;
     private static volatile GlyphMappings.Result mappings = GlyphMappings.Result.EMPTY;
-    private static volatile boolean mappingsLoaded;
+    private static GlyphMappings.Result pendingMappings;
+    private static ImportedGlyphSyncPayload payload;
+    private static String rejectedPublication;
     private static volatile List<String> rejectedReload = List.of();
     private static volatile boolean ironsConfigReady;
     private static int generation;
+    private static int workstationRevision;
 
     private GlyphBehavior() {
     }
@@ -72,12 +75,48 @@ public final class GlyphBehavior {
         return server;
     }
 
+    public static int workstationRevision() {
+        return workstationRevision;
+    }
+
     public static VariantBehavior variant(ImportedGlyphKey key) {
         return current().variant(key);
     }
 
     /** Rebuild the server snapshot from the current settings, mappings and Iron's state. */
     public static synchronized GlyphBehaviorSnapshot rebuild() {
+        var candidate = pendingMappings == null ? mappings : pendingMappings;
+        pendingMappings = null;
+        GlyphBehaviorSnapshot built = build(candidate);
+        if (server != null && server.digest().equals(built.digest())
+                && server.ironsConfigPending() == built.ironsConfigPending()) {
+            mappings = candidate;
+            return server;
+        }
+        ImportedGlyphSyncPayload encoded = ImportedGlyphSyncPayload.prepare(built);
+        if (encoded == null) {
+            if (!built.digest().equals(rejectedPublication)) {
+                rejectedPublication = built.digest();
+                rejectedReload = List.of("Behaviour snapshot exceeds the client publication budget");
+                LOGGER.error("[ImportedGlyphs] Rejected an unrepresentable behaviour generation; current clients retain the accepted generation");
+            }
+            if (server != null) return server;
+            candidate = failClosed();
+            built = build(candidate);
+            encoded = ImportedGlyphSyncPayload.prepare(built);
+            if (encoded == null) throw new IllegalStateException("The imported-glyph catalog exceeds the client publication budget");
+        }
+        generation = built.generation();
+        workstationRevision++;
+        mappings = candidate;
+        payload = encoded;
+        server = built;
+        LOGGER.debug("[ImportedGlyphs] behaviour generation {} digest {} dormancy {}", built.generation(),
+            built.digest().substring(0, 12), built.dormancyCounts());
+        return built;
+    }
+
+    private static GlyphBehaviorSnapshot build(GlyphMappings.Result toBuild) {
         IronGlyphBridge bridge = IronGlyphBridges.get();
         GlyphBehaviorSnapshot.LiveIrons live = new GlyphBehaviorSnapshot.LiveIrons() {
             @Override
@@ -95,12 +134,7 @@ public final class GlyphBehavior {
                 return ironsConfigReady;
             }
         };
-        GlyphBehaviorSnapshot built = GlyphBehaviorSnapshot.build(++generation, ImportedGlyphCatalog.get(), mappings,
-            settings(), live);
-        server = built;
-        LOGGER.debug("[ImportedGlyphs] behaviour generation {} digest {} dormancy {}", built.generation(),
-            built.digest().substring(0, 12), built.dormancyCounts());
-        return built;
+        return GlyphBehaviorSnapshot.build(generation + 1, ImportedGlyphCatalog.get(), toBuild, settings(), live);
     }
 
     /** For the GameTest harness only; in play this is set by the first data pack sync. */
@@ -111,7 +145,8 @@ public final class GlyphBehavior {
     static GlyphBehaviorSnapshot.Settings settings() {
         try {
             return new GlyphBehaviorSnapshot.Settings(
-                AnsConfig.flag(AnsConfig.ENABLE_IRON_GLYPHS, true),
+                AnsConfig.flag(AnsConfig.ENABLE_IRON_GLYPHS, true)
+                    && com.otectus.arsnspells.casting.ImportedPaymentHooks.available(),
                 AnsConfig.flag(AnsConfig.ENABLE_GLYPH_PRESS, true),
                 AnsConfig.IRON_GLYPH_MANA_BONUS_POLICY.get(),
                 Math.min(AnsConfig.MAX_IMPORTED_EFFECTS_CEILING, AnsConfig.MAX_IMPORTED_EFFECTS_PER_SPELL.get()),
@@ -123,23 +158,24 @@ public final class GlyphBehavior {
         }
     }
 
-    /**
-     * Take a freshly parsed mapping layer. At first load whatever validated is applied and the
-     * spells named by rejected files fail closed; on a later reload an invalid candidate is
-     * rejected whole and the last valid layer stays in force.
-     */
+    /** Stage only a validated mapping. An invalid first load disables imported conversions. */
     public static synchronized void acceptMappings(GlyphMappings.Result candidate) {
-        if (!mappingsLoaded || candidate.valid()) {
-            mappings = candidate;
+        if (candidate.valid()) {
+            pendingMappings = candidate;
             rejectedReload = List.of();
-            mappingsLoaded = true;
-            for (String error : candidate.errors()) LOGGER.error("[ImportedGlyphs] mapping: {}", error);
-        } else {
-            rejectedReload = candidate.errors();
-            LOGGER.error("[ImportedGlyphs] reloaded glyph mappings rejected ({} error(s)); the previous mappings stay in force",
-                candidate.errors().size());
-            for (String error : candidate.errors()) LOGGER.error("[ImportedGlyphs] mapping: {}", error);
+            return;
         }
+        pendingMappings = server == null ? failClosed() : null;
+        rejectedReload = candidate.errors();
+        LOGGER.error("[ImportedGlyphs] Rejected {} mapping error(s){}",
+            candidate.errors().size(), server == null ? "; imported glyphs are disabled until repaired" : "; keeping the accepted generation");
+        candidate.errors().stream().limit(100).forEach(error -> LOGGER.error("[ImportedGlyphs] mapping: {}", error));
+    }
+
+    private static GlyphMappings.Result failClosed() {
+        var catalog = ImportedGlyphCatalog.get();
+        var spells = catalog.entries().stream().map(entry -> entry.spellId()).collect(java.util.stream.Collectors.toSet());
+        return new GlyphMappings.Result(java.util.Map.of(), GlyphMappings.Policy.OPEN, List.of(), spells, java.util.Map.of());
     }
 
     public static GlyphMappings.Result mappings() {
@@ -159,44 +195,20 @@ public final class GlyphBehavior {
         client = null;
     }
 
-    private static final java.util.concurrent.atomic.AtomicBoolean REBUILD_QUEUED = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /**
-     * Called when the ANS config reloads: republish so a toggled feature applies at once. Several
-     * notifications before the server thread runs coalesce into one rebuild.
-     */
+    /** Apply settings on the active server thread after the routing refresh. */
     public static void onConfigChanged() {
         MinecraftServer running = ServerLifecycleHooks.getCurrentServer();
-        if (running == null || server == null || !REBUILD_QUEUED.compareAndSet(false, true)) return;
-        running.execute(() -> {
-            REBUILD_QUEUED.set(false);
-            rebuild();
-            // 3.4.1 review CAST-03: turning imported glyphs off stops what is in flight, not only new casts.
-            GlyphBehaviorSnapshot now = server;
-            if (now != null && !now.settings().glyphsEnabled())
-                com.otectus.arsnspells.glyph.runtime.GlyphSessions.closeEverything("imported glyphs disabled");
-            for (ServerPlayer player : running.getPlayerList().getPlayers()) send(player);
-        });
+        if (running == null || !running.isSameThread() || server == null) return;
+        rebuild();
+        GlyphBehaviorSnapshot now = server;
+        if (now != null && !now.settings().glyphsEnabled())
+            com.otectus.arsnspells.glyph.runtime.GlyphSessions.closeEverything("imported glyphs disabled");
+        for (ServerPlayer player : running.getPlayerList().getPlayers()) send(player);
     }
 
-    private static volatile String oversizeReported;
-
-    /**
-     * Send the snapshot in force, after checking it fits a payload (3.4.1 review SYNC-01): a snapshot no
-     * client could decode is never sent; the client stays "not synced" and the server says why, once.
-     */
     private static void send(ServerPlayer player) {
-        GlyphBehaviorSnapshot snapshot = server;
-        if (snapshot == null) return;
-        if (ImportedGlyphSyncPayload.encode(snapshot) == null) {
-            if (!snapshot.digest().equals(oversizeReported)) {
-                oversizeReported = snapshot.digest();
-                LOGGER.error("[ImportedGlyphs] the glyph behaviour snapshot is larger than a payload can carry ({} bytes); clients keep "
-                    + "their last snapshot. Reduce the installed glyph catalogs.", ImportedGlyphSyncPayload.MAX_BODY_BYTES);
-            }
-            return;
-        }
-        PacketHandler.sendToClient(new ImportedGlyphSyncPayload(snapshot), player);
+        if (payload != null) PacketHandler.sendToClient(payload, player);
+        else player.connection.disconnect(net.minecraft.network.chat.Component.translatable("ars_n_spells.glyph.sync_unavailable"));
     }
 
     @SubscribeEvent
@@ -224,9 +236,10 @@ public final class GlyphBehavior {
         // A login after the configuration is built changes nothing Iron's or ANS read (Iron's only
         // rebuilds when a reload made it dirty, which syncs every player at once): reuse the snapshot
         // and send it, instead of rebuilding the whole catalog per joining player.
-        boolean loginOnly = event.getPlayer() != null && ironsConfigReady && server != null;
+        boolean loginOnly = event.getPlayer() != null && ironsConfigReady && server != null && !server.ironsConfigPending() && pendingMappings == null;
         ironsConfigReady = true;
         if (!loginOnly) rebuild();
+        if (event.getPlayer() == null) workstationRevision++; // item tags may change independently
         if (event.getPlayer() != null) {
             send(event.getPlayer());
         } else {
@@ -238,7 +251,9 @@ public final class GlyphBehavior {
     public static void onServerStopped(ServerStoppedEvent event) {
         server = null;
         mappings = GlyphMappings.Result.EMPTY;
-        mappingsLoaded = false;
+        pendingMappings = null;
+        payload = null;
+        rejectedPublication = null;
         rejectedReload = List.of();
         ironsConfigReady = false;
     }

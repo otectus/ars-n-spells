@@ -27,6 +27,11 @@ public interface IronGlyphBridge {
     /** The loaded Iron's spell registry as plain records, sorted by spell id; empty when absent. */
     List<SpellInventoryEntry> inventory();
 
+    /** The loaded Iron's spell registry plus any per-spell warnings or skips recorded while reading it. */
+    default SpellInventoryEntry.Snapshot inventorySnapshot() {
+        return new SpellInventoryEntry.Snapshot(inventory(), List.of(), List.of());
+    }
+
     /**
      * Live registry and spell-config facts for one spell, or null when Iron's is absent. Rarity is
      * read only for levels {@code 1..registeredMax}: never a list proportional to the configured maximum.

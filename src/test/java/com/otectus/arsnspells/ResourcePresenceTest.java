@@ -52,6 +52,7 @@ class ResourcePresenceTest {
             "/assets/ars_n_spells/models/item/spellbook_binding.json",
             "/assets/ars_n_spells/models/item/blank_scroll.json",
             "/assets/ars_n_spells/lang/en_us.json",
+            "/ars_n_spells/bundled_catalogs/index.json",
             "/ars_n_spells.mixins.json",
             "/pack.mcmeta",
         };

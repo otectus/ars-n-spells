@@ -14,6 +14,7 @@ import com.otectus.arsnspells.glyph.ImportedGlyphRegistration;
 import com.otectus.arsnspells.glyph.ImportedIronEffect;
 import com.otectus.arsnspells.glyph.behavior.Dormancy;
 import com.otectus.arsnspells.glyph.behavior.GlyphBehavior;
+import com.otectus.arsnspells.glyph.catalog.BundledCatalogs;
 import com.otectus.arsnspells.glyph.catalog.CatalogEntry;
 import com.otectus.arsnspells.glyph.catalog.ImportedGlyphCatalog;
 import com.otectus.arsnspells.network.GlyphPressActionPayload;
@@ -33,18 +34,19 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * 3.4.1 review CATALOG-01 on NeoForge: the {@code irons_envelope_15} catalog package and Iron's maximum
+ * 3.4.1 review CATALOG-01 on NeoForge: the bundled {@code irons_envelope_15} catalog and Iron's maximum
  * levels above X. The same scenarios as the Forge build's class of the same name: XI-XV reserved under
  * the shipped contracts; maxima of 1, 5, 10 and 15 gate exactly the levels above them; a Firebolt XV
  * scroll presses, teaches, round-trips and casts at level 15; a maximum above XV leaves XVI and up
  * without identities while Amplify still reaches Iron's maximum; a per-spell maximum applies to that
  * spell only; a lowered maximum makes XV dormant and refuses it unpaid. Each changes Iron's maximum,
- * so each owns its batch. Runs with {@code -PwithCatalogPackages=irons_envelope_15}; skips without it.
+ * so each owns its batch. Runs with {@code -PwithBundledCatalogs=irons_envelope_15} (or
+ * {@code config/ars_n_spells/bundled_catalogs.json}); skips without it enabled.
  */
 @GameTestHolder("ars_n_spells")
 @PrefixGameTestTemplate(false)
 public final class LevelEnvelopeGameTests {
-    static final String PACKAGE = "ans_catalog_irons_envelope_15";
+    static final String CATALOG = "irons_envelope_15";
     private static final ResourceLocation FIREBOLT = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "firebolt");
     private static final ResourceLocation HEAL = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "heal");
     private static volatile int fireboltBefore = -1;
@@ -53,7 +55,13 @@ public final class LevelEnvelopeGameTests {
 
     private static boolean skip(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return true;
-        return OptionalModGate.skipIfAbsent(helper, PACKAGE);
+        CatalogEntry firebolt = ImportedGlyphCatalog.get().entry(FIREBOLT);
+        boolean active = firebolt != null && firebolt.registeredMax() >= 15;
+        if (!active && BundledCatalogs.requestedByProperty(CATALOG)) {
+            helper.fail("Bundled catalog " + CATALOG + " was requested (-Dans.bundledCatalogs), but Firebolt XI-XV are not registered");
+            return true;
+        }
+        return OptionalModGate.skipUnless(helper, CATALOG, active);
     }
 
     private static Dormancy dormancy(ResourceLocation spell, int level) {
@@ -92,7 +100,7 @@ public final class LevelEnvelopeGameTests {
         CatalogEntry firebolt = ImportedGlyphCatalog.get().entry(FIREBOLT);
         helper.assertTrue(firebolt.executable() && firebolt.required() && firebolt.adapter().toString().equals("ars_n_spells:projectile"),
             "Firebolt keeps the shipped projectile contract: " + firebolt.adapter());
-        helper.assertTrue(firebolt.sources().stream().anyMatch(s -> s.contains(PACKAGE)), "the package extends it: " + firebolt.sources());
+        helper.assertTrue(firebolt.sources().stream().anyMatch(s -> s.contains(CATALOG)), "the bundled extension extends it: " + firebolt.sources());
         helper.assertTrue(!firebolt.reserved(10) && firebolt.reserved(11) && "LEGENDARY".equals(firebolt.rarityFor(15)) && firebolt.defaultTierFor(15) == 3,
             "I-X keep their catalogued data; XI-XV are reserved: Legendary, tier III");
         helper.assertTrue(ImportedGlyphCatalog.ledger().stream().allMatch(id -> ImportedGlyphCatalog.get().keyForPart(id) != null),

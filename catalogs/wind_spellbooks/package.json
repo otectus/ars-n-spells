@@ -1,12 +1,16 @@
 {
  "adapters": "adapters.json",
- "description": "Imported glyphs for Wind's Spellbooks (wind_spellbooks) 1.0.1: 5 castable spells; Iron Slash and Tornado catalogued dormant (see adapters.json).",
+ "description": "Imported glyphs for Wind's Spellbooks (wind_spellbooks) 1.0.5: 6 supported, 1 dormant, 0 restricted.",
  "envelope": 10,
  "inventory": "inventory.json",
  "mod_id": "ans_catalog_wind_spellbooks",
- "mod_version": "1.0.0",
+ "mod_version": "3.4.5",
  "name": "wind_spellbooks",
  "namespaces": [
   "wind_spellbooks"
- ]
+ ],
+ "strict": true,
+ "previous": "previous_catalog.json",
+ "when_mod_loaded": "wind_spellbooks",
+ "verified_mod_versions": ["1.0.5"]
 }

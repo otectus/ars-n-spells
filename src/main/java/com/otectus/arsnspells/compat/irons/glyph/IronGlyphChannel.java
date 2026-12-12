@@ -6,12 +6,16 @@ import com.otectus.arsnspells.glyph.runtime.GlyphChannel;
 import com.otectus.arsnspells.glyph.runtime.GlyphInvocationScope;
 import com.otectus.arsnspells.glyph.runtime.GlyphRequest;
 import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
+import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.magic.MagicHelper;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastResult;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.capabilities.magic.MagicManager;
 import io.redspace.ironsspellbooks.config.ServerConfigs;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
@@ -39,6 +43,7 @@ final class IronGlyphChannel implements GlyphChannel {
     private final IronGlyphBridge.PulseGate pulses;
     private final int duration;
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(IronGlyphChannel.class);
+    private boolean preCastRan;
     private boolean pulsedOnce;
     private boolean ended;
     private boolean failed;
@@ -68,13 +73,35 @@ final class IronGlyphChannel implements GlyphChannel {
         ServerPlayer player = request.caster();
         ServerLevel level = player.serverLevel();
         try {
+            CastResult castCheck = AdapterFrame.call(frame, () -> spell.canBeCastedBy(
+                request.nativeLevel(), SOURCE, IronGlyphBridgeImpl.probeSlot(player), player));
+            if (!castCheck.isSuccess()) {
+                player.displayClientMessage((castCheck.message != null ? castCheck.message
+                    : Component.translatable("ars_n_spells.glyph.refused.native_condition", spell.getDisplayName(player)))
+                    .copy().withStyle(ChatFormatting.RED), true);
+                resetSlot();
+                return false;
+            }
             boolean ready = AdapterFrame.call(frame, () -> spell.checkPreCastConditions(level, request.nativeLevel(), player, slot));
-            if (!ready) return false;
+            if (!ready) {
+                player.displayClientMessage(Component.translatable("ars_n_spells.glyph.refused.native_condition", spell.getDisplayName(player))
+                    .withStyle(ChatFormatting.RED), true);
+                resetSlot();
+                return false;
+            }
+            SpellPreCastEvent pre = new SpellPreCastEvent(player, spell.getSpellId(), request.nativeLevel(), spell.getSchoolType(), SOURCE);
+            if (NeoForge.EVENT_BUS.post(pre).isCanceled()) {
+                player.displayClientMessage(Component.translatable("ars_n_spells.glyph.refused.vetoed", spell.getDisplayName(player))
+                    .withStyle(ChatFormatting.RED), true);
+                resetSlot();
+                return false;
+            }
             slot.initiateCast(spell, request.nativeLevel(), duration, SOURCE, "");
+            preCastRan = true;
             AdapterFrame.run(frame, () -> spell.onServerPreCast(level, request.nativeLevel(), player, slot));
             PulseTerms first = castEvent();
             if (!firstPulse.pay(first.cost(), first.level())) {
-                resetSlot();
+                completeCast(true);
                 return false;
             }
             runPulse(first.level());
@@ -83,7 +110,8 @@ final class IronGlyphChannel implements GlyphChannel {
             LOGGER.warn("[ImportedGlyphs] channel {} failed {} its first pulse: {}", request.key(), pulsedOnce ? "during" : "before", failure.toString());
             LOGGER.debug("[ImportedGlyphs] channel failure", failure);
             if (!pulsedOnce) {
-                resetSlot();
+                if (preCastRan) completeCast(true);
+                else resetSlot();
                 return false;
             }
             failed = true;
@@ -189,8 +217,13 @@ final class IronGlyphChannel implements GlyphChannel {
     public void end(boolean cancelled, boolean applyCooldown) {
         if (ended) return;
         ended = true;
-        resetSlot();
         ServerPlayer player = request.caster();
+        GlyphInvocationScope.enter(request.invocationId());
+        try {
+            completeCast(cancelled);
+        } finally {
+            GlyphInvocationScope.exit(request.invocationId());
+        }
         try {
             if (pulsedOnce && applyCooldown && request.applyCooldown()
                     && !MagicData.getPlayerMagicData(player).getPlayerRecasts().hasRecastForSpell(spell.getSpellId())
@@ -199,6 +232,20 @@ final class IronGlyphChannel implements GlyphChannel {
             }
         } catch (RuntimeException | LinkageError failure) {
             LOGGER.warn("[ImportedGlyphs] channel {} cooldown bookkeeping failed: {}", request.key(), failure.toString());
+        }
+    }
+
+    private void completeCast(boolean cancelled) {
+        try {
+            if ((preCastRan || pulsedOnce) && IronGlyphBridgeImpl.overridesCastComplete(spell)) {
+                ServerPlayer player = request.caster();
+                int castLevel = lastTerms != null ? lastTerms.level() : request.nativeLevel();
+                AdapterFrame.run(frame, () -> spell.onServerCastComplete(player.serverLevel(), castLevel, player, slot, cancelled));
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            LOGGER.warn("[ImportedGlyphs] channel {} completion hook failed: {}", request.key(), failure.toString());
+        } finally {
+            resetSlot();
         }
     }
 

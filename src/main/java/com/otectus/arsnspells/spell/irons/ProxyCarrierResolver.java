@@ -58,6 +58,31 @@ public final class ProxyCarrierResolver {
     private static boolean isSpellContainer(ItemStack stack) {
         return stack != null && !stack.isEmpty() && ISpellContainer.isSpellContainer(stack);
     }
+    /**
+     * The carrier behind the wheel entry Iron's lists for a proxy, named by that entry's selection
+     * slot ({@code SpellSelectionManager.SelectionOption.slot}).
+     *
+     * <p>Iron's keeps one wheel entry per spell id: {@code addOrMergeSelectionOption} drops a later
+     * source of the same spell at an equal level, and every proxy is level 1, so an entry shared by
+     * the worn book and a container in hand is the worn book's. Resolving the wheel's own label and
+     * icon through {@link #unambiguous} instead gave up whenever a second carrier with that pool id
+     * was merely held (a hand-held spellbook is never on the wheel: Iron's books must be equipped),
+     * and the worn book's entry fell back to the generic "Ars Spell" name and icon.
+     *
+     * @return the carrier in that slot, or null when the slot is unknown or holds no entry for the pool id
+     */
+    public static Carrier inSelectionSlot(Player player, String slot, int poolId) {
+        if (player == null || slot == null) return null;
+        if (io.redspace.ironsspellbooks.compat.Curios.SPELLBOOK_SLOT.equals(slot))
+            return from(Utils.getPlayerSpellbookStack(player), poolId);
+        if (SpellSelectionManager.MAINHAND.equals(slot)) return from(player.getMainHandItem(), poolId);
+        if (SpellSelectionManager.OFFHAND.equals(slot)) return from(player.getOffhandItem(), poolId);
+        for (net.minecraft.world.entity.EquipmentSlot armor : net.minecraft.world.entity.EquipmentSlot.values()) {
+            if (armor.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR && armor.getName().equals(slot))
+                return from(player.getItemBySlot(armor), poolId);
+        }
+        return null; // another Curios slot ("<id>_<index>"): let the caller fall back
+    }
     public static Carrier unambiguous(Player player, int poolId) {
         return unique(poolId, Utils.getPlayerSpellbookStack(player), player.getMainHandItem(), player.getOffhandItem());
     }

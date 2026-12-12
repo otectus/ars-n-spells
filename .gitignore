@@ -38,3 +38,9 @@ $null
 
 # Python tooling bytecode
 __pycache__/
+
+# Local texture/model backups (superseded assets remain in git history)
+backups/
+
+# Local agent instructions (contains machine-specific paths)
+AGENTS.md

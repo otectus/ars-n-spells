@@ -4,7 +4,23 @@
 
 Works with **Minecraft 1.21.1** on **NeoForge**.
 
-> **Version note (3.4.3, NeoForge 1.21.1).** This build follows the Forge 1.20.1 **3.4.3** release. Mana unification, cross-cast invocation, Ars spells in Iron's native spell wheel, the Spell Loom, rituals, cooldowns, progression, resonance and equipment scaling are all live. The **Covenant of the Seven** (Sanctified Legacy) integration — Ring of Seven Curses, Ring of Seven Virtues, Blasphemy curios, LP and aura systems — remains **removed**, because Covenant of the Seven has no NeoForge 1.21.1 build. Compile targets: Ars Nouveau 5.13.1.1400, Iron's Spells 1.21.1-3.16.3, NeoForge 21.1.248.
+> **Version note (3.4.5, NeoForge 1.21.1).** This build matches the Forge 1.20.1 **3.4.5** release. Mana unification, cross-cast invocation, Ars spells in Iron's native spell wheel, the Spell Loom, the Glyph Press, built-in optional Iron's addon catalogs, rituals, cooldowns, progression, resonance and equipment scaling are all live. The **Covenant of the Seven** (Sanctified Legacy) integration — Ring of Seven Curses, Ring of Seven Virtues, Blasphemy curios, LP and aura systems — remains **removed**, because Covenant of the Seven has no NeoForge 1.21.1 build. Compile targets: Ars Nouveau 5.13.1.1400, Iron's Spells 1.21.1-3.16.3 (optional range `[1.21.1-3.15.0,1.21.1-4.0.0)`), NeoForge 21.1.248.
+
+---
+
+## What's new in 3.4.5
+
+- **Hardened `/ans glyph inventory export` and `IronsSpellInventory`.** Per-spell error isolation and null-safe school/rarity/recast fallbacks across modded Iron's addons so one broken addon spell never aborts inventory export.
+- **Single-jar built-in optional Iron's addon catalogs & `irons_envelope_15`.** Dedicated NeoForge 1.21.1 integration for `Wind's Spellbooks`, `Cataclysm: Spellbooks`, `Chronomancy`, `Darker Magic`, `Discerning The Eldritch`, `Magic From The East`, `GTBC's Geomancy Plus`, `Alshanex's Familiars v5.1`, and `Dark Doppelganger` (including `ChronomancyCompat`, `DiscerningEldritchCompat`, and `MixinClipContextGlyph`), bundled directly inside `ars_n_spells-3.4.5.jar` and auto-activated by addon presence (plus opt-in `irons_envelope_15` via `config/ars_n_spells/bundled_catalogs.json`) with zero extra catalog jars required. Network protocol remains version 13 (compatible with 3.4.3–3.4.4).
+
+---
+
+## What's new in 3.4.4
+
+Full NeoForge 1.21.1 parity with Forge 3.4.4 (network protocol remains version 13, compatible with 3.4.3):
+
+- **Expanded Iron's Spellbooks compatibility (`3.15.0` – `3.x`).** Lowered the optional Iron's Spellbooks dependency floor from `1.21.1-3.16.3` to `[1.21.1-3.15.0,1.21.1-4.0.0)` with compatibility shims for `3.15.0`–`3.15.4`, so modpacks pinned to `3.16.2` or earlier `3.15.x`/`3.16.x` builds load cleanly without version-mismatch errors. Verified against Iron's `1.21.1-3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, and `3.16.4`.
+- **JEI Arcane Anvil startup optimization.** Excludes internal `ars_cross_*` proxy spells upstream before Iron's `ArcaneAnvilRecipeMaker` builds JEI recipes (`MixinIronsArcaneAnvilRecipeMaker`, MixinExtras `@WrapOperation` gated on Iron's + JEI) and removes per-recipe list allocations in `IronsProxyRecipeHider`.
 
 ---
 
@@ -16,7 +32,7 @@ Works with **Minecraft 1.21.1** on **NeoForge**.
 
 **An Iron's glyphs bookmark in the Ars spellbook.** By default it groups the levels you know under their original spell, with search, school and book-tier filters and favorites. Choose **Individual levels** or **Hidden** under Mods → Ars 'n' Spells → Config → Personal display.
 
-**Iron's server settings apply to imported glyphs.** Amplify can no longer take a cast past the server's maximum level, a spell moved to another school counts as that school, and Iron's learning rules and equipment level bonuses apply. Every spell reserves glyphs up to level 10, and Iron's addon spells can get glyphs through catalog packages; Wind's Spellbooks has one.
+**Iron's server settings apply to imported glyphs.** Amplify can no longer take a cast past the server's maximum level, a spell moved to another school counts as that school, and Iron's learning rules and equipment level bonuses apply. Every spell reserves glyphs up to level 10, and Iron's addon spells are integrated cleanly with persistent world-safe identities.
 
 **Fixes.** Spell Uninscription works on bound books again, native recasts are free again, and fake players can no longer cast imported glyphs. HYBRID honours Ars Mana Regen potions, and cross-system regeneration delivers the same mana per second in both directions.
 
@@ -73,7 +89,7 @@ Also in this release: mixins targeting Iron's Spellbooks — an optional depende
 | **Minecraft (NeoForge)** 1.21.1 / 21.1.84+ | Yes |
 | **Java 21** | Yes |
 | **Ars Nouveau** 5.13+ (built against 5.13.1.1400) | Yes |
-| **Iron's Spells 'n Spellbooks** 1.21.1-3.16.3 up to, not including, 4.0.0 | No — falls back to native Ars behavior if absent |
+| **Iron's Spells 'n Spellbooks** 1.21.1-3.15.0 up to, not including, 4.0.0 (compiled against 3.16.3; tested against 3.15.0, 3.16.0, 3.16.2, 3.16.3, and 3.16.4) | No — falls back to native Ars behavior if absent |
 
 The mod will not load on Forge or on Minecraft versions other than 1.21.1.
 
@@ -100,7 +116,8 @@ The mod hides the redundant mana bar so your HUD stays clean.
 ## Gear & Spell Integration
 
 - **Gear perks cross over** — Ars armor bonuses apply to Iron's mana pool (and vice versa), depending on your active mode.
-- **Spell scaling** — Ars spell potency scales with Iron's spell power attributes using additive stacking (not multiplicative). Elemental bonuses are applied based on your first glyph. A configurable `spell_power_cap` (default 3.0) prevents extreme values.
+- **Curios & curio attribute modifiers** — Mana stats on worn curios (including curio attributes from Apotheosis / mod affixes or sockets) cross over when `read_curio_attribute_modifiers` is enabled (default `true`), and worn curios in `#ars_n_spells:curio_spell_discount` grant configurable per-curio discounts (`virtue_ring_discount`, capped by `max_total_curio_discount`).
+- **Spell scaling** — Ars spell potency scales with Iron's spell power attributes using additive stacking (not multiplicative). Elemental bonuses are applied based on your first glyph (or explicit chosen school). A configurable `spell_power_cap` (default 3.0) prevents extreme values.
 - **Enchantments** — Mana-related enchantments from both mods are respected regardless of which pool is active.
 - **Mana potions feed the unified pool** — in ISS Primary, Ars's `mana_regen` and `mana_boost` effects are mirrored onto Iron's mana-regen / max-mana attributes, so Ars mana potions raise the pool you actually cast from.
 
@@ -154,18 +171,16 @@ If you change your mind, the **Spell Uninscription** ritual returns an inscribed
 
 The uninscribe ritual works without Iron's Spellbooks loaded, so legacy inscribed items can still be cleaned up after Iron's is removed.
 
-### Spellbook Binding — bind an exported Ars spell into an Iron's spellbook
+### Spellbook Binding — bind an exported Ars spell into an Iron's spellbook *(3.0.0 / 3.3.3)*
 
-A two-step ceremony to turn an Ars Nouveau spell into an Iron's native spell: first, export it onto a blank scroll via the Spell Loom or the `/ans export_to_irons_scroll` command. Then use this ritual to bind it into a real Iron's spellbook, where it joins the native spell wheel and casts like any other.
+Turn an Ars Nouveau spell into an entry in **Iron's native spell-selection wheel**:
 
-1. **Craft the Spellbook Binding tablet.** Reagent: a novice Ars Nouveau spellbook. Pedestals: an Iron's spellbook, an Iron's scroll, a source gem block, and an archwood log. Costs 2500 source.
-2. **Set up the brazier.** Place the tablet on a Ritual Brazier and drop exactly two items within a three-block radius:
-   - exactly one **carrier scroll** — an Iron's scroll exported via the Spell Loom or `/ans export_to_irons_scroll`
-   - exactly one **target spellbook** — a blank or existing Iron's spellbook
-3. **Activate.** Light the brazier by right-clicking it with an empty hand. Any other item in range aborts the ritual with a chat message.
-4. **Cast.** The bound spell is now part of the book's collection and casts from Iron's native spell wheel like any other entry.
-
-**Caution:** Ars Nouveau ships its own ritual also named **Binding** — a different ritual that makes Bound Scripts for familiars and ignores scrolls. It is easy to reach for by mistake if you are not looking closely. This ritual uses a three-block radius around the brazier and reads only dropped items.
+1. **Craft the Spell Loom** (gold ingot, 2× lapis, book, 3× obsidian) and weave your Ars spell source onto a Blank Scroll (`ars_n_spells:blank_scroll`) or blank Iron's scroll, choosing a name, cosmetic icon/background, and **School** (`/ans export_to_irons_scroll [school]` is the op shortcut).
+2. **Bind — three equivalent routes:**
+   - **Iron's Inscription Table (3.3.3):** place the carrier scroll and target Iron's spellbook in an Inscription Table and press Inscribe — no ritual needed.
+   - **Spellbook Binding ritual:** craft the tablet (novice Ars spellbook + tiered Iron's spellbook, Iron's scroll, source gem block, archwood log; 2500 source), drop the carrier scroll and spellbook within 3 blocks of the brazier, and light it with an empty hand. *(Note: do not confuse with Ars Nouveau's own "Binding" ritual.)*
+   - **Command (Op 2):** hold both and run `/ans bind_scroll_to_irons_book`.
+3. **Cast.** Your Ars spell joins Iron's native wheel cleanly alongside Iron's spells (up to 8 bound Ars entries per book; full mana/cooldown/scaling pipeline). Choosing a bound entry at the Inscription Table offers it back as a scroll cleanly; **Spell Uninscription** strips all ANS inscriptions from an item.
 
 ### Choosing a spell school *(3.3.7)*
 
@@ -180,6 +195,16 @@ The Spell Loom's **School** button sets the school Ars 'n' Spells uses for the s
 **To change a finished scroll:** put it in the Loom's target slot, pick a school, and press **Apply**. Only the school changes, and nothing is consumed. Ops can use `/ans school set <school>|auto [entry]` on a held scroll or spellbook.
 
 The school travels with the spell through export, copying, saving and every binding route. It applies to scroll casts and wheel casts, and a delayed effect or projectile keeps the school of the cast that launched it. Binding refuses a spell the book already holds with the same glyphs and school, even if its name, colour, background or icon differ; the same glyphs with a different school bind as a separate wheel entry. The server validates every choice, and refused requests move and consume nothing. If an addon school is removed, the spell falls back to Automatic. Server owners can set `allow_spell_school_override = false` to allow only Automatic; spells that already carry a chosen school then cast as Automatic.
+
+---
+
+## Iron's Glyphs & the Glyph Press *(3.4.0 – 3.4.5)*
+
+Every ordinary Iron's Spellbooks spell — plus supported Iron's addons — can become a learnable **Ars Nouveau glyph**, one per level (*Firebolt I* through *Firebolt X*, up to 1,110 core reserved variants, or up to XV with `irons_envelope_15`):
+
+- **The Glyph Press** converts a filled Iron's scroll + a Blank Glyph Plate + Source Gems + nearby Source into a learnable Ars glyph without consuming inputs until finished.
+- **Augments & forms aim and scale it:** **Self**, **Touch**, or **Projectile**; **Amplify**/**Dampen** adjust level; **Accelerate**/**Decelerate** and **Extend Time**/**Duration Down** affect charges/channels while respecting Iron's cooldowns, learning rules, and single-charge mana billing.
+- **Single-jar built-in addon support (3.4.5):** Official catalogs for `Wind's Spellbooks`, `Cataclysm: Spellbooks`, `Chronomancy`, `Darker Magic`, `Discerning The Eldritch`, `Magic From The East`, `GTBC's Geomancy Plus`, `Alshanex's Familiars v5.1`, `Dark Doppelganger`, and opt-in `irons_envelope_15` ship inside `ars_n_spells.jar` (auto-enabled by addon presence, safe dormancy when removed).
 
 ---
 
@@ -209,35 +234,46 @@ All options ship with balanced defaults — install and play, or fine-tune to yo
 
 | Command | Permission | Description |
 |---------|------------|-------------|
-| `/ans mana setdefault <value>` | Op 2 | Set the default max mana |
-| `/ans mana getdefault` | — | View the current default max mana |
-| `/ans debug` | Op 2 | Toggle debug mode at runtime |
-| `/ans info <player>` | Op 2 | Show mana and resonance |
 | `/ans mode` | — | Show current mana unification mode |
+| `/ans mode set <mode>` | Op 2 (or SP host) | Live-switch mana unification mode (`iss_primary`, `ars_primary`, `hybrid`, `separate`, `disabled`) |
+| `/ans mana getdefault` | — | View the current default max mana |
+| `/ans mana setdefault <value>` | Op 2 | Set the default max mana |
+| `/ans diagnose` | — | Run an in-game self-check of active mods, mana mode, pools, and issues |
+| `/ans inspect` | — | Print your live Ars/Iron's mana pools, regen, scaling, and discounts |
+| `/ans journal [view]` / `/ans schools` | — | Summarize or open the GUI Journal of per-school affinity & progression |
+| `/ans removal_report` | — | Summarize the impact of removing Iron's Spellbooks or Ars 'n' Spells |
 | `/ans school list` | — | List the spell schools the server accepts |
 | `/ans school show` | — | Show the school of each Ars spell on the held item |
 | `/ans school set <school>\|auto [entry]` | Op 2 | Change a held item's Ars spell school without rebuilding it |
+| `/ans export_to_irons_scroll [school]` | Op 2 | Export the held Ars spell onto a real Iron's scroll |
+| `/ans bind_scroll_to_irons_book` | Op 2 | Bind an offhand carrier scroll into a mainhand Iron's spellbook |
+| `/ans glyph inspect` | — | Inspect a held imported glyph or imported glyphs in the held spell |
+| `/ans glyph sessions [player]` | — (Op 2 for others) | List active in-flight / channelled imported-glyph sessions |
+| `/ans glyph coverage` | Op 2 | Print imported-glyph catalog coverage and mapping status |
+| `/ans glyph report\|explain\|validate` | Op 2 | Generate the server catalog report, explain one spell/level, or validate `ans_iron_glyphs` datapacks |
+| `/ans glyph inventory export` | Op 2 | Export the loaded native & addon Iron's spell inventory to JSON |
+| `/ans info <player>` | Op 2 | Show mana, resonance, and affinity for `<player>` |
+| `/ans debug [combat]` | Op 2 | Toggle debug mode or print cross-mod combat scaling math |
 
 ---
 
 ## Features removed in the NeoForge 1.21.1 port
 
-Because **Covenant of the Seven** (Sanctified Legacy) does not have a NeoForge 1.21.1 distribution, the following addon-coupled features from Forge 1.20.1 are removed in this release:
+Because **Covenant of the Seven** (Sanctified Legacy) has no NeoForge 1.21.1 release, its coupled subsystems from Forge 1.20.1 are absent in this build:
 
-- **Ring of Seven Curses (LP costs).** LP-based casting from Blood Magic Soul Network or health.
-- **Ring of Seven Virtues (Aura costs).** Aura resource and regen system.
-- **Blasphemy curios.** School-matched mana discounts.
-- **Scroll cost mode** (`scroll_cost_mode`). LP-coupled scroll cost routing.
-- **The aura system itself.** Removed because Virtue Ring was the only consumer.
+- **Ring of Seven Curses (LP costs).** LP-based casting from Blood Magic Soul Network or player health.
+- **Ring of Seven Virtues (Aura costs).** Covenant aura resource, HUD bar, and imported-glyph aura payment.
+- **Covenant Blasphemy curios.** Per-element Covenant Blasphemy items (on NeoForge, generic curio discounts use `#ars_n_spells:curio_spell_discount` with `virtue_ring_discount` / `max_total_curio_discount`, and generic curio attribute modifiers remain live via `read_curio_attribute_modifiers`).
+- **LP-only scroll mode (`lp_only`).** `scroll_cost_mode` (`full` and `free`) remains live for mana-based scroll billing; `lp_only` is inert and behaves as `free`.
 
-If Covenant of the Seven ships a NeoForge 1.21.1 build, the integration can be revisited. A direct **Curios** integration is planned for an upcoming release to replace the curio-discount feature footprint.
+If Covenant of the Seven ships a NeoForge 1.21.1 build, the Covenant adapter can be revisited.
 
 ---
 
 ## FAQ / Troubleshooting
 
 **Q: Ars mana isn't changing in ISS Primary mode.**
-A: Make sure Iron's Spells 'n Spellbooks (1.21.1-3.16.3+) is installed. Check logs for mixin load failures.
+A: Make sure Iron's Spells 'n Spellbooks (1.21.1-3.15.0+) is installed. Check logs for mixin load failures.
 
 **Q: I see two mana bars.**
 A: Verify your mana mode is set correctly, and check for overlay conflicts from other UI mods. Ars 'n' Spells hides the redundant bar per mode via NeoForge's `RenderGuiLayerEvent`; in `separate` and `disabled` modes both bars are shown by design.
@@ -248,8 +284,8 @@ A: Cross-cast invocation is live — right-click an inscribed item to cast, snea
 **Q: I found spell scrolls called "Ars Spell" in a loot chest, and their tooltip is a line of code.**
 A: Fixed in 3.2.2. Those were internal proxy spells that should never have been eligible for loot. Update the mod and no new one can generate; right-click one you already have and it becomes a blank Iron's scroll.
 
-**Q: The mod requires Sanctified Legacy and I had a setup using LP.**
-A: The Sanctified Legacy integration is gone for this version because Sanctified Legacy itself hasn't shipped on NeoForge 1.21.1. Stay on the Forge 1.20.1 1.9.0 release if you need that feature.
+**Q: The mod on Forge 1.20.1 supported Covenant of the Seven (LP / Aura) — where is it?**
+A: Covenant of the Seven has not shipped on NeoForge 1.21.1. Stay on the Forge 1.20.1 `3.4.5` release if you require LP/Aura casting with Covenant of the Seven.
 
 ---
 

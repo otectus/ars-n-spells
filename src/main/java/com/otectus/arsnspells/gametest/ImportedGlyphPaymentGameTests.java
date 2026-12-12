@@ -58,6 +58,26 @@ public final class ImportedGlyphPaymentGameTests {
      * of an ordinary Ars book each follow the mode, the foreign leg carries the cross-cast multiplier
      * exactly once, and non-unit rates convert only across a pool boundary.
      */
+    @GameTest(template = "platform", batch = "ans_review_admission")
+    public static void ironsLoaded_secondGlyphLevelFailureReturnsFirstHold(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = caster(helper, "admission_fault", GameType.SURVIVAL);
+        fund(player);
+        double ars = balance(player, ResourceUnit.ARS_MANA);
+        double irons = balance(player, ResourceUnit.IRONS_MANA);
+        float health = player.getHealth();
+        Spell spell = new Spell(MethodSelf.INSTANCE, glyph("heal", 1), glyph("firebolt", 1));
+        var ledger = com.otectus.arsnspells.casting.CastLedger.ledger();
+        boolean firstHeld = AdmissionFault.cast(player, () -> cast(player, spell));
+        helper.assertTrue(firstHeld, "the first imported occurrence must hold payment before the failure");
+        helper.assertTrue(Math.abs(ars - balance(player, ResourceUnit.ARS_MANA)) < .02 && Math.abs(irons - balance(player, ResourceUnit.IRONS_MANA)) < .02,
+            "both native pools return to their pre-admission balances");
+        helper.assertTrue(ledger.openFor(player.getUUID()).isEmpty() && GlyphSessions.activeFor(player.getUUID()) == 0,
+            "the failed admission leaves no held payment or session");
+        helper.assertTrue(player.getHealth() == health, "the first imported effect must never run");
+        helper.succeed();
+    }
+
     @GameTest(template = "platform", batch = "ans_mana_config")
     public static void ironsLoaded_glyphLegsRouteThroughEveryManaMode(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
@@ -374,6 +394,28 @@ public final class ImportedGlyphPaymentGameTests {
             TestConfig.set(AnsConfig.DUAL_COST_ARS_PERCENTAGE, arsShare);
             TestConfig.set(AnsConfig.DUAL_COST_ISS_PERCENTAGE, ironShare);
             BridgeManager.refreshMode();
+        }
+    }
+    private static final class AdmissionFault {
+        private AdmissionFault() {}
+
+        static boolean cast(ServerPlayer player, Runnable cast) {
+            var ledger = com.otectus.arsnspells.casting.CastLedger.ledger();
+            boolean[] firstHeld = {false};
+            java.util.function.Consumer<io.redspace.ironsspellbooks.api.events.ModifySpellLevelEvent> fault = event -> {
+                if (event.getEntity() == player && event.getSpell().getSpellId().equals("irons_spellbooks:firebolt")) {
+                    firstHeld[0] = ledger.openFor(player.getUUID()).stream().anyMatch(attempt -> attempt.paymentAccepted());
+                    throw new IllegalStateException("ANS GameTest injected second-glyph level failure");
+                }
+            };
+            var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+            bus.addListener(net.neoforged.bus.api.EventPriority.NORMAL, false, io.redspace.ironsspellbooks.api.events.ModifySpellLevelEvent.class, fault);
+            try {
+                cast.run();
+            } finally {
+                bus.unregister(fault);
+            }
+            return firstHeld[0];
         }
     }
 }

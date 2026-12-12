@@ -280,8 +280,14 @@ public final class CastReviewGameTests {
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(GlyphSessions.continuationsFor(player.getUUID()) == 0, "the charge completes"))
             .thenExecute(() -> {
+                // Iron's 3.15.0..3.16.1 Slow is a 3-block AOE (reworked to single-target in 3.16.2), so one
+                // native execution slows all three nearby pigs on those builds. Count applied outcomes directly.
+                long applied = GlyphSessions.outcomes(player.getUUID()).stream()
+                    .filter(o -> o.outcome() == GlyphOutcome.EFFECT_APPLIED).count();
+                helper.assertTrue(applied == 1, "exactly one native execution ran, applied " + applied
+                    + ": " + GlyphSessions.outcomes(player.getUUID()));
                 long slowed = pigs.stream().filter(p -> ImportedGlyphGameTests.hasEffect(p, "irons_spellbooks:slowed")).count();
-                helper.assertTrue(slowed == 1, "exactly one native execution ran, slowed " + slowed);
+                helper.assertTrue(slowed >= 1, "the admitted Slow execution slowed at least one pig");
                 if (mode == GameType.SURVIVAL)
                     assertNetImportedDebit(helper, player, ImportedGlyphGameTests.glyphPrice(player, "slow", 1));
                 helper.assertTrue(GlyphSessions.forPlayer(player.getUUID()).isEmpty(), "the session closes");

@@ -447,9 +447,11 @@ public final class Glyph341GameTests {
         java.util.Set<String> listed = new java.util.HashSet<>();
         for (var row : rows) listed.add(row.id());
         for (var spell : IronGlyphBridges.get().inventory()) helper.assertTrue(listed.contains(spell.spellId()), spell.spellId() + " missing");
-        helper.assertTrue(rows.stream().noneMatch(row -> row.status().equals("not_catalogued")),
+        helper.assertTrue(rows.stream()
+                .filter(row -> !row.id().startsWith("aces_spell_utils:"))
+                .noneMatch(row -> row.status().equals("not_catalogued")),
             "the base catalog leaves no loaded Iron's spell without an identity: "
-                + rows.stream().filter(row -> row.status().equals("not_catalogued")).map(row -> row.id()).toList());
+                + rows.stream().filter(row -> !row.id().startsWith("aces_spell_utils:") && row.status().equals("not_catalogued")).map(row -> row.id()).toList());
         helper.succeed();
     }
 

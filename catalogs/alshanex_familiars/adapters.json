@@ -1,0 +1,27 @@
+{
+ "_comment": "Strict adapter assignments for Alshanex's Familiars (alshanex_familiars) v5.1 on NeoForge 1.21.1.",
+ "spells": {},
+ "restricted": {
+  "alshanex_familiars:end_mayhem": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:fire_fist": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:ice_age": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:ice_chamber": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:megido": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:summon_shadows": {
+   "reason": "Familiar-only spell in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  },
+  "alshanex_familiars:switcheroo": {
+   "reason": "Reserved for the Familiar Spellbook preset in Alshanex's Familiars (allowCrafting=false, allowLooting=false)."
+  }
+ }
+}

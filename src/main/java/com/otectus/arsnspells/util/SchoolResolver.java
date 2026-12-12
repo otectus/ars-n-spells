@@ -139,8 +139,9 @@ public final class SchoolResolver {
      */
     public static SpellSchoolId resolve(@Nullable AbstractSpellPart part) {
         if (part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect imported) {
-            // An imported Iron's glyph is exactly its spell's school; no translation applies.
-            return SpellSchoolId.fromId(imported.ironsSchool().getPath());
+            // An imported Iron's glyph is exactly its spell's school; no translation applies. Namespaced, as on
+            // Forge: an add-on school whose path matches a built-in one (someaddon:fire) is not Iron's Fire.
+            return SchoolKeys.builtin(imported.ironsSchool().toString());
         }
         if (part != null && isNonPayloadPart(part)) return SpellSchoolId.GENERIC;
         return resolve(registryIdOf(part), declaredArsSchoolsOf(part));
@@ -179,7 +180,7 @@ public final class SchoolResolver {
      */
     public static Set<SpellSchoolId> resolveAll(@Nullable AbstractSpellPart part) {
         if (part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect imported) {
-            SpellSchoolId school = SpellSchoolId.fromId(imported.ironsSchool().getPath());
+            SpellSchoolId school = SchoolKeys.builtin(imported.ironsSchool().toString());
             return school.isGeneric() ? Collections.emptySet() : Set.of(school);
         }
         if (part != null && isNonPayloadPart(part)) return Collections.emptySet();

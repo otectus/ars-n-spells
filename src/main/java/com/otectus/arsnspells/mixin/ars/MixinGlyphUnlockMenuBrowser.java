@@ -4,6 +4,7 @@ import com.hollingsworth.arsnouveau.client.gui.book.BaseBook;
 import com.hollingsworth.arsnouveau.client.gui.book.GlyphUnlockMenu;
 import com.hollingsworth.arsnouveau.common.crafting.recipes.GlyphRecipe;
 import com.otectus.arsnspells.client.glyph.BrowserPlatform;
+import com.otectus.arsnspells.client.glyph.GlyphIngredientTooltipHost;
 import com.otectus.arsnspells.client.GlyphBrowserClientEvents;
 import com.otectus.arsnspells.client.glyph.GlyphAcquisitionScreen;
 import com.otectus.arsnspells.config.AnsClientConfig;
@@ -12,6 +13,7 @@ import com.otectus.arsnspells.glyph.ImportedIronEffect;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,7 +27,7 @@ import java.util.List;
 
 /** Filters only the acquisition presentation; every recipe remains in the recipe manager. */
 @Mixin(GlyphUnlockMenu.class)
-public abstract class MixinGlyphUnlockMenuBrowser extends BaseBook {
+public abstract class MixinGlyphUnlockMenuBrowser extends BaseBook implements GlyphIngredientTooltipHost {
     @Shadow public List<RecipeHolder<GlyphRecipe>> allParts;
     @Shadow public List<RecipeHolder<GlyphRecipe>> displayedGlyphs;
     @Shadow public RecipeHolder<GlyphRecipe> selectedRecipe;
@@ -34,6 +36,20 @@ public abstract class MixinGlyphUnlockMenuBrowser extends BaseBook {
     @Unique private DisplayMode arsnspells$mode;
     @Unique private long arsnspells$recipeRevision;
     @Unique private long arsnspells$generation = Long.MIN_VALUE;
+
+    @Unique private ItemStack ans$ingredientTooltip = ItemStack.EMPTY;
+
+    @Override
+    public void ans$queueIngredientTooltip(ItemStack stack) {
+        ans$ingredientTooltip = stack;
+    }
+
+    @Inject(method = "drawTooltip", at = @At("TAIL"))
+    private void ans$drawIngredientTooltip(GuiGraphics graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        ItemStack stack = ans$ingredientTooltip;
+        ans$ingredientTooltip = ItemStack.EMPTY;
+        if (!stack.isEmpty()) graphics.renderTooltip(font, stack, mouseX, mouseY);
+    }
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void arsnspells$captureRecipes(net.minecraft.core.BlockPos pos, CallbackInfo ci) {

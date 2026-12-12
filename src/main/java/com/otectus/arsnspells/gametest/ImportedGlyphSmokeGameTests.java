@@ -24,13 +24,17 @@ import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
+import org.apache.maven.artifact.versioning.ArtifactVersion;
+import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * One generated scenario per catalogued Iron's spell (its lowest level), so no base spell can be
@@ -48,6 +52,10 @@ import java.util.List;
 public final class ImportedGlyphSmokeGameTests {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("ArsNSpells/GlyphSmoke");
+    private static final Set<String> ABSENT_BEFORE_3_16_0 = Set.of("arcane_shackle", "fang_swirl", "blizzard");
+    private static final Set<String> ABSENT_BEFORE_3_16_2 = Set.of("gravity_fissure", "scapegoat");
+    private static final ArtifactVersion IRONS_3_16_0 = new DefaultArtifactVersion("1.21.1-3.16.0");
+    private static final ArtifactVersion IRONS_3_16_2 = new DefaultArtifactVersion("1.21.1-3.16.2");
 
     private ImportedGlyphSmokeGameTests() {
     }
@@ -75,7 +83,44 @@ public final class ImportedGlyphSmokeGameTests {
             tests.add(new TestFunction("ans_glyph_smoke_max_" + family.getKey(), name, "ars_n_spells:platform", 400, 0L, true,
                 helper -> run(helper, entry, entry.maxLevel(), name)));
         }
+        addonSweep(tests);
         return tests;
+    }
+
+    /**
+     * 3.4.7: bundled add-on catalogs whose every supported spell is swept, at its lowest and its highest
+     * catalogued level, the same way as the base catalog. Before this only ANS's own required catalog had a
+     * scenario per spell, so an add-on glyph could be catalogued as supported without ever having run.
+     * A catalog joins this map once its sweep passes against the pinned add-on version. Its runner, unlike
+     * {@link #run}, must also observe a world effect (damage, movement, a summon, a status effect), not only
+     * the runtime's own record of the effect.
+     */
+    interface AddonScenario {
+        void run(GameTestHelper helper, CatalogEntry entry, int level, String scenario);
+    }
+
+    static final java.util.Map<String, AddonScenario> ADDON_SWEEP_CATALOGS =
+        java.util.Map.of("hazennstuff", HazenNStuffGameTests::observedSmoke);
+
+    /**
+     * One scenario per supported spell of each {@link #ADDON_SWEEP_CATALOGS} catalog, named
+     * {@code glyph_smoke_<namespace>_<path>} (and {@code ..._max}) so an add-on spell can never share a name
+     * with a base spell. Generated only while the add-on mod is loaded: without it the catalog is absent, or
+     * retained and dormant by design, and its scenarios do not exist.
+     */
+    private static void addonSweep(List<TestFunction> tests) {
+        for (CatalogEntry entry : ImportedGlyphCatalog.get().entries()) {
+            AddonScenario runner = entry.required() || !entry.supported() ? null : ADDON_SWEEP_CATALOGS.get(entry.catalog());
+            if (runner == null || !ModList.get().isLoaded(entry.spellId().getNamespace())) continue;
+            String base = "glyph_smoke_" + entry.spellId().getNamespace() + "_" + entry.spellId().getPath();
+            tests.add(new TestFunction("ans_" + base, base, "ars_n_spells:platform", 400, 0L, true,
+                helper -> runner.run(helper, entry, entry.minLevel(), base)));
+            if (entry.maxLevel() > entry.minLevel()) {
+                String max = base + "_max";
+                tests.add(new TestFunction("ans_" + max, max, "ars_n_spells:platform", 400, 0L, true,
+                    helper -> runner.run(helper, entry, entry.maxLevel(), max)));
+            }
+        }
     }
 
     private static void run(GameTestHelper helper, CatalogEntry entry, int level, String scenario) {
@@ -86,6 +131,17 @@ public final class ImportedGlyphSmokeGameTests {
         }
         ScenarioReport.executed("ImportedGlyphSmokeGameTests#" + scenario);
         ImportedIronEffect effect = ImportedGlyphRegistration.effect(new ImportedGlyphKey(entry.spellId(), level));
+        String loadedIrons = loadedIronsVersion();
+        if (IronsCompat.MODID.equals(entry.spellId().getNamespace())
+                && isExpectedAbsentForVersion(entry.spellId().getPath(), loadedIrons)) {
+            Dormancy dormancy = GlyphBehavior.variant(effect.key()).dormancy();
+            helper.assertTrue(dormancy == Dormancy.SPELL_NOT_REGISTERED, entry.spellId()
+                + " is absent in Iron's " + loadedIrons + ", so its glyph must be dormant for SPELL_NOT_REGISTERED, got " + dormancy);
+            LOGGER.info("[GlyphSmoke] spell={} level={} result=DORMANT reason=SPELL_NOT_REGISTERED (absent in Iron's {})",
+                entry.spellId(), level, loadedIrons);
+            helper.succeed();
+            return;
+        }
         if (!entry.enabledByDefault()) {
             Dormancy dormancy = GlyphBehavior.variant(effect.key()).dormancy();
             helper.assertTrue(dormancy == Dormancy.SPELL_DISABLED_BY_IRONS, entry.spellId()
@@ -145,6 +201,19 @@ public final class ImportedGlyphSmokeGameTests {
             LOGGER.info("[GlyphSmoke] spell={} level={} adapter={} target={} result=PASS outcomes={}", entry.spellId(), level,
                 entry.adapter().getPath(), entry.target(), outcomes);
         });
+    }
+
+    private static String loadedIronsVersion() {
+        return ModList.get().getModContainerById(IronsCompat.MODID)
+            .map(c -> c.getModInfo().getVersion().toString())
+            .orElse("");
+    }
+
+    private static boolean isExpectedAbsentForVersion(String spellPath, String version) {
+        if (version.isEmpty()) return false;
+        ArtifactVersion actual = new DefaultArtifactVersion(version);
+        if (actual.compareTo(IRONS_3_16_0) < 0 && ABSENT_BEFORE_3_16_0.contains(spellPath)) return true;
+        return actual.compareTo(IRONS_3_16_2) < 0 && ABSENT_BEFORE_3_16_2.contains(spellPath);
     }
 
     /** Place the target the spell needs and aim at it; returns the Ars spell to cast. */

@@ -1,0 +1,472 @@
+{
+ "_comment": "Extracted from live run-345-inv-neo-7/ars_n_spells/reports/glyph-inventory.json for GTBC's Geomancy Plus (gtbcs_geomancy_plus), trimmed to gtbcs_geomancy_plus.",
+ "mod_id": "irons_spellbooks",
+ "mod_version": "1.21.1-3.16.4",
+ "spells": [
+  {
+   "spell": "gtbcs_geomancy_plus:chunker",
+   "name": "Chunker",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    70,
+    120,
+    170,
+    220,
+    270,
+    320
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 440,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/chunker.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:dripstone_bolt",
+   "name": "Dripstone Bolt",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    10,
+    12,
+    14,
+    16,
+    18,
+    20,
+    22,
+    24,
+    26,
+    28
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 20,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/dripstone_bolt.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:eroding_boulder",
+   "name": "Eroding Boulder",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    66,
+    82,
+    98,
+    114
+   ],
+   "cast_time": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/eroding_boulder.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:fissure",
+   "name": "Fissure",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    15,
+    30,
+    45,
+    60,
+    75,
+    90,
+    105,
+    120
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 300,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/fissure.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:geo_conductor",
+   "name": "Geo Conductor",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    60,
+    120,
+    180
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1500,
+   "recast_count_at_max": 3,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/geo_conductor.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:petrivise",
+   "name": "Petrivise",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    60,
+    120,
+    180
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/petrivise.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:pillar_of_the_resounding_earth",
+   "name": "Pillar Of The Resounding Earth",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    70,
+    100,
+    130,
+    160,
+    190,
+    220
+   ],
+   "cast_time": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 1500,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/pillar_of_the_resounding_earth.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:seismic_surf",
+   "name": "Seismic Surf",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    40,
+    80,
+    120
+   ],
+   "cast_time": [
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 1800,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/seismic_surf.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:solar_beam",
+   "name": "Solar Beam",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    50,
+    50
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 240,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/solar_beam.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:solar_storm",
+   "name": "Solar Storm",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    40,
+    60,
+    80,
+    100,
+    120,
+    140,
+    160,
+    180
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 1800,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/solar_storm.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:tremor_spike",
+   "name": "Tremor Spike",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "COMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    80,
+    110,
+    140,
+    170
+   ],
+   "cast_time": [
+    16,
+    16,
+    16,
+    16,
+    16
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 3,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/tremor_spike.png"
+  },
+  {
+   "spell": "gtbcs_geomancy_plus:tremor_step",
+   "name": "Tremor Step",
+   "school": "gtbcs_geomancy_plus:geo",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    40,
+    60,
+    80
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1500,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "gtbcs_geomancy_plus:textures/gui/spell_icons/tremor_step.png"
+  }
+ ]
+}

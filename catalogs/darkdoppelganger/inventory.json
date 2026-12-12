@@ -1,0 +1,59 @@
+{
+ "_comment": "Extracted from live run-345-inv-neo-7/ars_n_spells/reports/glyph-inventory.json for Dark Doppelganger (darkdoppelganger), trimmed to darkdoppelganger.",
+ "mod_id": "irons_spellbooks",
+ "mod_version": "1.21.1-3.16.4",
+ "spells": [
+  {
+   "spell": "darkdoppelganger:doppel_portal",
+   "name": "Portal Jump",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "CONTINUOUS",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    3
+   ],
+   "cast_time": [
+    35
+   ],
+   "cooldown_ticks": 100,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "darkdoppelganger:textures/gui/spell_icons/doppel_portal.png"
+  },
+  {
+   "spell": "darkdoppelganger:summon_doppel_minion",
+   "name": "Summon Minion",
+   "school": "irons_spellbooks:ender",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    35
+   ],
+   "cast_time": [
+    40
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "darkdoppelganger:textures/gui/spell_icons/summon_doppel_minion.png"
+  }
+ ]
+}

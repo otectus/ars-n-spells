@@ -157,7 +157,7 @@ public class GlyphPressMenu extends AbstractContainerMenu {
     private int targetSlot(ItemStack stack) {
         if (IronGlyphBridges.get().isScrollItem(stack)) return GlyphPressBlockEntity.SLOT_SCROLL;
         if (GlyphPressBlockEntity.isPlate(stack)) return GlyphPressBlockEntity.SLOT_PLATE;
-        if (GlyphPressBlockEntity.isCatalyst(stack)) return GlyphPressBlockEntity.SLOT_CATALYST;
+        if (GlyphPressBlockEntity.isCatalyst(stack) && press.acceptsSelectedCatalyst(stack)) return GlyphPressBlockEntity.SLOT_CATALYST;
         return -1;
     }
 
@@ -202,7 +202,7 @@ public class GlyphPressMenu extends AbstractContainerMenu {
         }
 
         private GlyphPressPlan.Plan plan() {
-            int generation = GlyphBehavior.current().generation();
+            int generation = GlyphBehavior.workstationRevision();
             if (plan == null || plannedRevision != press.revision() || plannedGeneration != generation) {
                 plan = press.plan(viewer);
                 plannedRevision = press.revision();

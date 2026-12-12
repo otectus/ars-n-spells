@@ -174,7 +174,7 @@ public final class GlyphLibraryScreen extends Screen {
             });
         }
         nav(page, rows.size(), capacity, delta -> { page += delta; rebuild(); });
-        button("settings", left + 68, bottom(), inner - 138, tr("settings"), () -> BrowserPlatform.push(new PersonalDisplayScreen()));
+        button("settings", left + 68, bottom(), inner - 138, tr("settings"), () -> BrowserPlatform.push(new PersonalDisplayScreen(true)));
         button("close", left + inner - 68, bottom(), 68, Component.translatable("gui.done"), this::onClose);
     }
 

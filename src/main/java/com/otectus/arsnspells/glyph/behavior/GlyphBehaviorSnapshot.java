@@ -38,7 +38,12 @@ public final class GlyphBehaviorSnapshot {
      * @param requiresLearning whether Iron's requires it to be learned now (follows the school)
      */
     public record LiveSpell(boolean registered, boolean enabled, int maxLevel, List<String> rarityByLevel,
-                            @Nullable ResourceLocation school, boolean requiresLearning, int minLevel) {
+                            @Nullable ResourceLocation school, boolean requiresLearning, int minLevel, boolean learningReadable, boolean validBounds) {
+        public LiveSpell(boolean registered, boolean enabled, int maxLevel, List<String> rarityByLevel,
+                         @Nullable ResourceLocation school, boolean requiresLearning, int minLevel) {
+            this(registered, enabled, maxLevel, rarityByLevel, school, requiresLearning, minLevel, true, true);
+        }
+
         public LiveSpell(boolean registered, boolean enabled, int maxLevel, List<String> rarityByLevel) {
             this(registered, enabled, maxLevel, rarityByLevel, null, false, 1);
         }
@@ -137,7 +142,7 @@ public final class GlyphBehaviorSnapshot {
      */
     public static GlyphBehaviorSnapshot unsynced(ImportedGlyphCatalog catalog) {
         GlyphBehaviorSnapshot cached = unsyncedCache;
-        if (cached != null && cached.catalogHash.equals(catalog.hash())) return cached;
+        if (cached != null && cached.catalogHash.equals(catalog.executionHash())) return cached;
         Map<ResourceLocation, VariantBehavior> variants = new LinkedHashMap<>();
         Map<ResourceLocation, SpellFacts> spells = new LinkedHashMap<>();
         for (ImportedGlyphKey key : catalog.keys()) {
@@ -146,7 +151,7 @@ public final class GlyphBehaviorSnapshot {
         }
         for (CatalogEntry entry : catalog.entries())
             spells.put(entry.spellId(), new SpellFacts(entry.minLevel(), entry.maxLevel(), entry.school(), entry.requiresLearning()));
-        GlyphBehaviorSnapshot built = new GlyphBehaviorSnapshot(0, catalog.hash(), Settings.DEFAULTS, variants, Map.of(), spells,
+        GlyphBehaviorSnapshot built = new GlyphBehaviorSnapshot(0, catalog.executionHash(), Settings.DEFAULTS, variants, Map.of(), spells,
             List.of(), Map.of(), false);
         unsyncedCache = built;
         return built;
@@ -200,7 +205,7 @@ public final class GlyphBehaviorSnapshot {
                     firstString(specific.catalystTag(), defaults.catalystTag(), byTier.catalyst())));
             }
         }
-        return new GlyphBehaviorSnapshot(generation, catalog.hash(), settings, variants, selfOnly, spells,
+        return new GlyphBehaviorSnapshot(generation, catalog.executionHash(), settings, variants, selfOnly, spells,
             mappings.errors(), mappings.winners(), pending);
     }
 
@@ -224,6 +229,8 @@ public final class GlyphBehaviorSnapshot {
         if (!live.present()) return Dormancy.IRONS_ABSENT;
         if (liveSpell == null || !liveSpell.registered()) return Dormancy.SPELL_NOT_REGISTERED;
         if (!liveSpell.enabled()) return Dormancy.SPELL_DISABLED_BY_IRONS;
+        if (live.configReady() && !liveSpell.learningReadable()) return Dormancy.LEARNING_UNREADABLE;
+        if (live.configReady() && !liveSpell.validBounds()) return Dormancy.INVALID_NATIVE_BOUNDS;
         if (level > liveSpell.maxLevel()) return Dormancy.LEVEL_ABOVE_SERVER_MAX;
         if (level < liveSpell.minLevel()) return Dormancy.LEVEL_BELOW_SERVER_MIN;
         if (mappings.failedClosed().contains(entry.spellId())) return Dormancy.DISABLED_BY_PACK;
@@ -408,7 +415,7 @@ public final class GlyphBehaviorSnapshot {
         int generation = buf.readVarInt();
         String hash = buf.readUtf(64);
         String serverDigest = buf.readUtf(64);
-        if (!hash.equals(catalog.hash())) {
+        if (!hash.equals(catalog.executionHash())) {
             buf.skipBytes(buf.readableBytes());
             return new GlyphBehaviorSnapshot(generation, hash, Settings.DEFAULTS, Map.of(), Map.of(), Map.of(), List.of(), Map.of(), false, serverDigest);
         }

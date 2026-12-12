@@ -1,0 +1,741 @@
+{
+ "_comment": "Extracted from live run-345-inv-neo-7/ars_n_spells/reports/glyph-inventory.json for Discerning The Eldritch (discerning_the_eldritch), trimmed to discerning_the_eldritch.",
+ "mod_id": "irons_spellbooks",
+ "mod_version": "1.21.1-3.16.4",
+ "spells": [
+  {
+   "spell": "discerning_the_eldritch:abracadabra",
+   "name": "Abracadabra",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    75,
+    90,
+    105,
+    120,
+    135
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 1500,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/abracadabra.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:blades_of_rancor",
+   "name": "Blades of Rancor",
+   "school": "discerning_the_eldritch:ritual",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    90,
+    95,
+    100,
+    105,
+    110
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 5,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/blades_of_rancor.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:boogie_woogie",
+   "name": "Boogie Woogie",
+   "school": "irons_spellbooks:evocation",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    20,
+    25,
+    30,
+    35,
+    40
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 200,
+   "recast_count_at_max": 1,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/boogie_woogie.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:call_ascended_one",
+   "name": "Call: The Ascended One",
+   "school": "discerning_the_eldritch:ritual",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    1000
+   ],
+   "cast_time": [
+    100
+   ],
+   "cooldown_ticks": 20000,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/call_ascended_one.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:conjure_forsaken_aid",
+   "name": "Conjure: Forsaken Aid",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    110,
+    120,
+    130,
+    140,
+    150,
+    160,
+    170
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 2000,
+   "recast_count_at_max": 2,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/conjure_forsaken_aid.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:conjure_gaoler",
+   "name": "Conjure: Gaoler",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    500
+   ],
+   "cast_time": [
+    100
+   ],
+   "cooldown_ticks": 12000,
+   "recast_count_at_max": 1,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/conjure_gaoler.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:crystalline_carver",
+   "name": "Crystalline Carver",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    50,
+    55,
+    60,
+    65,
+    70
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 700,
+   "recast_count_at_max": 5,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/crystalline_carver.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:esoteric_edge",
+   "name": "Esoteric Edge",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    70,
+    85,
+    100,
+    115,
+    130
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/esoteric_edge.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:esoteric_strike",
+   "name": "Esoteric Strike",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    25,
+    30,
+    35,
+    40,
+    45
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 20,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/esoteric_strike.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:exorcism",
+   "name": "Exorcism",
+   "school": "irons_spellbooks:holy",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "EPIC"
+   ],
+   "mana_cost": [
+    75
+   ],
+   "cast_time": [
+    10
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/exorcism.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:glacial_edge",
+   "name": "Glacial Cleave",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    55,
+    60,
+    65,
+    70,
+    75,
+    80,
+    85,
+    90
+   ],
+   "cast_time": [
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/glacial_edge.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:guardians_gaze",
+   "name": "Guardian's Gaze",
+   "school": "irons_spellbooks:evocation",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "EPIC"
+   ],
+   "mana_cost": [
+    50
+   ],
+   "cast_time": [
+    0
+   ],
+   "cooldown_ticks": 200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/guardians_gaze.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:libras_judgement",
+   "name": "Libra's Judgement",
+   "school": "discerning_the_eldritch:ritual",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100
+   ],
+   "cast_time": [
+    20
+   ],
+   "cooldown_ticks": 900,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/libras_judgement.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:mend_flesh",
+   "name": "Mend Flesh",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    30,
+    35,
+    40
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/mend_flesh.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:otherworldly_presence",
+   "name": "Otherworldly Presence",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    40,
+    50,
+    60
+   ],
+   "cast_time": [
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 200,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/otherworldly_presence.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:ravenous_revenant",
+   "name": "Ravenous Revenant",
+   "school": "discerning_the_eldritch:ritual",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100
+   ],
+   "cast_time": [
+    20
+   ],
+   "cooldown_ticks": 700,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/ravenous_revenant.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:rift_walker",
+   "name": "Rift Walker",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    35,
+    45,
+    55,
+    65,
+    75
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 240,
+   "recast_count_at_max": 1,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/rift_walker.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:silence",
+   "name": "Silence",
+   "school": "irons_spellbooks:eldritch",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    120,
+    140,
+    160,
+    180
+   ],
+   "cast_time": [
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "cooldown_ticks": 4000,
+   "recast_count_at_max": 0,
+   "requires_learning": true,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/silence.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:soul_set_ablaze",
+   "name": "Soul Set Ablaze",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150
+   ],
+   "cast_time": [
+    60
+   ],
+   "cooldown_ticks": 4200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/soul_set_ablaze.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:soul_slice",
+   "name": "Soul Slice",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    75
+   ],
+   "cast_time": [
+    10
+   ],
+   "cooldown_ticks": 500,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/soul_slice.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:vein_ripper",
+   "name": "Vein Ripper",
+   "school": "irons_spellbooks:blood",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "COMMON",
+    "UNCOMMON",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    30,
+    45,
+    60,
+    75,
+    90
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/vein_ripper.png"
+  },
+  {
+   "spell": "discerning_the_eldritch:zealous_harbinger",
+   "name": "Zealous Executioner",
+   "school": "discerning_the_eldritch:ritual",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100
+   ],
+   "cast_time": [
+    20
+   ],
+   "cooldown_ticks": 700,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "discerning_the_eldritch:textures/gui/spell_icons/zealous_harbinger.png"
+  }
+ ]
+}

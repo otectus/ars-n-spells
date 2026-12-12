@@ -40,6 +40,7 @@ public final class ClientGlyphEvents {
 
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        com.otectus.arsnspells.cooldown.UnifiedCooldownManager.getClientTracker().clear();
         GlyphBehavior.clearClient();
         com.otectus.arsnspells.glyph.recipe.GlyphPressRecipes.behaviourChanged();
     }
@@ -47,6 +48,7 @@ public final class ClientGlyphEvents {
     /** 3.4.1 review SYNC-01: nothing of a previous server's glyph behaviour carries into a new connection. */
     @SubscribeEvent
     public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+        com.otectus.arsnspells.cooldown.UnifiedCooldownManager.getClientTracker().clear();
         GlyphBehavior.clearClient();
     }
 

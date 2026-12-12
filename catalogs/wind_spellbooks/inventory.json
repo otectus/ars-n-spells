@@ -1,63 +1,62 @@
 {
- "_comment": "Exported by IronGlyphCatalogGameTests (-PglyphCatalogDump) with Wind's Spellbooks 1.0.1 and Iron's 1.21.1-3.16.3 loaded, trimmed to the wind_spellbooks namespace.",
+ "_comment": "Extracted from live run-345-inv-neo-7/ars_n_spells/reports/glyph-inventory.json for Wind's Spellbooks (wind_spellbooks) 1.0.5, trimmed to wind_spellbooks.",
  "mod_id": "irons_spellbooks",
- "mod_version": "1.21.1-3.16.3",
+ "mod_version": "1.21.1-3.16.4",
  "spells": [
   {
-   "allow_crafting": true,
-   "allow_looting": true,
-   "ans_proxy": false,
-   "cast_time": [
-    0,
-    0,
-    0,
-    0
-   ],
-   "cast_type": "INSTANT",
-   "cooldown_ticks": 240,
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/aeropic.png",
-   "mana_cost": [
-    30,
-    35,
-    40,
-    45
-   ],
-   "max_level": 4,
-   "min_level": 1,
+   "spell": "wind_spellbooks:aeropic",
    "name": "Aeropic",
-   "none": false,
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 4,
    "rarity": [
     "UNCOMMON",
     "RARE",
     "EPIC",
     "LEGENDARY"
    ],
-   "recast_count_at_max": 3,
-   "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:aeropic"
-  },
-  {
-   "allow_crafting": true,
-   "allow_looting": true,
-   "ans_proxy": false,
+   "mana_cost": [
+    30,
+    35,
+    40,
+    45
+   ],
    "cast_time": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
     0,
     0,
     0,
     0
    ],
-   "cast_type": "INSTANT",
-   "cooldown_ticks": 300,
+   "cooldown_ticks": 240,
+   "recast_count_at_max": 3,
+   "requires_learning": false,
    "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/almighty_push.png",
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/aeropic.png"
+  },
+  {
+   "spell": "wind_spellbooks:almighty_push",
+   "name": "Almighty Push",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "UNCOMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
    "mana_cost": [
     40,
     45,
@@ -70,42 +69,42 @@
     80,
     85
    ],
-   "max_level": 10,
-   "min_level": 1,
-   "name": "Almighty Push",
-   "none": false,
-   "rarity": [
-    "UNCOMMON",
-    "UNCOMMON",
-    "UNCOMMON",
-    "RARE",
-    "RARE",
-    "RARE",
-    "EPIC",
-    "EPIC",
-    "LEGENDARY",
-    "LEGENDARY"
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
    ],
+   "cooldown_ticks": 300,
    "recast_count_at_max": 0,
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:almighty_push"
-  },
-  {
+   "enabled": true,
    "allow_crafting": true,
    "allow_looting": true,
+   "none": false,
    "ans_proxy": false,
-   "cast_time": [
-    20,
-    20,
-    20,
-    20,
-    20
-   ],
+   "icon": "wind_spellbooks:textures/gui/spell_icons/almighty_push.png"
+  },
+  {
+   "spell": "wind_spellbooks:iron_slash",
+   "name": "Iron Slash",
+   "school": "wind_spellbooks:wind",
    "cast_type": "LONG",
-   "cooldown_ticks": 160,
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/iron_slash.png",
+   "min_level": 1,
+   "max_level": 5,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY"
+   ],
    "mana_cost": [
     30,
     45,
@@ -113,80 +112,62 @@
     75,
     90
    ],
-   "max_level": 5,
-   "min_level": 1,
-   "name": "Iron Slash",
+   "cast_time": [
+    20,
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 160,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
    "none": false,
+   "ans_proxy": false,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/iron_slash.png"
+  },
+  {
+   "spell": "wind_spellbooks:tailwind",
+   "name": "Tailwind",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
    "rarity": [
-    "UNCOMMON",
-    "RARE",
     "RARE",
     "EPIC",
     "LEGENDARY"
    ],
-   "recast_count_at_max": 0,
-   "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:iron_slash"
-  },
-  {
-   "allow_crafting": true,
-   "allow_looting": true,
-   "ans_proxy": false,
-   "cast_time": [
-    0,
-    0,
-    0
-   ],
-   "cast_type": "INSTANT",
-   "cooldown_ticks": 800,
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/tailwind.png",
    "mana_cost": [
     50,
     75,
     100
    ],
-   "max_level": 3,
-   "min_level": 1,
-   "name": "Tailwind",
-   "none": false,
-   "rarity": [
-    "RARE",
-    "EPIC",
-    "LEGENDARY"
+   "cast_time": [
+    0,
+    0,
+    0
    ],
+   "cooldown_ticks": 800,
    "recast_count_at_max": 0,
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:tailwind"
-  },
-  {
+   "enabled": true,
    "allow_crafting": true,
    "allow_looting": true,
-   "ans_proxy": false,
-   "cast_time": [
-    60,
-    60,
-    60,
-    60,
-    60
-   ],
-   "cast_type": "LONG",
-   "cooldown_ticks": 2000,
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/tornado.png",
-   "mana_cost": [
-    200,
-    250,
-    300,
-    350,
-    400
-   ],
-   "max_level": 5,
-   "min_level": 1,
-   "name": "Tornado",
    "none": false,
+   "ans_proxy": false,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/tailwind.png"
+  },
+  {
+   "spell": "wind_spellbooks:tornado",
+   "name": "Tornado",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
    "rarity": [
     "EPIC",
     "EPIC",
@@ -194,31 +175,49 @@
     "LEGENDARY",
     "LEGENDARY"
    ],
+   "mana_cost": [
+    200,
+    250,
+    300,
+    350,
+    400
+   ],
+   "cast_time": [
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "cooldown_ticks": 2000,
    "recast_count_at_max": 0,
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:tornado"
-  },
-  {
+   "enabled": true,
    "allow_crafting": true,
    "allow_looting": true,
+   "none": false,
    "ans_proxy": false,
-   "cast_time": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
-   ],
+   "icon": "wind_spellbooks:textures/gui/spell_icons/tornado.png"
+  },
+  {
+   "spell": "wind_spellbooks:wind_blade",
+   "name": "Wind Blade",
+   "school": "wind_spellbooks:wind",
    "cast_type": "INSTANT",
-   "cooldown_ticks": 20,
-   "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_blade.png",
+   "min_level": 1,
+   "max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
    "mana_cost": [
     15,
     17,
@@ -231,59 +230,59 @@
     31,
     33
    ],
-   "max_level": 10,
-   "min_level": 1,
-   "name": "Wind Blade",
-   "none": false,
-   "rarity": [
-    "COMMON",
-    "COMMON",
-    "COMMON",
-    "UNCOMMON",
-    "UNCOMMON",
-    "RARE",
-    "RARE",
-    "EPIC",
-    "EPIC",
-    "LEGENDARY"
-   ],
-   "recast_count_at_max": 0,
-   "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:wind_blade"
-  },
-  {
-   "allow_crafting": true,
-   "allow_looting": true,
-   "ans_proxy": false,
    "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
     0,
     0,
     0
    ],
-   "cast_type": "INSTANT",
-   "cooldown_ticks": 100,
+   "cooldown_ticks": 20,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
    "enabled": true,
-   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_jump.png",
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_blade.png"
+  },
+  {
+   "spell": "wind_spellbooks:wind_jump",
+   "name": "Wind Jump",
+   "school": "wind_spellbooks:wind",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 3,
+   "rarity": [
+    "UNCOMMON",
+    "RARE",
+    "LEGENDARY"
+   ],
    "mana_cost": [
     30,
     30,
     30
    ],
-   "max_level": 3,
-   "min_level": 1,
-   "name": "Wind Jump",
-   "none": false,
-   "rarity": [
-    "UNCOMMON",
-    "RARE",
-    "LEGENDARY"
+   "cast_time": [
+    0,
+    0,
+    0
    ],
+   "cooldown_ticks": 100,
    "recast_count_at_max": 0,
    "requires_learning": false,
-   "school": "wind_spellbooks:wind",
-   "spell": "wind_spellbooks:wind_jump"
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "wind_spellbooks:textures/gui/spell_icons/wind_jump.png"
   }
- ],
- "wind_spellbooks": "1.0.1"
+ ]
 }

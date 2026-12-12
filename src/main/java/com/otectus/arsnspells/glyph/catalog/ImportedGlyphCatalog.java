@@ -88,9 +88,18 @@ public final class ImportedGlyphCatalog {
     private final Map<ResourceLocation, ImportedGlyphKey> byPartId;
     private final List<ImportedGlyphKey> sortedKeys;
     private final String hash;
+    private final String executionHash;
     private final List<String> errors;
+    private final Map<ResourceLocation, RestrictedSpell> byRestricted;
 
-    private ImportedGlyphCatalog(List<CatalogEntry> entries, List<String> errors) {
+    /**
+     * A spell intentionally excluded from glyph registration because upstream restricts it to
+     * mobs, familiars, or equipment. Carries zero registered glyph identities.
+     */
+    public record RestrictedSpell(ResourceLocation spellId, @Nullable String name, @Nullable ResourceLocation school,
+                                  @Nullable String castType, String reason, String catalog, String sourceCatalog) {}
+
+    private ImportedGlyphCatalog(List<CatalogEntry> entries, List<String> errors, Map<ResourceLocation, RestrictedSpell> restricted) {
         Map<ResourceLocation, CatalogEntry> spells = new TreeMap<>(ResourceLocation::compareNamespaced);
         Map<ResourceLocation, ImportedGlyphKey> parts = new TreeMap<>(ResourceLocation::compareNamespaced);
         for (CatalogEntry entry : entries) {
@@ -107,11 +116,15 @@ public final class ImportedGlyphCatalog {
         Collections.sort(keys);
         this.sortedKeys = List.copyOf(keys);
         this.errors = List.copyOf(errors);
-        this.hash = digest(this.entries);
+        this.hash = digest(this.entries, false);
+        this.executionHash = digest(this.entries, true);
+        Map<ResourceLocation, RestrictedSpell> sortedRestricted = new TreeMap<>(ResourceLocation::compareNamespaced);
+        sortedRestricted.putAll(restricted);
+        this.byRestricted = Collections.unmodifiableMap(sortedRestricted);
     }
 
     public static ImportedGlyphCatalog empty() {
-        return new ImportedGlyphCatalog(List.of(), List.of());
+        return new ImportedGlyphCatalog(List.of(), List.of(), Map.of());
     }
 
     /** The catalog this game loaded at startup. */
@@ -145,17 +158,43 @@ public final class ImportedGlyphCatalog {
         // group in source order: a retained copy is identities only and must never precede a live declaration.
         ordered.sort(java.util.Comparator.comparingInt(ImportedGlyphCatalog::loadGroup).thenComparing(Manifest::source));
         Map<ResourceLocation, CatalogEntry> spells = new java.util.LinkedHashMap<>();
+        Map<ResourceLocation, RestrictedSpell> restrictedSpells = new java.util.LinkedHashMap<>();
         List<String> problems = new ArrayList<>();
         int variants = 0;
         for (Manifest manifest : ordered) {
             List<String> errors = new ArrayList<>();
             List<CatalogEntry> parsed = new ArrayList<>();
-            parse(manifest.source(), manifest.json(), manifest.required(), parsed, errors);
+            List<RestrictedSpell> parsedRestricted = new ArrayList<>();
+            parse(manifest.source(), manifest.json(), manifest.required(), parsed, parsedRestricted, errors);
             Map<ResourceLocation, CatalogEntry> candidate = new java.util.LinkedHashMap<>(spells);
+            Map<ResourceLocation, RestrictedSpell> candidateRestricted = new java.util.LinkedHashMap<>(restrictedSpells);
             List<String> notes = new ArrayList<>();
             for (CatalogEntry entry : parsed) {
+                RestrictedSpell prevRestricted = candidateRestricted.get(entry.spellId());
+                if (prevRestricted != null) {
+                    if (!manifest.required() && prevRestricted.catalog().equals(entry.catalog())) {
+                        candidateRestricted.remove(entry.spellId());
+                        notes.add(entry.spellId() + " promoted from restricted to catalogued by " + manifest.source());
+                    } else {
+                        errors.add(entry.spellId() + " is already marked restricted by " + prevRestricted.sourceCatalog());
+                        continue;
+                    }
+                }
                 String refusal = merge(candidate, entry, manifest.source(), notes);
                 if (refusal != null) errors.add(refusal);
+            }
+            for (RestrictedSpell restricted : parsedRestricted) {
+                if (candidate.containsKey(restricted.spellId())) {
+                    errors.add(restricted.spellId() + " is already catalogued in 'spells' by "
+                        + candidate.get(restricted.spellId()).sourceCatalog() + "; a published spell cannot move to 'restricted'");
+                    continue;
+                }
+                RestrictedSpell existing = candidateRestricted.get(restricted.spellId());
+                if (existing == null || existing.catalog().equals(restricted.catalog())) {
+                    candidateRestricted.put(restricted.spellId(), restricted);
+                } else {
+                    errors.add(restricted.spellId() + " is already marked restricted by " + existing.sourceCatalog());
+                }
             }
             int candidateVariants = 0;
             for (CatalogEntry entry : candidate.values()) candidateVariants += entry.registeredMax() - entry.minLevel() + 1;
@@ -168,10 +207,11 @@ public final class ImportedGlyphCatalog {
                 continue;
             }
             spells = candidate;
+            restrictedSpells = candidateRestricted;
             variants = candidateVariants;
             for (String note : notes) LOGGER.info("[ImportedGlyphs] catalog {}: {}", manifest.source(), note);
         }
-        ImportedGlyphCatalog catalog = new ImportedGlyphCatalog(new ArrayList<>(spells.values()), problems);
+        ImportedGlyphCatalog catalog = new ImportedGlyphCatalog(new ArrayList<>(spells.values()), problems, restrictedSpells);
         List<String> lost = new ArrayList<>();
         for (ResourceLocation id : ledger) if (!catalog.byPartId.containsKey(id)) lost.add(id.toString());
         if (!lost.isEmpty())
@@ -249,7 +289,8 @@ public final class ImportedGlyphCatalog {
 
     /** Fields a catalog document may have; anything else rejects the manifest. */
     private static final Set<String> ROOT_FIELDS = Set.of("schema_version", "catalog", "catalog_version", "id_encoding", "digest",
-        "provenance", "source", "excluded", "irons_builds", "spells", "_comment");
+        "provenance", "source", "excluded", "irons_builds", "spells", "restricted", "_comment");
+    private static final Set<String> RESTRICTED_FIELDS = Set.of("spell", "name", "school", "cast_type", "reason");
     private static final Set<String> SPELL_FIELDS = Set.of("spell", "name", "school", "cast_type", "levels", "rarity", "tier", "adapter",
         "adapter_version", "status", "reason", "requires_learning", "enabled_by_default", "irons_versions", "target",
         "final_effect_only", "icon");
@@ -265,10 +306,11 @@ public final class ImportedGlyphCatalog {
     public static final int MAX_ADAPTER_VERSION = 1000;
 
     static void parse(String source, String json, List<CatalogEntry> out, List<String> errors) {
-        parse(source, json, false, out, errors);
+        parse(source, json, false, out, new ArrayList<>(), errors);
     }
 
-    static void parse(String source, String json, boolean required, List<CatalogEntry> out, List<String> errors) {
+    static void parse(String source, String json, boolean required, List<CatalogEntry> out,
+                      List<RestrictedSpell> restrictedOut, List<String> errors) {
         if (json.length() > MAX_MANIFEST_BYTES) {
             errors.add(source + ": manifest larger than " + MAX_MANIFEST_BYTES + " bytes, ignored");
             return;
@@ -278,6 +320,7 @@ public final class ImportedGlyphCatalog {
         String catalogName;
         String version;
         JsonArray spells;
+        JsonArray restricted;
         try {
             root = CatalogJson.parseObject(json);
             CatalogJson.onlyFields(root, ROOT_FIELDS, "");
@@ -294,6 +337,7 @@ public final class ImportedGlyphCatalog {
             String named = CatalogJson.optionalString(root, "catalog", "", 128);
             catalogName = named == null ? source : named;
             spells = CatalogJson.array(root, "spells", "", MAX_SPELLS);
+            restricted = CatalogJson.optionalArray(root, "restricted", "", MAX_SPELLS);
         } catch (RuntimeException invalid) {
             errors.add(source + ": " + invalid.getMessage());
             return;
@@ -312,6 +356,33 @@ public final class ImportedGlyphCatalog {
                 out.add(entry(source, spellId, spell, where, schema, catalogName, version, required));
             } catch (RuntimeException invalid) {
                 errors.add(source + ": " + (invalid.getMessage() == null ? where + invalid : invalid.getMessage()));
+            }
+        }
+        if (restricted != null) {
+            java.util.Set<ResourceLocation> seenRestricted = new java.util.HashSet<>();
+            for (int index = 0; index < restricted.size(); index++) {
+                String where = "restricted[" + index + "]: ";
+                try {
+                    JsonElement element = restricted.get(index);
+                    if (!element.isJsonObject()) throw new IllegalArgumentException(where + "must be an object");
+                    JsonObject entry = element.getAsJsonObject();
+                    CatalogJson.onlyFields(entry, RESTRICTED_FIELDS, where);
+                    ResourceLocation spellId = CatalogJson.id(entry, "spell", where);
+                    where = spellId + ": ";
+                    if (!seenRestricted.add(spellId)) throw new IllegalArgumentException(where + "duplicate restricted spell in this source");
+                    if (seen.contains(spellId)) throw new IllegalArgumentException(where + "listed in both 'spells' and 'restricted'");
+                    if ("ars_n_spells".equals(spellId.getNamespace())) throw new IllegalArgumentException(where + "ANS's own proxy spells are never imported");
+                    String reason = CatalogJson.string(entry, "reason", where, 512);
+                    String name = CatalogJson.optionalString(entry, "name", where, 256);
+                    String schoolText = CatalogJson.optionalString(entry, "school", where, 256);
+                    ResourceLocation school = schoolText == null ? null : CatalogJson.idValue(schoolText, where + "'school'");
+                    String castTypeText = CatalogJson.optionalString(entry, "cast_type", where, 16);
+                    if (castTypeText != null && !CAST_TYPES.contains(castTypeText))
+                        throw new IllegalArgumentException(where + "'cast_type' must be INSTANT, LONG or CONTINUOUS (found " + castTypeText + ")");
+                    restrictedOut.add(new RestrictedSpell(spellId, name, school, castTypeText, reason, catalogName, source));
+                } catch (RuntimeException invalid) {
+                    errors.add(source + ": " + (invalid.getMessage() == null ? where + invalid : invalid.getMessage()));
+                }
             }
         }
     }
@@ -408,15 +479,19 @@ public final class ImportedGlyphCatalog {
         return out;
     }
 
-    private static String digest(List<CatalogEntry> entries) {
+    private static String digest(List<CatalogEntry> entries, boolean execution) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
+            if (execution) md.update("ans-iron-glyph-execution/v1\n".getBytes(StandardCharsets.UTF_8));
             List<CatalogEntry> sorted = new ArrayList<>(entries);
             sorted.sort((a, b) -> a.spellId().compareNamespaced(b.spellId()));
             for (CatalogEntry e : sorted) {
                 String line = e.spellId() + "|" + e.minLevel() + "|" + e.maxLevel() + "|" + e.registeredMax() + "|" + e.adapter()
                     + "|" + e.target() + "|" + e.school() + "|" + e.castType() + "|" + e.status() + "|" + e.finalEffectOnly()
-                    + "|" + e.defaultTier() + "\n";
+                    + "|" + e.defaultTier();
+                if (execution) line += "|" + e.adapterVersion() + "|" + e.rarity() + "|" + e.requiresLearning()
+                    + "|" + e.enabledByDefault();
+                line += "\n";
                 md.update(line.getBytes(StandardCharsets.UTF_8));
             }
             return HexFormat.of().formatHex(md.digest());
@@ -432,6 +507,17 @@ public final class ImportedGlyphCatalog {
     @Nullable
     public CatalogEntry entry(ResourceLocation spellId) {
         return bySpell.get(spellId);
+    }
+
+    /** Restriction entry when a catalog intentionally excluded {@code spellId} with no glyph identities. */
+    @Nullable
+    public RestrictedSpell restricted(ResourceLocation spellId) {
+        return byRestricted.get(spellId);
+    }
+
+    /** All spells intentionally excluded from glyph registration across loaded catalogs. */
+    public Map<ResourceLocation, RestrictedSpell> restrictedSpells() {
+        return byRestricted;
     }
 
     /** The key a registered part id stands for, if it is one of this catalog's glyphs. */
@@ -452,6 +538,8 @@ public final class ImportedGlyphCatalog {
     public int variantCount() {
         return byPartId.size();
     }
+
+    public String executionHash() { return executionHash; }
 
     public String hash() {
         return hash;

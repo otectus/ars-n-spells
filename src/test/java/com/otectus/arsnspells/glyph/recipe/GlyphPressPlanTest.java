@@ -7,6 +7,7 @@ import com.otectus.arsnspells.glyph.behavior.GlyphMappings;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -106,5 +107,21 @@ class GlyphPressPlanTest {
             GlyphBehaviorSnapshot.Settings.DEFAULTS, Set.of()));
         assertTrue(before.sameTerms(same));
         assertFalse(before.sameTerms(cheaper), "a changed Source cost is a different recipe");
+    }
+
+    @Test
+    void restrictedUpstreamScrollRefusesPressBeforeNoAdapter() {
+        String json = """
+            {"schema_version": 2, "catalog": "addon", "spells": [],
+             "restricted": [{"spell": "addon:familiar_spell", "reason": "familiar_only"}]}""";
+        var catalog = com.otectus.arsnspells.glyph.catalog.ImportedGlyphCatalog.fromManifests(Map.of("addon", json));
+        var restrictedPlan = GlyphPressPlan.plan(
+            inputs(ScrollReading.spell(ResourceLocation.parse("addon:familiar_spell"), 1), true, 4, null, 0, true),
+            catalog, GlyphTestFixtures.snapshot());
+        assertEquals(GlyphPressPlan.Reason.RESTRICTED_UPSTREAM, restrictedPlan.reason());
+        var unknownPlan = GlyphPressPlan.plan(
+            inputs(ScrollReading.spell(ResourceLocation.parse("addon:other_unknown"), 1), true, 4, null, 0, true),
+            catalog, GlyphTestFixtures.snapshot());
+        assertEquals(GlyphPressPlan.Reason.NO_ADAPTER, unknownPlan.reason());
     }
 }

@@ -56,6 +56,41 @@ public final class ImportedGlyphGameTests {
 
     // ---- Families ----
 
+    @GameTest(template = "platform", batch = "ans_review_protection")
+    public static void ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = caster(helper, "claim_touch_dig", GameType.SURVIVAL);
+        fund(player);
+        BlockPos block = FRONT;
+        helper.setBlock(block, Blocks.DIRT);
+        aim(player, Vec3.atCenterOf(helper.absolutePos(block)));
+        Spell spell = spell(MethodTouch.INSTANCE, glyph("touch_dig", 1));
+        var pos = helper.absolutePos(block);
+        int[] policyCalls = {0};
+        java.util.function.Consumer<net.neoforged.neoforge.event.level.BlockEvent.BreakEvent> claim = event -> {
+            if (event.getPos().equals(pos)) {
+                helper.assertTrue(event.getPlayer() == player, "the native permission event must name the original caster");
+                policyCalls[0]++;
+                event.setCanceled(true);
+            }
+        };
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.addListener(net.neoforged.bus.api.EventPriority.NORMAL, false, net.neoforged.neoforge.event.level.BlockEvent.BreakEvent.class, claim);
+        try {
+            cast(player, spell);
+        } finally {
+            bus.unregister(claim);
+        }
+        helper.assertTrue(policyCalls[0] == 1, "Touch Dig must make one native permission check");
+        helper.assertBlockPresent(Blocks.DIRT, block);
+        ServerPlayer permitted = caster(helper, "allow_touch_dig", GameType.SURVIVAL);
+        fund(permitted);
+        aim(permitted, Vec3.atCenterOf(pos));
+        cast(permitted, spell);
+        helper.assertBlockPresent(Blocks.AIR, block);
+        helper.succeed();
+    }
+
     @GameTest(template = "platform", batch = "ans_glyph_runtime")
     public static void ironsLoaded_selfHeal_healsTheCaster(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
@@ -615,14 +650,18 @@ public final class ImportedGlyphGameTests {
         ServerPlayer quick = caster(helper, "glyph_accel", GameType.SURVIVAL);
         fund(quick);
         int nativeTicks = com.otectus.arsnspells.glyph.IronGlyphBridges.get().effectiveCastTime(slow, 1, quick);
-        Pig first = pig(helper);
+        // Separate the two pigs across opposite corners (>3 blocks) so Iron's 3.15.0..3.16.1 AOE Slow
+        // cannot splash onto the decelerated test pig before its own charge finishes.
+        quick.moveTo(helper.absoluteVec(new Vec3(3.5, 2.0, 3.5)));
+        Pig first = helper.spawn(EntityType.PIG, new Vec3(4.5, 2.0, 4.5));
+        first.setNoAi(true);
         aim(quick, first.getBoundingBox().getCenter());
         GlyphSessions.clearOutcomes(quick.getUUID());
         cast(quick, spell(MethodTouch.INSTANCE, glyph("slow", 1), com.hollingsworth.arsnouveau.common.spell.augment.AugmentAccelerate.INSTANCE));
         ServerPlayer slowCaster = caster(helper, "glyph_decel", GameType.SURVIVAL);
         fund(slowCaster);
-        slowCaster.moveTo(helper.absoluteVec(new Vec3(1.5, 2.0, 0.5)));
-        Pig second = helper.spawn(EntityType.PIG, new Vec3(3.5, 2.0, 0.5));
+        slowCaster.moveTo(helper.absoluteVec(new Vec3(1.5, 2.0, 1.5)));
+        Pig second = helper.spawn(EntityType.PIG, new Vec3(0.5, 2.0, 0.5));
         second.setNoAi(true);
         aim(slowCaster, second.getBoundingBox().getCenter());
         GlyphSessions.clearOutcomes(slowCaster.getUUID());

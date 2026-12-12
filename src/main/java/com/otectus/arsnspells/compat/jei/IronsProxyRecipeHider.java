@@ -8,7 +8,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -62,29 +61,30 @@ final class IronsProxyRecipeHider {
      */
     private static boolean isProxyRecipe(ArcaneAnvilJeiRecipe recipe) {
         var items = recipe.getRecipeItems();
-        List<ItemStack> all = new ArrayList<>();
-        addAll(all, items.a());
-        addAll(all, items.b());
-        addAll(all, items.c());
+        int state = scanStacks(items.a(), 0);
+        if (state < 0) return false;
+        state = scanStacks(items.b(), state);
+        if (state < 0) return false;
+        state = scanStacks(items.c(), state);
+        return state > 0;
+    }
 
-        boolean sawProxy = false;
-        for (ItemStack stack : all) {
+    /** Returns -1 if any genuine spell container is present, 1 if at least one proxy was seen, or {@code state} unchanged. */
+    private static int scanStacks(List<ItemStack> stacks, int state) {
+        if (stacks == null || stacks.isEmpty()) {
+            return state;
+        }
+        for (int i = 0, n = stacks.size(); i < n; i++) {
+            ItemStack stack = stacks.get(i);
             if (stack == null || stack.isEmpty()) {
                 continue;
             }
             if (ArsCrossProxyHiding.isProxyOnlyStack(stack)) {
-                sawProxy = true;
+                state = 1;
             } else if (ArsCrossProxyHiding.isSpellContainerStack(stack)) {
-                // A real spell is part of this recipe — it is not one of ours.
-                return false;
+                return -1;
             }
         }
-        return sawProxy;
-    }
-
-    private static void addAll(List<ItemStack> sink, List<ItemStack> source) {
-        if (source != null) {
-            sink.addAll(source);
-        }
+        return state;
     }
 }

@@ -60,6 +60,16 @@ public final class BrowserModel {
         return !imported || mode == DisplayMode.FLAT && readyAndAvailable;
     }
 
+    /**
+     * Whether a spell editor ANS cannot host (another mod's replacement subclass) keeps imported
+     * glyphs in its own palette. It has no library to open, so Organized and Individual levels
+     * leave its palette exactly as that editor built it. Hidden still hides them: the personal
+     * choice must not depend on which editor class happens to be open.
+     */
+    public static boolean inUnsupportedEditorPalette(DisplayMode mode) {
+        return mode != DisplayMode.HIDDEN;
+    }
+
     public List<Row> rows(DisplayMode mode, boolean pending, Filters filters, Set<String> favorites, int bookTier) {
         if (mode == DisplayMode.HIDDEN || pending) return List.of();
         String query = fold(filters.query.strip());

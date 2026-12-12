@@ -15,6 +15,10 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
     /** Mirrors {@code CastProbe.PROPERTY}; a mixin plugin must not load mod classes. */
     static final String CAST_PROBE_PROPERTY = "ans.gametest.castProbe";
     private boolean ironsPresent;
+    /** Iron's 1.21.1-3.15.5+ has RaycastBuilder; 3.15.0..3.15.4 do not. */
+    private boolean raycastBuilderPresent;
+    /** ArcaneAnvilRecipeMaker is only loaded when Iron's JEI integration and JEI are present. */
+    private boolean ironsJeiAnvilPresent;
     private boolean arsManaCapPresent;
     private boolean arsSpellResolverPresent;
     private boolean arsGlyphEditorPresent;
@@ -23,6 +27,9 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
     public void onLoad(String mixinPackage) {
         ironsPresent = resourceExists("io/redspace/ironsspellbooks/api/spells/AbstractSpell.class")
             && resourceExists("io/redspace/ironsspellbooks/api/magic/MagicData.class");
+        raycastBuilderPresent = resourceExists("io/redspace/ironsspellbooks/api/util/RaycastBuilder.class");
+        ironsJeiAnvilPresent = resourceExists("io/redspace/ironsspellbooks/jei/ArcaneAnvilRecipeMaker.class")
+            && resourceExists("mezz/jei/api/IModPlugin.class");
         // Ars is a required dependency, but its version range is wide ([5.0.0,)),
         // so a future restructure could remove these targets. Probe them too so the
         // Ars-side mixins fail soft (skip) instead of crashing mod load on a class
@@ -46,6 +53,12 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.endsWith("MixinCastProbe")) {
             return ironsPresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
         }
+        if (mixinClassName.endsWith("MixinRaycastBuilderGlyph")) {
+            return ironsPresent && raycastBuilderPresent;
+        }
+        if (mixinClassName.endsWith("MixinIronsArcaneAnvilRecipeMaker")) {
+            return ironsPresent && ironsJeiAnvilPresent;
+        }
         // ANS-CRIT-001: every mixin that names an Iron's class in its @Mixin target or
         // its own bytecode must be listed here. MixinIronsCastValidation and
         // MagicDataAccessor were once missing from this list, and an Iron's-less
@@ -65,8 +78,8 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
             || mixinClassName.endsWith("MixinInscriptionTableScreen")
             || mixinClassName.endsWith("MixinAbstractSpellArsIcon")
             || mixinClassName.endsWith("MixinItemStackIconContext")
-            || mixinClassName.endsWith("MixinRaycastBuilderGlyph")
-            || mixinClassName.endsWith("MixinUtilsTargetBlockGlyph")) {
+            || mixinClassName.endsWith("MixinUtilsTargetBlockGlyph")
+            || mixinClassName.endsWith("MixinClipContextGlyph")) {
             return ironsPresent;
         }
         if (mixinClassName.endsWith("MixinManaCapability")) {

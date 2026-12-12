@@ -1,0 +1,93 @@
+{
+ "_comment": "Strict adapter assignments for Iron's Spells 'n Spellbooks: Chronomancy (chronomancy) on NeoForge 1.21.1.",
+ "spells": {
+  "chronomancy:accelerated_zone": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (accelerated_zone)."
+  },
+  "chronomancy:backtrack": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches BacktrackBoltEntity."
+  },
+  "chronomancy:blue_shift": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (blue_shift)."
+  },
+  "chronomancy:borrowed_future": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (borrowed_future)."
+  },
+  "chronomancy:chrono_double": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (chrono_double)."
+  },
+  "chronomancy:paradox_mirage": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (paradox_mirage)."
+  },
+  "chronomancy:rewind": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (rewind)."
+  },
+  "chronomancy:rift": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "Targets a living entity via preCastTargetHelper (rift)."
+  },
+  "chronomancy:sands_of_time": {
+   "adapter": "ars_n_spells:channel",
+   "target": "self",
+   "reason": "Continuous cone projectile along the caster's look."
+  },
+  "chronomancy:summon_chronomaly": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons ChronomalyEntity owned by the caster."
+  },
+  "chronomancy:temporal_stasis_beam": {
+   "adapter": "ars_n_spells:position",
+   "target": "any",
+   "reason": "Raycasts a stasis beam toward the Ars hit."
+  },
+  "chronomancy:the_world_stop": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (the_world_stop)."
+  },
+  "chronomancy:time_dilation_field": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (time_dilation_field)."
+  },
+  "chronomancy:time_piercing_needle": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (time_piercing_needle)."
+  },
+  "chronomancy:time_walk": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centered Chronomancy spell (time_walk)."
+  },
+  "chronomancy:yellow_shift": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "Targets a living entity via preCastTargetHelper (yellow_shift)."
+  }
+ },
+ "restricted": {
+  "chronomancy:schrodinger_box": {
+   "reason": "Mob-only ability requiring SchrodingerTestMageEntity in checkPreCastConditions (allowCrafting=false, allowLooting=false)."
+  },
+  "chronomancy:spatial_cut": {
+   "reason": "Weapon-bound ability requiring Watcher's Rapier held with an active anchor (allowCrafting=false, allowLooting=false)."
+  }
+ }
+}

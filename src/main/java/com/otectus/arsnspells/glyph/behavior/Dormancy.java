@@ -32,7 +32,9 @@ public enum Dormancy {
     /** 3.4.1 review CATALOG-02: the catalog names an adapter contract version newer than this build implements. */
     ADAPTER_TOO_NEW,
     /** 3.4.1 review SAVE-01: only ANS's retained copy keeps this identity registered; its catalog package is not installed. */
-    PACKAGE_MISSING;
+    PACKAGE_MISSING,
+    LEARNING_UNREADABLE,
+    INVALID_NATIVE_BOUNDS;
 
     public boolean available() {
         return this == AVAILABLE;

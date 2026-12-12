@@ -1,7 +1,6 @@
 package com.otectus.arsnspells.mixin.irons;
 
 import com.otectus.arsnspells.glyph.runtime.AdapterFrame;
-import io.redspace.ironsspellbooks.api.util.RaycastBuilder;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -21,8 +20,13 @@ import java.util.function.Predicate;
  * raycasts land on the Ars hit (see {@link AdapterFrame}). The raycast's own entity filter still
  * applies, so a spell that may only target, say, its caster's summons cannot be pointed at
  * anything else. Every other raycast is untouched.
+ *
+ * <p>{@code RaycastBuilder} was introduced in Iron's 1.21.1-3.15.5, so this mixin targets it by
+ * name and is gated by {@link com.otectus.arsnspells.mixin.ArsNSpellsMixinPlugin}; Iron's
+ * 1.21.1-3.15.0 through 3.15.4 use {@link MixinUtilsTargetBlockGlyph}'s
+ * {@code Utils.internalRaycastForEntity} hook instead.
  */
-@Mixin(value = RaycastBuilder.class, remap = false)
+@Mixin(targets = "io.redspace.ironsspellbooks.api.util.RaycastBuilder", remap = false)
 public abstract class MixinRaycastBuilderGlyph {
 
     @Shadow @Final private Entity originEntity;

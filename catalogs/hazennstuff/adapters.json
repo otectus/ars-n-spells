@@ -1,0 +1,195 @@
+{
+ "_comment": "Strict adapter assignments for Hazen 'n Stuff (hazennstuff) 1.4.0.14 on NeoForge 1.21.1, from each spell class's bytecode (cast type, targeting helper, spawned entity type).",
+ "spells": {
+  "hazennstuff:arcane_cards": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Throws a fan of AbstractMagicProjectile cards (Club, Diamond, Heart, Spade) along the caster's aim."
+  },
+  "hazennstuff:bone_bolt": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a BoneBolt AbstractMagicProjectile."
+  },
+  "hazennstuff:call_forth_terraprisma": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons SummonedTerraprisma, an IMagicSummon owned by the caster (Iron's SummonManager); Iron's recast dismisses it."
+  },
+  "hazennstuff:cinderous_step": {
+   "adapter": "ars_n_spells:teleport",
+   "target": "position",
+   "reason": "Iron's TeleportData / Utils.handleSpellTeleport with its own getDistance(int, LivingEntity), as irons_spellbooks:frost_step; applies Flame Kissed on arrival."
+  },
+  "hazennstuff:cosmic_bolt": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a CosmicBolt AbstractMagicProjectile."
+  },
+  "hazennstuff:counterspell_spider_lily": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a SpiderLily AbstractMagicProjectile that counterspells what it hits."
+  },
+  "hazennstuff:dazzling_obliteration": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "checkPreCastConditions requires an entity from preCastTargetHelper (TargetEntityCastData); fires Ningu Demonbane petal blades at it."
+  },
+  "hazennstuff:death_sentence": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "fireProjectiles spawns DeathSentence AbstractMagicProjectiles along the caster's aim."
+  },
+  "hazennstuff:endraconic_meteor": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Spawns an EndraconicMeteor AbstractMagicProjectile from the caster's look vector."
+  },
+  "hazennstuff:energy_burst": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches an EnergyBurst AbstractMagicProjectile."
+  },
+  "hazennstuff:evercomet_barrage": {
+   "adapter": "ars_n_spells:channel",
+   "target": "self",
+   "reason": "Continuous: each pulse fires an Evercomet projectile along the caster's look, as irons_spellbooks:fire_breath."
+  },
+  "hazennstuff:fiery_dagger": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a FieryDaggerMagicProjectile (Iron's FieryDaggerEntity). No survival scroll source upstream (allow_crafting and allow_looting are false)."
+  },
+  "hazennstuff:golden_shower": {
+   "adapter": "ars_n_spells:channel",
+   "target": "self",
+   "reason": "Continuous: each pulse sprays IchorStream projectiles along the caster's look."
+  },
+  "hazennstuff:hailstorm": {
+   "adapter": "ars_n_spells:channel",
+   "target": "position",
+   "reason": "Continuous: Utils.raycastForEntity picks the storm centre into StarfallCastData, as irons_spellbooks:starfall."
+  },
+  "hazennstuff:horn_shell": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; launches a HornShell AbstractMagicProjectile."
+  },
+  "hazennstuff:hydrobullet": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a HydroBullet AbstractMagicProjectile."
+  },
+  "hazennstuff:ice_arrow": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; launches an IceArrow AbstractMagicProjectile."
+  },
+  "hazennstuff:ionic_slash": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-centred lightning slash around the caster; if the caster holds a dormant Ionic Splitter, Hazen's own code ignites it (native weapon mechanic, kept)."
+  },
+  "hazennstuff:moonkissed": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Applies the Moonkissed effect to the caster."
+  },
+  "hazennstuff:nights_edge_strike": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged slash that releases a NightsEdgeAfterSlash AbstractMagicProjectile."
+  },
+  "hazennstuff:parry": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Deflects projectiles in front of the caster (raycastForBlock along the caster's look, re-owns and re-shoots them); never aimed at an Ars target."
+  },
+  "hazennstuff:prismatic_shift": {
+   "adapter": "ars_n_spells:teleport",
+   "target": "position",
+   "reason": "Iron's TeleportData / Utils.handleSpellTeleport with its own getDistance(int, LivingEntity); chaotic arrival damage and Chaos State are Hazen's own."
+  },
+  "hazennstuff:razorblade_typhoon": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; launches a RazorbladeTyphoon AbstractMagicProjectile."
+  },
+  "hazennstuff:scorching_slash": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged slash that releases a ScorchingBlade AbstractMagicProjectile."
+  },
+  "hazennstuff:shadow_reaver": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; launches a ShadowReaver AbstractMagicProjectile."
+  },
+  "hazennstuff:shard_sword": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Charged melee sweep in a cone in front of the caster (Level.getEntities around getForward)."
+  },
+  "hazennstuff:shooting_star": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "checkPreCastConditions requires an entity from preCastTargetHelper (TargetEntityCastData); drops a ShootingStar on it."
+  },
+  "hazennstuff:soul_flame_bolt": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a SoulflameBolt AbstractMagicProjectile."
+  },
+  "hazennstuff:soul_flaming_strike": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Charged area strike around the caster, as irons_spellbooks:flaming_strike."
+  },
+  "hazennstuff:soul_seekers": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; launches SoulSeeker AbstractMagicProjectiles. Upstream requires_learning is kept."
+  },
+  "hazennstuff:spectral_axe": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a SpectralAxe AbstractMagicProjectile."
+  },
+  "hazennstuff:syringe_barrage": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Fires a volley of Syringe AbstractMagicProjectiles."
+  },
+  "hazennstuff:terraprismic_barrage": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; fires a volley of Terraprisma AbstractMagicProjectiles."
+  },
+  "hazennstuff:thorn_chakram": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a ThornChakram AbstractMagicProjectile."
+  },
+  "hazennstuff:trident_jetstream": {
+   "adapter": "ars_n_spells:channel",
+   "target": "self",
+   "reason": "Continuous: each pulse fires a TridentJetstream projectile along the caster's look."
+  },
+  "hazennstuff:umbrashift_barrage": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Fires ShadowDagger AbstractMagicProjectiles along the caster's aim."
+  },
+  "hazennstuff:violent_regurgitation": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Charged; spews FleshChunk and FleshPiece AbstractMagicProjectiles."
+  },
+  "hazennstuff:water_bolt": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a WaterBolt AbstractMagicProjectile."
+  }
+ }
+}

@@ -68,7 +68,11 @@ class MixinInjectionPointImmunityTest {
     private static final Set<String> INSTRUCTION_LEVEL_ALLOWLIST =
         // MixinCastProbe is GameTest-only (plugin-gated on -Dans.gametest.castProbe) and has to
         // sit at the same call another mod uses inside Iron's mana block.
-        Set.of("MixinIronsCastPayment.java", "MixinIronsCastTicker.java", "MixinCastProbe.java");
+        // MixinIronsArcaneAnvilRecipeMaker filters SpellRegistry.getEnabledSpells() upstream inside
+        // Iron's JEI recipe maker before proxy recipes are built; it uses @WrapOperation, require = 0,
+        // lives in the non-required compat config, and is gated on ironsPresent && ironsJeiAnvilPresent.
+        Set.of("MixinIronsCastPayment.java", "MixinIronsCastTicker.java", "MixinCastProbe.java",
+            "MixinIronsArcaneAnvilRecipeMaker.java", "MixinItemButtonIngredientTooltip.java");
 
     /** Matches both {@code @At("HEAD")} and {@code @At(value = "INVOKE", ...)}. */
     private static final Pattern AT_SIMPLE = Pattern.compile("@At\\s*\\(\\s*\"([A-Z_]+)\"");

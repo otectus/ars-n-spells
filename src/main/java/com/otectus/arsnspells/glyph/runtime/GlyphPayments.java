@@ -86,14 +86,20 @@ public final class GlyphPayments {
             }
         }
         CastAttempt attempt = CastLedger.open(player.getUUID(), label, 0, quote, player.level().getGameTime(), ttlTicks);
-        CastLedger.reserve(attempt, access);
-        if (!attempt.paymentAccepted()) {
-            CastLedger.fail(attempt, access);
-            ResourceAmount first = quote.legs().isEmpty() ? new ResourceAmount(ResourceUnit.IRONS_MANA, 0) : quote.legs().get(0);
-            shortageOut[0] = new Shortage(first.unit(), first.amount(), access.current(player.getUUID(), first.unit()));
-            return null;
+        boolean held = false;
+        try {
+            CastLedger.reserve(attempt, access);
+            if (!attempt.paymentAccepted()) {
+                ResourceAmount first = quote.legs().isEmpty() ? new ResourceAmount(ResourceUnit.IRONS_MANA, 0) : quote.legs().get(0);
+                shortageOut[0] = new Shortage(first.unit(), first.amount(), access.current(player.getUUID(), first.unit()));
+                return null;
+            }
+            Reservation reservation = new Reservation(attempt, access, quote);
+            held = true;
+            return reservation;
+        } finally {
+            if (!held) CastLedger.fail(attempt, access);
         }
-        return new Reservation(attempt, access, quote);
     }
 
     /** The effect is about to run: the reservation becomes payment. Idempotent. */

@@ -13,9 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ManaCapEvents.class, remap = false)
 public abstract class MixinManaRegenTick {
 
-    @Inject(method = "playerOnTick", at = @At("HEAD"))
+    @Inject(method = "playerOnTick", at = @At("HEAD"), cancellable = true)
     private static void arsnspells$enterRegenTick(PlayerTickEvent.Pre event, CallbackInfo ci) {
         Player player = event.getEntity();
+        if (player != null && !player.level().isClientSide()
+                && com.otectus.arsnspells.compat.ChronomancyCompat.isManaRegenFrozen(player)) {
+            ci.cancel();
+            return;
+        }
         if (player != null) {
             ArsRegenTickScope.enter(player.getUUID());
         }

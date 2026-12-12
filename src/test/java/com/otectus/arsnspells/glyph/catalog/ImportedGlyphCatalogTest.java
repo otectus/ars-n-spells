@@ -2,6 +2,7 @@ package com.otectus.arsnspells.glyph.catalog;
 
 import com.otectus.arsnspells.glyph.GlyphTestFixtures;
 import com.otectus.arsnspells.glyph.ImportedGlyphKey;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -82,5 +83,66 @@ class ImportedGlyphCatalogTest {
         // 777 default levels plus reserved levels up to 10 for every spell.
         assertEquals(1110, catalog.variantCount());
         for (CatalogEntry entry : catalog.entries()) assertTrue(entry.registeredMax() >= 10, entry.spellId() + " reserves the level-10 envelope");
+    }
+
+    @Test
+    void restrictedEntriesRegisterZeroIdsCanPromoteAndAreVerifiedForCoverage() {
+        String v1 = """
+            {"schema_version": 2, "catalog": "addon", "catalog_version": "1.0", "spells": [
+              {"spell": "addon:castable", "name": "Castable", "school": "irons_spellbooks:fire", "cast_type": "INSTANT",
+               "levels": {"min": 1, "default_max": 2, "registered_max": 10}, "rarity": ["COMMON", "UNCOMMON"],
+               "tier": [1, 2], "adapter": "ars_n_spells:projectile", "target": "any", "adapter_version": 1}
+            ], "restricted": [
+              {"spell": "addon:familiar", "reason": "familiar_only"}
+            ]}""";
+        String noRestricted = """
+            {"schema_version": 2, "catalog": "addon", "catalog_version": "1.0", "spells": [
+              {"spell": "addon:castable", "name": "Castable", "school": "irons_spellbooks:fire", "cast_type": "INSTANT",
+               "levels": {"min": 1, "default_max": 2, "registered_max": 10}, "rarity": ["COMMON", "UNCOMMON"],
+               "tier": [1, 2], "adapter": "ars_n_spells:projectile", "target": "any", "adapter_version": 1}
+            ]}""";
+        ImportedGlyphCatalog parsed = ImportedGlyphCatalog.fromManifests(Map.of("v1", v1));
+        assertTrue(parsed.errors().isEmpty(), parsed.errors().toString());
+        assertEquals(10, parsed.variantCount());
+        assertNull(parsed.entry(ResourceLocation.parse("addon:familiar")));
+        assertEquals("familiar_only", parsed.restricted(ResourceLocation.parse("addon:familiar")).reason());
+        assertEquals(ImportedGlyphCatalog.fromManifests(Map.of("v1", noRestricted)).hash(), parsed.hash());
+
+        String collision = v1.replace("\"addon:castable\"", "\"addon:familiar\"");
+        ImportedGlyphCatalog rejected = ImportedGlyphCatalog.fromManifests(Map.of("bad", collision));
+        assertEquals(1, rejected.errors().size());
+        assertEquals(0, rejected.entries().size());
+
+        String promotedManifest = """
+            {"schema_version": 2, "catalog": "addon", "catalog_version": "1.1", "spells": [
+              {"spell": "addon:familiar", "name": "Familiar", "school": "irons_spellbooks:fire", "cast_type": "INSTANT",
+               "levels": {"min": 1, "default_max": 2, "registered_max": 10}, "rarity": ["COMMON", "UNCOMMON"],
+               "tier": [1, 2], "adapter": "ars_n_spells:self", "target": "self", "adapter_version": 1}
+            ]}""";
+        ImportedGlyphCatalog promoted = ImportedGlyphCatalog.assemble(java.util.List.of(
+            new ImportedGlyphCatalog.Manifest("a_v1", v1, false),
+            new ImportedGlyphCatalog.Manifest("b_v2", promotedManifest, false)), java.util.Set.of());
+        assertTrue(promoted.errors().isEmpty(), promoted.errors().toString());
+        assertNull(promoted.restricted(ResourceLocation.parse("addon:familiar")));
+        assertEquals(10, promoted.entry(ResourceLocation.parse("addon:familiar")).registeredMax());
+
+        ImportedGlyphCatalog retainedOnly = ImportedGlyphCatalog.fromManifests(Map.of("retained", RetainedCatalogs.identityOnly(v1)));
+        assertTrue(retainedOnly.restrictedSpells().isEmpty());
+        assertEquals("retired", retainedOnly.entry(ResourceLocation.parse("addon:castable")).status());
+
+        var coverage = GlyphCoverageVerifier.verify(parsed, java.util.List.of(
+            new SpellInventoryEntry("addon:castable", "irons_spellbooks:fire", "INSTANT", 1, 2,
+                java.util.List.of("COMMON", "UNCOMMON"), java.util.List.of(10, 20), java.util.List.of(0, 0),
+                20, 0, false, true, true, true, false, false, "Castable", ""),
+            new SpellInventoryEntry("addon:familiar", "irons_spellbooks:fire", "INSTANT", 1, 1,
+                java.util.List.of("COMMON"), java.util.List.of(10), java.util.List.of(0),
+                20, 0, false, true, false, false, false, false, "Familiar", ""),
+            new SpellInventoryEntry("irons_spellbooks:none", "irons_spellbooks:none", "INSTANT", 0, 0,
+                java.util.List.of(), java.util.List.of(), java.util.List.of(),
+                0, 0, false, false, false, false, true, false, "None", "")
+        ), java.util.Set.of("addon"));
+        assertTrue(coverage.ok());
+        assertEquals(1, coverage.cataloguedCount());
+        assertEquals(1, coverage.restrictedCount());
     }
 }

@@ -2,17 +2,28 @@
 
 Ars 'n' Spells bridges **Ars Nouveau** and **Iron's Spells 'n Spellbooks** for Minecraft 1.21.1 on **NeoForge**. It unifies mana, scaling, and progression while keeping each mod playable on its own.
 
-3.4.3 fixes Projectile spells with imported Iron's glyphs: one that misses no longer blocks its Iron's spell until Ars removes the projectile, and two projectiles of one spell give one effect and one payment. It also ships 3.4.2, the remediation of the 2026-11-17 audit ported from Forge, and 3.4.1; neither was published. From 3.4.2: fake players can no longer cast imported Iron's glyphs. HYBRID honours Ars Mana Regen potions, and multi-school glyphs train and discount one primary school, the first they declare. A remote client's mana bar follows `hybrid_mana_bar` after a server config reload, and the Spell Loom shows the server's refusals and keeps one slot layout. Cross-system regeneration now delivers the same real mana per second in both directions, at every setting; before, NeoForge's defaults passed half the rate from Iron's to Ars and double from Ars to Iron's. Client and server both need 3.4.3 (network protocol 13). See [CHANGELOG.md](CHANGELOG.md), [docs/3.4.3](docs/3.4.3/testing.md) and [docs/3.4.2](docs/3.4.2/testing.md).
+3.4.5 hardens `/ans glyph inventory export` and native `IronsSpellInventory` reading with per-spell fault isolation and null-safe fallbacks, adds dedicated NeoForge 1.21.1 integration across nine Iron's Spellbooks addons (`Wind's Spellbooks`, `Cataclysm: Spellbooks`, `Chronomancy`, `Darker Magic`, `Discerning The Eldritch`, `Magic From The East`, `GTBC's Geomancy Plus`, `Alshanex's Familiars v5.1`, and `Dark Doppelganger`, including `ChronomancyCompat`, `DiscerningEldritchCompat`, and `MixinClipContextGlyph`), and merges all optional addon catalogs plus opt-in `irons_envelope_15` directly into the single `ars_n_spells-3.4.5.jar` (auto-activated by addon presence; zero companion `ans_catalog_*.jar` mods needed).
 
-3.4.0 fixes Ars spells with **Touch** cast from scrolls and other inscribed items: they now strike the block or creature you aim at. It also adds the **Glyph Press**, which turns a filled Iron's scroll into an Ars glyph for that spell at that level. You learn the glyph like any other and build it into your own Ars spells. Client and server both need 3.4.0 (network protocol 9). See [CHANGELOG.md](CHANGELOG.md) and [docs/3.4.0](docs/3.4.0/glyph-press.md).
+3.4.4 brings full NeoForge 1.21.1 parity with Forge 3.4.4: lowers the optional Iron's Spellbooks dependency floor to `[1.21.1-3.15.0,1.21.1-4.0.0)` with compatibility shims for `3.15.0`–`3.15.4` (verified against `3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, and `3.16.4`), and excludes internal `ars_cross_*` proxy spells upstream in Iron's Arcane Anvil JEI recipe construction (`MixinIronsArcaneAnvilRecipeMaker`, MixinExtras `@WrapOperation` gated on Iron's + JEI) alongside allocation cleanup in `IronsProxyRecipeHider`. Network protocol remains version 13 (compatible with 3.4.3). See [CHANGELOG.md](CHANGELOG.md) and [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md).
 
-3.3.5 ends channelled Iron's spells cleanly on the last pulse the caster can pay for, instead of stopping them with a payment error, and stops Iron's regeneration from lowering the Ars pool in `ars_primary`. Shortage messages now name the resource, the amount needed and the amount available. A new setting, `inscribed_ars_default_cooldown_ticks`, gives Ars spells cast from Iron's spell wheel a native cooldown. This build is tested with Ars Affinity 1.1.1. See [CHANGELOG.md](CHANGELOG.md) and [docs/3.3.5](docs/3.3.5/testing.md).
+3.4.3 fixes Projectile spells with imported Iron's glyphs: one that misses no longer blocks its Iron's spell until Ars removes the projectile, and two projectiles of one spell give one effect and one payment. It also ships 3.4.2, the remediation of the 2026-11-17 audit ported from Forge, and 3.4.1; neither was published. From 3.4.2: fake players can no longer cast imported Iron's glyphs. HYBRID honours Ars Mana Regen potions, and multi-school glyphs train and discount one primary school, the first they declare. A remote client's mana bar follows `hybrid_mana_bar` after a server config reload, and the Spell Loom shows the server's refusals and keeps one slot layout. Cross-system regeneration now delivers the same real mana per second in both directions, at every setting; before, NeoForge's defaults passed half the rate from Iron's to Ars and double from Ars to Iron's. Client and server both need 3.4.3+ (network protocol 13). See [CHANGELOG.md](CHANGELOG.md) and [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md).
 
-3.3.4 ports the Forge casting/payment repair and closes the supported-feature differences recorded in the [parity review](docs/3.3.4/parity-review.md). Both client and server require this build (network protocol 7). New configurations use Forge’s 95% resonance threshold and primary-school damage policy; existing saved values remain in effect.
+3.4.0 fixes Ars spells with **Touch** cast from scrolls and other inscribed items: they now strike the block or creature you aim at. It also adds the **Glyph Press**, which turns a filled Iron's scroll into an Ars glyph for that spell at that level. You learn the glyph like any other and build it into your own Ars spells. Client and server both need 3.4.0 (network protocol 9). See [CHANGELOG.md](CHANGELOG.md) and [Glyph Press & Iron's Glyphs](docs/GLYPH_PRESS_AND_IRON_GLYPHS.md).
 
-3.3.0 includes the economic, school/inscription, network, equipment and icon/background audit implementation. See the [full audit closure ledger](docs/3.3.0-audit-status.md) for fresh validation and open acceptance gates. Compilation or an installed dependency alone is not a runtime support certification.
+3.3.5 ends channelled Iron's spells cleanly on the last pulse the caster can pay for, instead of stopping them with a payment error, and stops Iron's regeneration from lowering the Ars pool in `ars_primary`. Shortage messages now name the resource, the amount needed and the amount available. A new setting, `inscribed_ars_default_cooldown_ticks`, gives Ars spells cast from Iron's spell wheel a native cooldown. This build is tested with Ars Affinity 1.1.1. See [CHANGELOG.md](CHANGELOG.md) and [Configuration](docs/CONFIGURATION.md).
+
+3.3.4 ports the Forge casting/payment repair and closes the supported-feature differences recorded in the [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md). Both client and server require this build (network protocol 7). New configurations use Forge’s 95% resonance threshold and primary-school damage policy; existing saved values remain in effect.
+
+3.3.0 includes the economic, school/inscription, network, equipment and icon/background audit implementation. See [CHANGELOG.md](CHANGELOG.md) and [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md). Compilation or an installed dependency alone is not a runtime support certification.
 
 Pinned development targets: **Ars Nouveau 5.13.1.1400**, **Iron's Spells 1.21.1-3.16.3**, **NeoForge 21.1.248**, **Java 21**. Other accepted versions in the loader metadata require their own runtime evidence.
+
+## Documentation
+
+- [Documentation Hub](docs/README.md) — Complete index for players, server owners, and pack makers
+- [Getting Started](docs/GETTING_STARTED.md) — Requirements, controls, and your first 10 minutes
+- [Mana, Scaling & Schools](docs/MANA_AND_SCALING.md) · [Spell Loom & Cross-Casting](docs/SPELL_LOOM_AND_CROSS_CASTING.md) · [Glyph Press & Iron's Glyphs](docs/GLYPH_PRESS_AND_IRON_GLYPHS.md) · [Items, Recipes & Advancements](docs/ITEMS_AND_RECIPES.md)
+- [Commands](docs/COMMANDS.md) · [Configuration](docs/CONFIGURATION.md) · [Pack Authors & Datapacks](docs/PACK_AUTHORS.md) · [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) · [FAQ](docs/FAQ.md)
 
 ## Requirements
 
@@ -21,15 +32,15 @@ Pinned development targets: **Ars Nouveau 5.13.1.1400**, **Iron's Spells 1.21.1-
 | Minecraft (NeoForge) | 1.21.1 / 21.1.0+ (built against 21.1.248) | Yes |
 | Java | 21 | Yes |
 | Ars Nouveau | 5.13+ (built against 5.13.1.1400) | Yes |
-| Iron's Spells 'n Spellbooks | 1.21.1-3.16.3 up to, not including, 4.0.0 (built against 3.16.3) | No |
+| Iron's Spells 'n Spellbooks | 1.21.1-3.15.0 up to, not including, 4.0.0 (built against 3.16.3; tested against 3.15.0, 3.16.0, 3.16.2, 3.16.3, and 3.16.4) | No |
 | Ars Affinity | 1.1.1 tested (needs Ars Elemental) | No |
-| Wind's Spellbooks | 1.0.1 tested, with the `ans_catalog_wind_spellbooks` catalog package ([matrix](docs/3.4.1/catalog-packages.md#winds-spellbooks)) | No |
+| Wind's Spellbooks & 8+ Iron's Addons | Built-in optional catalogs inside `ars_n_spells.jar` (auto-enabled when each addon is loaded; [catalog guide](docs/PACK_AUTHORS.md#built-in-optional--custom-addon-catalogs)) | No |
 
 If Iron's Spellbooks is not installed, Ars 'n' Spells falls back to native Ars behavior. The mod will not load on Forge or on Minecraft versions other than 1.21.1.
 
 ## Personal spellbook display
 
-Converted Iron's glyphs have their own bookmark in the Ars spellbook. The default **Organized** view groups learned levels by their original spell. Choose **Individual levels** or **Hidden** under **Mods → Ars 'n' Spells → Config → Personal display**. Saved spells retain their exact glyphs in every mode. [Glyph library and config examples](docs/3.4.2/glyph-browser.md)
+Converted Iron's glyphs have their own bookmark in the Ars spellbook. The default **Organized** view groups learned levels by their original spell. Choose **Individual levels** or **Hidden** under **Mods → Ars 'n' Spells → Config → Personal display**. Saved spells retain their exact glyphs in every mode. [Glyph library and display modes](docs/GLYPH_PRESS_AND_IRON_GLYPHS.md#ars-spellbook-display-personal-filter--favorites)
 
 ## Features
 
@@ -98,7 +109,7 @@ Casting builds **per-school progression** (cast counts persist) and **per-school
 Cross-casting lets any item store a spell from the *other* mod and cast it on right-click. Inscription is a two-tablet ritual flow backed by datapack recipes, so pack authors can retune ingredients without touching code.
 
 **1. Craft the Spell Transcription tablet.**
-Combine a novice Ars spellbook (reagent) with an Iron's spellbook, an archwood log, and a source gem block on the Enchanting Apparatus. Costs 2000 source. Recipe lives at [`data/ars_n_spells/recipes/apparatus/spell_transcription.json`](src/main/resources/data/ars_n_spells/recipes/apparatus/spell_transcription.json). The recipe is gated with `neoforge:conditions` `mod_loaded irons_spellbooks`, so it only loads when Iron's Spells is installed.
+Combine a novice Ars spellbook (reagent) with an Iron's spellbook, an archwood log, and a source gem block on the Enchanting Apparatus. Costs 2000 source. Recipe lives at [`data/ars_n_spells/recipe/apparatus/spell_transcription.json`](src/main/resources/data/ars_n_spells/recipe/apparatus/spell_transcription.json). The recipe is gated with `neoforge:conditions` `mod_loaded irons_spellbooks`, so it only loads when Iron's Spells is installed.
 
 **2. Run the Spell Transcription ritual.**
 Place the tablet on a Ritual Brazier, then drop two items within three blocks:
@@ -123,7 +134,7 @@ Beyond the generic right-click cross-cast, an Ars spell can be bound into a real
 
 **1. Make a carrier scroll.** Craft the **Spell Loom** (gold ingot over lapis-book-lapis over three obsidian). Insert an Ars spell source (filled parchment, focus, or spellbook) and a blank Iron's scroll, type a display name, set the spell's **School** (Automatic by default; see [Choosing a spell school](#choosing-a-spell-school-337)), optionally use **Choose icon…** for the cosmetic icon and background frame, and press *Inscribe*. The output is a real `irons_spellbooks:scroll` carrying the Ars spell as an ANS component sidecar. (`/ans export_to_irons_scroll [school]` is the admin shortcut.)
 
-**2. Bind it onto a spellbook.** Craft the **Spellbook Binding** tablet on the Enchanting Apparatus (novice spellbook reagent; any Iron's spellbook, an Iron's scroll, a source gem block, and an archwood log on pedestals — 2500 source). The ritual reads **dropped item entities, not inventories**: place the tablet on a Ritual Brazier, throw (`Q`) exactly one carrier scroll and one Iron's spellbook on the ground within **three blocks** of the brazier, then light it by right-clicking the brazier with an **empty main hand**. It burns for about three seconds. Anything else lying inside that radius aborts the run with `unexpected item(s) in range` rather than risk binding the wrong stack. One scroll is consumed; the book gains the Ars spell. (`/ans bind_scroll_to_irons_book` binds the two items you hold, one per hand, and refuses when `allow_ars_spells_in_irons_spellbooks` is off.)
+**2. Bind it onto a spellbook — three equivalent routes.** Drop the carrier scroll and an Iron's spellbook into an **Iron's Inscription Table** and press Inscribe directly (no ritual needed). Or run the **Spellbook Binding** ritual: craft the tablet on the Enchanting Apparatus (novice spellbook reagent; any Iron's spellbook, an Iron's scroll, a source gem block, and an archwood log on pedestals — 2500 source), place it on a Ritual Brazier, throw (`Q`) exactly one carrier scroll and one Iron's spellbook on the ground within **three blocks** of the brazier, and light it with an **empty main hand** (anything else in range aborts with `unexpected item(s) in range`). Or hold both (scroll in offhand, book in mainhand) and run `/ans bind_scroll_to_irons_book` (requires Op 2 and `allow_ars_spells_in_irons_spellbooks = true`).
 
 > **This is not Ars Nouveau's "Binding" ritual.** Ars ships `ars_nouveau:ritual_binding`, whose display name is exactly **Binding**; it converts nearby mobs into Bound Scripts for familiars and ignores dropped scrolls entirely. The tablet you want is **Spellbook Binding** (`ars_n_spells:spellbook_binding`, shown as *Ritual of Spellbook Binding* on the brazier). Lighting the wrong one looks identical to the feature being broken, because neither ritual says anything about the other.
 
@@ -161,7 +172,7 @@ Operators can do the same to a held item with `/ans school set <school>` or `/an
 
 ### Touch spells on scrolls (3.4.0)
 
-An Ars spell with Touch on a Spell Loom scroll, an inscribed item, or a bound Iron's spell book now behaves as it does in an Ars spell book. Right-clicking strikes the block or creature in front of you, within normal reach. With nothing in reach, the cast is refused: no mana, no cooldown. The server picks the target itself; the client's aim is only a hint. Self, Projectile and other forms keep their usual behaviour. Existing scrolls and books work without being remade. Details: [docs/3.4.0/touch-regression.md](docs/3.4.0/touch-regression.md).
+An Ars spell with Touch on a Spell Loom scroll, an inscribed item, or a bound Iron's spell book now behaves as it does in an Ars spell book. Right-clicking strikes the block or creature in front of you, within normal reach. With nothing in reach, the cast is refused: no mana, no cooldown. The server picks the target itself; the client's aim is only a hint. Self, Projectile and other forms keep their usual behaviour. Existing scrolls and books work without being remade. Details: [Spell Loom & Cross-Casting](docs/SPELL_LOOM_AND_CROSS_CASTING.md).
 
 ### Glyph Press and imported Iron's glyphs (3.4.0)
 
@@ -173,9 +184,9 @@ The **Glyph Press** turns a filled Iron's scroll into a learnable Ars glyph for 
 
 The Iron's spell keeps its own rules: cast time, channel pulses, cooldown, recasts, Eldritch learning and events. Each imported effect is charged once, in your mana mode.
 
-All 111 ordinary player spells in Iron's 3.16.3 have glyphs: 777 at Iron's default maximum levels and 1,110 registered, because every spell reserves levels up to 10 for servers that raise Iron's maximum ([docs/3.4.1/identity-and-levels.md](docs/3.4.1/identity-and-levels.md)). [docs/3.4.0/iron-glyph-coverage.md](docs/3.4.0/iron-glyph-coverage.md) lists the spells. Without Iron's, pressed glyphs stay as dormant ANS glyphs and never turn into a different glyph. Guide: [docs/3.4.0/glyph-press.md](docs/3.4.0/glyph-press.md). Data-pack tuning and addon spells: [docs/3.4.0/adapter-authoring.md](docs/3.4.0/adapter-authoring.md).
+All 111 ordinary player spells in the core Iron's catalog have glyphs: 777 at Iron's default maximum levels and 1,110 registered, because every spell reserves levels up to 10 for servers that raise Iron's maximum ([Glyph Press & Iron's Glyphs](docs/GLYPH_PRESS_AND_IRON_GLYPHS.md)). Without Iron's, pressed glyphs stay as dormant ANS glyphs and never turn into a different glyph. Spells added by newer Iron's `3.16.x` updates behave safely on older `3.15.x`–`3.16.1` installs without crashing. Data-pack tuning and addon spells: [Pack Authors & Datapacks](docs/PACK_AUTHORS.md#imported-irons-glyph-mappings-ans_iron_glyphs).
 
-**Addon spells and levels above X (3.4.1).** Spells from Iron's addons need a glyph catalog. Since 3.4.1, ANS builds two catalog packages alongside the mod jar: one for Wind's Spellbooks (five of its seven spells castable; Tornado and Iron Slash stay dormant, with the reason) and one that registers levels XI-XV of every Iron's spell for servers whose Iron's maximum goes past 10. Install a package on the server and every client, then restart. The support matrix (loader, addon version, spell, adapter, verdict and the tested effect), the level-15 steps and the tool for other addons are in [docs/3.4.1/catalog-packages.md](docs/3.4.1/catalog-packages.md). If a package is later removed, ANS's retained copy keeps its glyphs registered and dormant; a world whose glyph ids are missing altogether refuses to start instead of dropping them ([identity and levels](docs/3.4.1/identity-and-levels.md#the-world-identity-record)).
+**Addon spells and levels above X (3.4.5).** All official Iron's addon catalogs (`Wind's Spellbooks`, `Cataclysm: Spellbooks`, `Chronomancy`, `Darker Magic`, `Discerning The Eldritch`, `Magic From The East`, `GTBC's Geomancy Plus`, `Alshanex's Familiars v5.1`, and `Dark Doppelganger` on NeoForge 1.21.1) plus `irons_envelope_15` (levels XI–XV for core Iron's spells) are built directly into `ars_n_spells.jar` under `ars_n_spells/bundled_catalogs/` — no extra `ans_catalog_*.jar` downloads needed. Addon catalogs auto-activate only when their addon mod is loaded, `irons_envelope_15` activates via `config/ars_n_spells/bundled_catalogs.json`, and unlisted addons can still supply loose manifests under `config/ars_n_spells/glyph_catalogs/` ([Pack Authors & Datapacks](docs/PACK_AUTHORS.md#built-in-optional--custom-addon-catalogs)). If an addon is later removed, ANS's retained copy keeps its glyphs registered and dormant; a world whose glyph ids are missing altogether refuses to start instead of dropping them ([world safety](docs/COMPATIBILITY.md#multiplayer-sync--safe-removal)).
 
 ### Cross-cast storage (1.21.1)
 
@@ -189,7 +200,7 @@ Affinity, cooldown, and progression are stored as NeoForge entity attachments ([
 
 ## Configuration
 
-NeoForge reads `<world>/serverconfig/ars_n_spells-server.toml` when the world supplies that override. Otherwise it reads `config/ars_n_spells-server.toml` in the server or single-player instance. The server sends the accepted values to clients on login. The reference lists every key, default and bound from `AnsConfig`. [3.4.2 configuration reference](docs/3.4.2/config-reference.md) · [3.4.0 configuration notes](docs/3.4.0/config-reference.md)
+NeoForge reads `<world>/serverconfig/ars_n_spells-server.toml` when the world supplies that override. Otherwise it reads `config/ars_n_spells-server.toml` in the server or single-player instance. The server sends the accepted values to clients on login. The [Configuration Reference](docs/CONFIGURATION.md) lists every key, default, and bound from `AnsConfig`.
 
 An **in-game config screen** is available from the mod list (**Mods → Ars 'n' Spells → Config**), registered via NeoForge's `IConfigScreenFactory`. It exposes the master toggles, the mana-unification mode (click the row to cycle), and the gear/debug switches, for the world you are in. Changes are staged in the screen and take effect when you press **Apply**; Cancel or Esc discards them. The owner of a single-player world (with or without cheats), operators (permission level 2) and the server console can change them, from the screen or with `/ans mode set <mode>`; LAN guests and other players see them read-only. They are world settings and apply to every player in that world.
 
@@ -302,10 +313,16 @@ With `debug_mode` enabled, `OverlayDiagnostics` logs every rendered GUI layer id
 
 ## Commands
 
+See [Commands](docs/COMMANDS.md) for the complete command reference across both loaders.
+
 | Command | Permission | Description |
 | --- | --- | --- |
 | `/ans mana setdefault <value>` | Op 2 | Set the default max mana. |
 | `/ans mana getdefault` | — | View the current default max mana. |
+| `/ans diagnose` | — | In-game self-check covering active mods, mana mode, pools, and common issues. |
+| `/ans inspect` | — | Print your live Ars/Iron's mana pools, effective regen, scaling multipliers, resonance, and curio discounts. |
+| `/ans journal [view]` / `/ans schools` | — | Summarize per-school affinity & progression in chat, or open the GUI Journal (`view`). |
+| `/ans removal_report` | — | Summarize what happens if Iron's Spellbooks or Ars 'n' Spells is removed from your save. |
 | `/ans debug` | Op 2 | Toggle debug mode at runtime. |
 | `/ans debug combat` | Op 2 | Cross-mod combat diagnostics: settings, spell-damage attributes and the last scaled hit in each direction. |
 | `/ans export_to_irons_scroll [school]` | Op 2 | Export the held Ars spell onto a real Iron's scroll (requires Iron's; the Spell Loom is the survival path). The optional school is checked like a Loom choice; omit it for Automatic. |
@@ -319,12 +336,16 @@ With `debug_mode` enabled, `OverlayDiagnostics` logs every rendered GUI layer id
 | `/ans glyph inspect` | — | Show the held imported glyph, or the imported glyphs in the held spell book's current spell: spell, level, adapter, target, tier, Press terms, augments and whether it is dormant. |
 | `/ans glyph coverage` | Op 2 | Imported-glyph catalog, adapter coverage, dormancy counts, and data-pack mapping winners and errors. |
 | `/ans glyph sessions [player]` | — (another player: Op 2) | Running casts with imported glyphs and their latest outcomes. |
+| `/ans glyph report` | Op 2 | Write a full server registry-to-catalog report to `ars_n_spells/reports/glyph-catalog-report.txt`. |
+| `/ans glyph explain <spell> [level]` | Op 2 | Show catalog defaults, Iron's effective values, datapack override, tier, Press terms, and readiness. |
+| `/ans glyph validate` | Op 2 | Dry-run validation of active `ans_iron_glyphs` datapacks without applying changes. |
+| `/ans glyph inventory export` | Op 2 | Export the loaded native & addon Iron's spell registry JSON to `ars_n_spells/reports/glyph-inventory.json`. |
 
 ## Compatibility and remaining acceptance
 
 NeoForge has mana-only payment adapters. The Forge Covenant LP/aura integration is not included in this build. Optional addon support is scoped to the exact profiles and scenarios recorded in the audit ledger.
 
-**Ars Affinity.** ANS 3.3.5 has no Ars Affinity integration code and needs none for the behaviour tested with Ars Affinity 1.1.1 (CurseForge file 7416588) and the Ars Elemental it requires, with and without Iron's. An Ars cast adds Affinity progress exactly once, including an Ars spell cast from Iron's spell wheel, because that cast runs through Ars's own resolver. A native Iron's spell adds no glyph progress. Mana Tap restores the pool the current mana mode pays from, in all five modes. ANS's school affinity and Ars Affinity's perk tree are separate systems with separate saves. Other perks, persistence across relog, death and dimension changes, and the two mods' screens and overlays were not tested. There is no Forge 1.20.1 build of Ars Affinity.
+**Ars Affinity.** Ars 'n' Spells needs no dedicated Ars Affinity glue code for the behaviour tested with Ars Affinity 1.1.1 (CurseForge file 7416588) and the Ars Elemental it requires, with and without Iron's. An Ars cast adds Affinity progress exactly once, including an Ars spell cast from Iron's spell wheel, because that cast runs through Ars's own resolver. A native Iron's spell adds no glyph progress. Mana Tap restores the pool the current mana mode pays from, in all five modes. ANS's school affinity and Ars Affinity's perk tree are separate systems with separate saves. Other perks, persistence across relog, death and dimension changes, and the two mods' screens and overlays were not tested. There is no Forge 1.20.1 build of Ars Affinity.
 
 The pinned runtime hooks use native API and bytecode boundaries. Critical payment hooks require their injection targets; an arbitrary upstream version change cannot be described as automatically safe. Real-client gameplay, two-player latency, complete viewer/addon combinations and performance thresholds remain explicit release acceptance work.
 
@@ -340,7 +361,7 @@ Requires JDK 21.
 
 Dependencies (Ars Nouveau, Iron's Spellbooks) resolve automatically from CurseMaven (pinned file IDs in [`gradle.properties`](gradle.properties)); no manual jar placement required. The NeoForge `moddev` Gradle plugin handles deobf and run configuration.
 
-Useful Gradle tasks: `runClient`, `runServer`, `runGameTestServer`, `runData`. `runGameTestServer -PwithIronsRuntimeGameTests -PwithArsAffinity` adds Ars Affinity 1.1.1 and Ars Elemental to the GameTest runtime. The 3.4.3 commands and results are in [docs/3.4.3/testing.md](docs/3.4.3/testing.md); earlier evidence is kept in [docs/3.4.2/testing.md](docs/3.4.2/testing.md), [docs/3.4.1/testing.md](docs/3.4.1/testing.md) and [docs/3.4.0/testing.md](docs/3.4.0/testing.md).
+Useful Gradle tasks: `runClient`, `runServer`, `runGameTestServer`, `runData`. `runGameTestServer -PwithIronsRuntimeGameTests` runs the Iron's-loaded GameTests (`-PironsRuntimeVersion=<ver>` overrides the runtime Iron's version, e.g. `1.21.1-3.15.0`, `1.21.1-3.16.0`, `1.21.1-3.16.2`, `1.21.1-3.16.3`, or `1.21.1-3.16.4`, selecting the matching `irons_lib`), `-PwithArsAffinity` adds Ars Affinity 1.1.1 and Ars Elemental, and 3.4.5 optional add-on profiles can be enabled individually alongside `-PwithIronsRuntimeGameTests` via `-PwithWindSpellbooks`, `-PwithCataclysmSpellbooks`, `-PwithChronomancy`, `-PwithDarkerMagic`, `-PwithDiscerningTheEldritch`, `-PwithMagicFromTheEast`, `-PwithGeomancyPlus`, `-PwithAlshanexFamiliars`, `-PwithDarkDoppelganger`, and `-PwithBundledCatalogs=irons_envelope_15`. See [CHANGELOG.md](CHANGELOG.md) and [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) for release notes and tested versions.
 
 Output jar: `build/libs/ars_n_spells-<mod_version>.jar`, where `<mod_version>` comes from `gradle.properties`.
 

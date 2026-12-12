@@ -15,6 +15,14 @@ public abstract class MixinSpellResolverPreCast {
     @Shadow public SpellContext spellContext;
     @Shadow public abstract int getResolveCost();
 
+    @Inject(method = "canCast", at = @At("HEAD"), cancellable = true)
+    private void arsnspells$checkSilence(LivingEntity caster, CallbackInfoReturnable<Boolean> cir) {
+        if (caster != null && !caster.level().isClientSide()
+                && com.otectus.arsnspells.compat.DiscerningEldritchCompat.isSilenced(caster)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "enoughMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$validateResources(LivingEntity caster, CallbackInfoReturnable<Boolean> cir) {
         if (!(caster instanceof Player player) || player.level().isClientSide()) return;

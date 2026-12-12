@@ -360,34 +360,49 @@ public final class GlyphSessions {
             snapshot.generation(), player.level().getGameTime(), lifetime, snapshot.settings().maxForeignEmissions());
         boolean charges = bridge.chargesMana(player);
         List<GlyphPayments.Reservation> made = new ArrayList<>();
-        for (Occurrence occurrence : occurrences) {
-            GlyphCastSession.Token token = new GlyphCastSession.Token(occurrence.index(), occurrence.effect().key());
-            ResourceLocation spellId = occurrence.effect().key().ironSpellId();
-            // 3.4.1: Iron's own level modifiers, once per occurrence; the quote, the events and the
-            // effect all start from it (Iron's native callers apply getLevelFor the same way).
-            token.effectiveLevel = occurrence.effectiveLevel();
-            token.nativeLevel = bridge.levelFor(spellId, occurrence.effectiveLevel(), player);
-            // A native recast is free in Iron's: admit it without its original price.
-            if (charges && !bridge.hasPendingRecast(player, spellId)) {
-                CostQuote quote = GlyphPayments.quote(player, bridge.manaCost(spellId, token.nativeLevel), rules);
-                GlyphPayments.Shortage[] shortage = new GlyphPayments.Shortage[1];
-                GlyphPayments.Reservation reservation = GlyphPayments.reserve(player, quote,
-                    "glyph:" + session.id + ":" + occurrence.index(), lifetime + 200, shortage);
-                if (reservation == null) {
-                    made.forEach(GlyphPayments::release);
-                    return shortageMessage(occurrence.effect(), shortage[0]);
+        boolean accepted = false;
+        try {
+            for (Occurrence occurrence : occurrences) {
+                GlyphCastSession.Token token = new GlyphCastSession.Token(occurrence.index(), occurrence.effect().key());
+                ResourceLocation spellId = occurrence.effect().key().ironSpellId();
+                // 3.4.1: Iron's own level modifiers, once per occurrence; the quote, the events and the
+                // effect all start from it (Iron's native callers apply getLevelFor the same way).
+                token.effectiveLevel = occurrence.effectiveLevel();
+                token.nativeLevel = bridge.levelFor(spellId, occurrence.effectiveLevel(), player);
+                // A native recast is free in Iron's: admit it without its original price.
+                if (charges && !bridge.hasPendingRecast(player, spellId)) {
+                    CostQuote quote = GlyphPayments.quote(player, bridge.manaCost(spellId, token.nativeLevel), rules);
+                    GlyphPayments.Shortage[] shortage = new GlyphPayments.Shortage[1];
+                    GlyphPayments.Reservation reservation = GlyphPayments.reserve(player, quote,
+                        "glyph:" + session.id + ":" + occurrence.index(), lifetime + 200, shortage);
+                    if (reservation == null) {
+                        return shortageMessage(occurrence.effect(), shortage[0]);
+                    }
+                    made.add(reservation);
+                    token.reservation = reservation;
                 }
-                made.add(reservation);
-                token.reservation = reservation;
+                session.tokens.put(occurrence.index(), token);
             }
-            session.tokens.put(occurrence.index(), token);
+            if (context.tag == null) return Component.translatable("message.ars_n_spells.cast.payment_failed");
+            context.tag.putUUID(TAG, session.id);
+            SESSIONS.put(session.id, session);
+            ROOTS.put(context, session.id);
+            session.record("admitted " + occurrences.size() + " occurrence(s), reserved " + made.size());
+            trace(player, session, "admitted", "occurrences", occurrences.size(), "reserved", made.size(), "mode", rules.modeName());
+            accepted = true;
+            return null;
+        } catch (RuntimeException | LinkageError failure) {
+            LOGGER.warn("[ImportedGlyphs] admission failed after reserving {} payment attempt(s)", made.size(), failure);
+            return Component.translatable("message.ars_n_spells.cast.payment_failed");
+        } finally {
+            if (!accepted) {
+                SESSIONS.remove(session.id);
+                ROOTS.remove(context, session.id);
+                if (context.tag != null && context.tag.hasUUID(TAG) && session.id.equals(context.tag.getUUID(TAG)))
+                    context.tag.remove(TAG);
+                made.forEach(GlyphPayments::release);
+            }
         }
-        SESSIONS.put(session.id, session);
-        ROOTS.put(context, session.id);
-        context.tag.putUUID(TAG, session.id);
-        session.record("admitted " + occurrences.size() + " occurrence(s), reserved " + made.size());
-        trace(player, session, "admitted", "occurrences", occurrences.size(), "reserved", made.size(), "mode", rules.modeName());
-        return null;
     }
 
     /**

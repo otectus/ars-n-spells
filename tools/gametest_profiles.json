@@ -1,0 +1,127 @@
+{
+  "absent": {
+    "required": 532,
+    "executed": 1,
+    "skipped": 458,
+    "absent": [
+      "irons_spellbooks",
+      "ars_elemental",
+      "ars_zero",
+      "ars_elemancy",
+      "ars_affinity",
+      "wind_spellbooks",
+      "cataclysm_spellbooks",
+      "chronomancy",
+      "darkermagic",
+      "discerning_the_eldritch",
+      "iss_magicfromtheeast",
+      "gtbcs_geomancy_plus",
+      "alshanex_familiars",
+      "darkdoppelganger",
+      "hazennstuff"
+    ],
+    "versions": {},
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "skipped",
+      "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "skipped",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
+      "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "skipped"
+    }
+  },
+  "loaded": {
+    "required": 532,
+    "executed": 412,
+    "skipped": 47,
+    "absent": [
+      "ars_affinity",
+      "wind_spellbooks",
+      "cataclysm_spellbooks",
+      "chronomancy",
+      "darkermagic",
+      "discerning_the_eldritch",
+      "iss_magicfromtheeast",
+      "gtbcs_geomancy_plus",
+      "alshanex_familiars",
+      "darkdoppelganger",
+      "hazennstuff"
+    ],
+    "versions": {
+      "irons_spellbooks": "1.21.1-3.16.3",
+      "ars_elemental": "0.7.10.1",
+      "ars_zero": "2.0.2",
+      "ars_elemancy": "1.18.3"
+    },
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
+      "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
+    }
+  },
+  "addons": {
+    "required": 532,
+    "executed": 421,
+    "skipped": 38,
+    "absent": [
+      "ars_elemental",
+      "ars_zero",
+      "ars_elemancy",
+      "ars_affinity",
+      "hazennstuff"
+    ],
+    "versions": {
+      "irons_spellbooks": "1.21.1-3.16.4",
+      "wind_spellbooks": "1.0.5",
+      "cataclysm_spellbooks": "1.1.15-1.21",
+      "chronomancy": "1.0.7.2",
+      "darkermagic": "1.3.3-1.21.1",
+      "discerning_the_eldritch": "1.4.6-1.21",
+      "iss_magicfromtheeast": "1.1.5",
+      "gtbcs_geomancy_plus": "1.1.0-1.21.1",
+      "alshanex_familiars": "1.21.1_v5.1",
+      "darkdoppelganger": "4.6.0-1.21.1"
+    },
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "executed",
+      "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
+    }
+  },
+  "hazennstuff": {
+    "required": 607,
+    "executed": 474,
+    "skipped": 60,
+    "absent": [
+      "ars_elemental",
+      "ars_zero",
+      "ars_elemancy",
+      "ars_affinity",
+      "wind_spellbooks",
+      "cataclysm_spellbooks",
+      "chronomancy",
+      "darkermagic",
+      "discerning_the_eldritch",
+      "iss_magicfromtheeast",
+      "gtbcs_geomancy_plus",
+      "alshanex_familiars",
+      "darkdoppelganger"
+    ],
+    "versions": {
+      "irons_spellbooks": "1.21.1-3.16.4",
+      "hazennstuff": "1.4.0.14"
+    },
+    "scenarios": {
+      "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
+      "HazenNStuffGameTests#hnsLoaded_catalogCoversEveryRegisteredSpellAndLevel": "executed",
+      "ImportedGlyphSmokeGameTests#glyph_smoke_hazennstuff_parry": "executed",
+      "ImportedGlyphSmokeGameTests#glyph_smoke_hazennstuff_call_forth_terraprisma_max": "executed",
+      "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
+      "HazenNStuffGameTests#hnsRemoved_retainedIdentitiesStayRegisteredDormantAndDecodable": "skipped",
+      "HazenNStuffGameTests#hnsLoaded_heldWeaponLevelBonusFollowsIronsOwnLevelRule": "executed"
+    }
+  }
+}

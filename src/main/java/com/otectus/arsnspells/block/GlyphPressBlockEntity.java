@@ -118,6 +118,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
 
         @Override
         protected void onContentsChanged(int slot) {
+            if (slot == SLOT_OUTPUT) nextOutputRetry = 0;
             changed();
         }
     };
@@ -127,6 +128,9 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
     private Phase phase = Phase.NONE;
     private int progress;
     private int reserved;
+    private int validatedGeneration = -1;
+    private long nextOutputRetry;
+    private long nextSourceScan = -1;
     private boolean completing;
     /** Bumped on every inventory, Source or job change, so open menus re-plan only when something moved. */
     private int revision;
@@ -183,7 +187,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
             @Override public boolean isItemValid(int slot, ItemStack stack) {
                 boolean face = side == null || (side == Direction.UP && slot == SLOT_SCROLL)
                     || (side != Direction.UP && side != Direction.DOWN && (slot == SLOT_PLATE || slot == SLOT_CATALYST));
-                return face && items.isItemValid(slot, stack);
+                return face && items.isItemValid(slot, stack)
+                    && (slot != SLOT_CATALYST || acceptsSelectedCatalyst(stack));
             }
             @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
                 return isItemValid(slot, stack) ? items.insertItem(slot, stack, simulate) : stack;
@@ -193,6 +198,12 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
                     ? items.extractItem(slot, amount, simulate) : ItemStack.EMPTY;
             }
         };
+    }
+
+    /** Empty Presses can preload any known catalyst. A selected conversion accepts its own tag. */
+    public boolean acceptsSelectedCatalyst(ItemStack stack) {
+        var behavior = plan(null).behavior();
+        return behavior == null || behavior.pressGems() > 0 && inTag(stack, behavior.catalyst());
     }
 
     // ---- Source ----
@@ -259,6 +270,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         job = new GlyphPressJob(UUID.randomUUID(), player.getUUID(), plan.key(), behavior.tier(), behavior.pressGems(),
             behavior.pressSource(), behavior.pressTicks(), behavior.catalyst(), inputFingerprint(), GlyphBehavior.current().digest());
         phase = Phase.WAITING_SOURCE;
+        validatedGeneration = -1;
+        nextSourceScan = -1;
         progress = 0;
         reserved = 0;
         lastEnd = "";
@@ -296,9 +309,20 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
             cancel(GlyphPressPlan.Reason.PRESS_DISABLED.translationKey());
             return;
         }
+        int generation = GlyphBehavior.workstationRevision();
+        if (!snapshot.ironsConfigPending() && validatedGeneration != generation) {
+            var terms = plan(null);
+            if (!validateJob(terms, job)) return;
+            validatedGeneration = generation;
+        }
         switch (phase) {
             case WAITING_SOURCE -> {
-                if (!tryReserve() && level.getGameTime() % scanInterval() == 0) {
+                long now = level.getGameTime();
+                int interval = scanInterval();
+                if (nextSourceScan < 0)
+                    nextSourceScan = now + Math.floorMod(Long.hashCode(worldPosition.asLong()), interval);
+                if (!tryReserve() && now >= nextSourceScan) {
+                    nextSourceScan = now + interval;
                     pullSource(job.source() - source.free());
                     tryReserve();
                 }
@@ -312,7 +336,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
                 if (progress >= job.ticks()) complete();
             }
             case OUTPUT_BLOCKED -> {
-                if (level.getGameTime() % 10 == 0) complete();
+                if (level.getGameTime() >= nextOutputRetry) complete();
             }
             case NONE -> phase = Phase.WAITING_SOURCE;
         }
@@ -356,23 +380,13 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         // so a finished job waits, unchanged, and is judged against the real config.
         if (GlyphBehavior.current().ironsConfigPending()) return;
         GlyphPressPlan.Plan now = plan(null);
-        boolean sameTerms = now.key() != null && now.key().equals(running.key()) && now.behavior() != null
-            && now.behavior().available() && now.behavior().tier() == running.tier() && now.behavior().pressGems() == running.gems()
-            && now.behavior().pressSource() == running.source() && now.behavior().pressTicks() == running.ticks()
-            && now.behavior().catalyst().equals(running.catalyst());
-        if (now.reason() == GlyphPressPlan.Reason.OUTPUT_FULL && sameTerms) {
+        if (!validateJob(now, running)) return;
+        if (now.reason() == GlyphPressPlan.Reason.OUTPUT_FULL) {
             if (phase != Phase.OUTPUT_BLOCKED) {
                 phase = Phase.OUTPUT_BLOCKED;
                 changed();
             }
-            return;
-        }
-        if (!now.ok() || !sameTerms) {
-            cancel(now.ok() ? "ars_n_spells.glyph_press.cancel.changed" : now.reason().translationKey());
-            return;
-        }
-        if (!running.fingerprint().equals(inputFingerprint())) {
-            cancel("ars_n_spells.glyph_press.cancel.inputs_changed");
+            nextOutputRetry = level.getGameTime() + 10;
             return;
         }
         ImportedIronEffect effect = ImportedGlyphRegistration.effect(running.key());
@@ -398,6 +412,22 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         setWorking(false);
         sound(ModSounds.GLYPH_PRESS_COMPLETE.get(), 0.9f);
         changed();
+    }
+
+    private boolean validateJob(GlyphPressPlan.Plan now, GlyphPressJob running) {
+        boolean sameTerms = now.key() != null && now.key().equals(running.key()) && now.behavior() != null
+            && now.behavior().available() && now.behavior().tier() == running.tier() && now.behavior().pressGems() == running.gems()
+            && now.behavior().pressSource() == running.source() && now.behavior().pressTicks() == running.ticks()
+            && now.behavior().catalyst().equals(running.catalyst());
+        if ((!now.ok() && now.reason() != GlyphPressPlan.Reason.OUTPUT_FULL) || !sameTerms) {
+            cancel(now.ok() || now.reason() == GlyphPressPlan.Reason.OUTPUT_FULL ? "ars_n_spells.glyph_press.cancel.changed" : now.reason().translationKey());
+            return false;
+        }
+        if (!running.fingerprint().equals(inputFingerprint())) {
+            cancel("ars_n_spells.glyph_press.cancel.inputs_changed");
+            return false;
+        }
+        return true;
     }
 
     private void shrink(int slot, int count) {
@@ -506,6 +536,9 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         job = null;
+        validatedGeneration = -1;
+        nextSourceScan = -1;
+        nextOutputRetry = 0;
         if (tag.contains("items")) items.deserializeNBT(registries, tag.getCompound("items"));
         // 3.4.1: saved Source is bounded; corrupt data is not value.
         source.setFree(Math.max(0, Math.min(MAX_HELD_SOURCE, tag.getInt("source"))));

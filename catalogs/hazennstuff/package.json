@@ -1,0 +1,17 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Hazen 'n Stuff (hazennstuff): 38 supported, 0 dormant, 0 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_hazennstuff",
+ "mod_version": "3.4.7",
+ "name": "hazennstuff",
+ "namespaces": [
+  "hazennstuff"
+ ],
+ "strict": true,
+ "when_mod_loaded": "hazennstuff",
+ "verified_mod_versions": [
+  "1.4.0.14"
+ ]
+}

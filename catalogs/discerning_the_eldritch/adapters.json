@@ -1,0 +1,103 @@
+{
+ "_comment": "Strict adapter assignments for Discerning The Eldritch (discerning_the_eldritch) on NeoForge 1.21.1.",
+ "spells": {
+  "discerning_the_eldritch:abracadabra": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-relative DTE spell (abracadabra)."
+  },
+  "discerning_the_eldritch:blades_of_rancor": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a projectile (blades_of_rancor)."
+  },
+  "discerning_the_eldritch:boogie_woogie": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "Targets an entity via preCastTargetHelper (boogie_woogie)."
+  },
+  "discerning_the_eldritch:conjure_forsaken_aid": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons Forsaken Aid owned by the caster."
+  },
+  "discerning_the_eldritch:crystalline_carver": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-relative DTE spell (crystalline_carver)."
+  },
+  "discerning_the_eldritch:esoteric_edge": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a projectile (esoteric_edge)."
+  },
+  "discerning_the_eldritch:esoteric_strike": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-relative DTE spell (esoteric_strike)."
+  },
+  "discerning_the_eldritch:exorcism": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-relative DTE spell (exorcism)."
+  },
+  "discerning_the_eldritch:glacial_edge": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a projectile (glacial_edge)."
+  },
+  "discerning_the_eldritch:guardians_gaze": {
+   "adapter": "ars_n_spells:position",
+   "target": "any",
+   "reason": "Casts along a raycast beam/line (guardians_gaze)."
+  },
+  "discerning_the_eldritch:mend_flesh": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Self-relative DTE spell (mend_flesh)."
+  },
+  "discerning_the_eldritch:otherworldly_presence": {
+   "adapter": "ars_n_spells:teleport",
+   "target": "position",
+   "reason": "Teleports the caster via Iron's teleport data/helper (otherworldly_presence)."
+  },
+  "discerning_the_eldritch:rift_walker": {
+   "adapter": "ars_n_spells:teleport",
+   "target": "position",
+   "reason": "Teleports the caster via Iron's teleport data/helper (rift_walker)."
+  },
+  "discerning_the_eldritch:silence": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "Targets an entity via preCastTargetHelper (silence)."
+  },
+  "discerning_the_eldritch:vein_ripper": {
+   "adapter": "ars_n_spells:position",
+   "target": "any",
+   "reason": "Casts along a raycast beam/line (vein_ripper)."
+  }
+ },
+ "restricted": {
+  "discerning_the_eldritch:call_ascended_one": {
+   "reason": "Complex Eldritch ritual blocked from CastSource.SPELLBOOK by AbstractRitualSpell (allowCrafting=false, allowLooting=false)."
+  },
+  "discerning_the_eldritch:conjure_gaoler": {
+   "reason": "Mob/curio-only summons reserved in Discerning The Eldritch (allowCrafting=false, allowLooting=false)."
+  },
+  "discerning_the_eldritch:libras_judgement": {
+   "reason": "Complex Eldritch ritual blocked from CastSource.SPELLBOOK by AbstractRitualSpell (allowCrafting=false, allowLooting=false)."
+  },
+  "discerning_the_eldritch:ravenous_revenant": {
+   "reason": "Complex Eldritch ritual blocked from CastSource.SPELLBOOK by AbstractRitualSpell (allowCrafting=false, allowLooting=false)."
+  },
+  "discerning_the_eldritch:soul_set_ablaze": {
+   "reason": "Weapon-bound ability reserved for the Soul-Fire Scythe (allowCrafting=false, allowLooting=false)."
+  },
+  "discerning_the_eldritch:soul_slice": {
+   "reason": "Weapon-bound ability reserved for the Soul-Fire Scythe (allowCrafting=false, allowLooting=false)."
+  },
+  "discerning_the_eldritch:zealous_harbinger": {
+   "reason": "Complex Eldritch ritual blocked from CastSource.SPELLBOOK by AbstractRitualSpell (allowCrafting=false, allowLooting=false)."
+  }
+ }
+}

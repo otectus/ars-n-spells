@@ -17,11 +17,14 @@
     "irons.MixinIronsManaRegen",
     "irons.MixinRaycastBuilderGlyph",
     "irons.MixinUtilsTargetBlockGlyph",
+    "irons.MixinClipContextGlyph",
     "gametest.MixinCastProbe"
   ],
   "client": [
+    "ars.MixinItemButtonIngredientTooltip",
     "irons.MixinIronsManaBarVisibility",
     "irons.MixinAbstractSpellArsIcon",
+    "irons.MixinIronsArcaneAnvilRecipeMaker",
     "irons.MixinItemStackIconContext",
     "irons.MixinInscriptionTableScreen"
   ],

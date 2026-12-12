@@ -42,16 +42,10 @@ public final class ModeChangeCleanup {
 
     private ModeChangeCleanup() {}
 
-    /** Reconcile every online player. Hops to the server thread if called from elsewhere. */
+    /** Reconcile every online player on the server thread. */
     public static void reconcileAll() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) {
-            return;
-        }
-        if (!server.isSameThread()) {
-            server.execute(ModeChangeCleanup::reconcileAll);
-            return;
-        }
+        if (server == null || !server.isSameThread()) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             try {
                 reconcile(player);

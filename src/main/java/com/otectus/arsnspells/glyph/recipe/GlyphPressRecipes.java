@@ -4,7 +4,6 @@ import com.otectus.arsnspells.glyph.ImportedGlyphKey;
 import com.otectus.arsnspells.glyph.ImportedGlyphRegistration;
 import com.otectus.arsnspells.glyph.ImportedIronEffect;
 import com.otectus.arsnspells.glyph.IronGlyphBridges;
-import com.otectus.arsnspells.glyph.behavior.Dormancy;
 import com.otectus.arsnspells.glyph.behavior.GlyphBehavior;
 import com.otectus.arsnspells.glyph.behavior.GlyphBehaviorSnapshot;
 import com.otectus.arsnspells.glyph.behavior.VariantBehavior;
@@ -30,19 +29,7 @@ public final class GlyphPressRecipes {
 
     /** One conversion as a viewer shows it. */
     public record Entry(ImportedGlyphKey key, ItemStack scroll, List<ItemStack> catalysts, int gems, int source, int ticks,
-                        int tier, ItemStack output, boolean requiresLearning) {
-        /**
-         * Every material input, as one string (3.4.1 review VIEW-01): the glyph, its terms, the catalyst
-         * tag's resolved members and the live learning rule. Two entries with the same key are the same
-         * recipe to a viewer; a change to any part (a tag reload that swaps a member, say) is a new one.
-         */
-        public String viewerKey() {
-            StringBuilder members = new StringBuilder();
-            for (ItemStack catalyst : catalysts)
-                members.append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(catalyst.getItem())).append('x').append(catalyst.getCount()).append(',');
-            return key.partId() + "|" + tier + "|" + gems + "|" + source + "|" + ticks + "|" + requiresLearning + "|" + members;
-        }
-    }
+                        int tier, ItemStack output, boolean requiresLearning) {}
 
     /** Set by an optional recipe-viewer integration; run whenever the effective behaviour changes. */
     @Nullable private static volatile Runnable viewerRefresh;
@@ -75,12 +62,13 @@ public final class GlyphPressRecipes {
     public static List<Entry> entries() {
         if (!IronGlyphBridges.get().available()) return List.of();
         GlyphBehaviorSnapshot snapshot = GlyphBehavior.current();
+        if (!snapshot.settings().pressEnabled()) return List.of();
         List<Entry> out = new ArrayList<>();
         for (CatalogEntry entry : ImportedGlyphCatalog.get().entries()) {
             if (!entry.supported()) continue;
             for (ImportedGlyphKey key : entry.keys()) {
                 VariantBehavior behavior = snapshot.variant(key);
-                if (!behavior.available() && behavior.dormancy() != Dormancy.NOT_SYNCED) continue;
+                if (!behavior.available()) continue;
                 ItemStack scroll = IronGlyphBridges.get().scrollStack(key.ironSpellId(), key.baseLevel());
                 ImportedIronEffect effect = ImportedGlyphRegistration.effect(key);
                 if (scroll.isEmpty() || effect == null) continue;

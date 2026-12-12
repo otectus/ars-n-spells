@@ -32,12 +32,21 @@ public final class OptionalModGate {
      * @return true when the caller must return immediately without asserting anything
      */
     public static boolean skipIfAbsent(GameTestHelper helper, String modId) {
+        return skipUnless(helper, modId, ModList.get().isLoaded(modId));
+    }
+
+    /**
+     * Succeed and record a skip under {@code gateId} when {@code present} is false; record an execution otherwise.
+     *
+     * @return true when the caller must return immediately without asserting anything
+     */
+    public static boolean skipUnless(GameTestHelper helper, String gateId, boolean present) {
         String testName = callerTestName();
-        if (ModList.get().isLoaded(modId)) {
+        if (present) {
             ScenarioReport.executed(testName);
             return false;
         }
-        ScenarioReport.skipped(modId, testName);
+        ScenarioReport.skipped(gateId, testName);
         helper.succeed();
         return true;
     }

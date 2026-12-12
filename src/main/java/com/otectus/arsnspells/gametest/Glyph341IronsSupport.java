@@ -85,7 +85,7 @@ final class Glyph341IronsSupport {
             Object holder = holders.get(native_);
             if (holder == null) throw new IllegalStateException("Iron's has no config holder for " + spell);
             Class<?> parameterType = Class.forName("io.redspace.ironsspellbooks.api.config.SpellConfigParameter");
-            Object parameter = parameterType.getField("MAX_LEVEL").get(null);
+            Object parameter = parameter("MAX_LEVEL");
             int previous = native_.getMaxLevel();
             holder.getClass().getMethod("set", parameterType, Object.class).invoke(holder, parameter, max);
             native_.resetRarityWeights();
@@ -93,6 +93,15 @@ final class Glyph341IronsSupport {
             return previous;
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("could not change Iron's maximum level of " + spell, failure);
+        }
+    }
+
+    /** The parameter object Iron's reads: SpellConfigParameter (3.15.1+) or IronConfigParameters (3.15.0). */
+    private static Object parameter(String name) throws ReflectiveOperationException {
+        try {
+            return Class.forName("io.redspace.ironsspellbooks.api.config.SpellConfigParameter").getField(name).get(null);
+        } catch (NoSuchFieldException olderBuild) {
+            return Class.forName("io.redspace.ironsspellbooks.api.config.IronConfigParameters").getField(name).get(null);
         }
     }
 
@@ -115,7 +124,7 @@ final class Glyph341IronsSupport {
             if (holder == null) throw new IllegalStateException("Iron's has no config holder for " + spell);
             Class<?> parameterType = Class.forName("io.redspace.ironsspellbooks.api.config.SpellConfigParameter");
             String previous = native_.getSchoolType().getId().toString();
-            holder.getClass().getMethod("set", parameterType, Object.class).invoke(holder, parameterType.getField("SCHOOL").get(null), target);
+            holder.getClass().getMethod("set", parameterType, Object.class).invoke(holder, parameter("SCHOOL"), target);
             if (!native_.getSchoolType().getId().toString().equals(school))
                 throw new IllegalStateException("Iron's still reports " + native_.getSchoolType().getId());
             return previous;

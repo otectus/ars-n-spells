@@ -2,6 +2,72 @@
 
 All notable changes to this project will be documented in this file.
 
+
+## [3.4.7] - Unreleased
+
+- Applies live settings on the server tick and discards updates for a stopping world.
+- Journals unresolved cast refunds across restarts, quarantines uncertain provider movements, and returns staged payment when imported-glyph admission fails.
+- Keeps imported glyph IDs while denying unreadable Iron's learning rules and isolating unverified bundled add-on versions.
+- Validates glyph mapping generations before publishing, reuses encoded snapshots, and matches adapter contracts across multiplayer connections.
+- Adds explicit Press tier catalyst counts in mapping schema 3, keeps the previous schemas readable, and rechecks waiting Press jobs when accepted terms change.
+- Adds portable dormant glyph catalogs, in-game identity preflight, and replacement snapshots for category cooldowns.
+- Combines the Scribe's Table ingredient tooltip and spellbook visibility fixes. NeoForge also restores both Worn Notebook guide entries.
+- Adds Hazen 'n Stuff support. On NeoForge, a built-in `hazennstuff` catalog (verified for `1.4.0.14`) turns all 38 spells into Ars glyphs at every level. They use the Radiance, Shadow, Cosmic and Hydro schools; Hazen's own Ars armour mana counts once in the shared pool; Hazen spellbooks take bound Ars spells; and the glyph IDs stay dormant if the mod is removed. On Forge, the equipment-only Watered Down Edition (`1.1.2`) feeds the pool, school power and glyph scaling through Iron's attributes. Each loader adds a `hazennstuff` GameTest profile. See [Hazen 'n Stuff](docs/HAZEN_N_STUFF.md).
+- NeoForge: an imported glyph from an add-on school whose path matches a built-in school (for example `x:fire`) no longer counts as that Iron's school. Forge already handled this.
+
+Clients and servers both need 3.4.7. The gameplay protocols are Forge 12 and NeoForge 14.
+
+## [Unreleased]
+
+### Fixed
+
+- **Glyph recipe ingredients show full item tooltips in the Scribe's Table.** Hovering an ingredient now shows its name, details and any extra item tooltip content for native and imported glyph recipes.
+
+## [3.4.5] - 2026-12-06
+
+Single-jar Iron's Spellbooks add-on integration and spell-inventory hardening release for NeoForge 1.21.1 (protocol 13, unchanged).
+
+### Fixed
+
+- **Hardened `/ans glyph inventory export` and native `IronsSpellInventory` reading.**
+  - `GlyphReportCommands.exportInventory` now calls `IronGlyphBridges.get().inventory()` inside the guarded block and catches/logs `RuntimeException` with null-safe component messages instead of failing with Minecraft's generic command error.
+  - Per-spell reads are now isolated (`SpellInventoryReader`): `getRecastCount` guards entity-dependent overrides, `SchoolType` / `requiresLearning()` / `allowLooting()` handle null or missing schools cleanly, rarity calculations fall back safely, and broken addon spells skip individually with warnings instead of aborting export.
+
+### Added
+
+- **Single-jar built-in optional catalogs (`ars_n_spells/bundled_catalogs/`).** All official Iron's add-on catalogs and `irons_envelope_15` now ship directly inside `ars_n_spells-3.4.5.jar` — no companion `ans_catalog_*.jar` mods are required.
+  - Add-on catalogs activate automatically only when their add-on mod is loaded (`ModList.get().isLoaded(...)`), and remain non-`required` so `RetainedCatalogs` automatically archives them for SAVE-01 world safety if an add-on is later removed.
+  - `irons_envelope_15` (levels XI–XV across all 111 core Iron's spells) ships opt-in via `config/ars_n_spells/bundled_catalogs.json` (`{"enable": ["irons_envelope_15"]}`) or `-Dans.bundledCatalogs=irons_envelope_15`.
+- **Dedicated integration for nine Iron's Spellbooks add-ons on NeoForge 1.21.1** (part of the 10-addon cross-loader initiative):
+  - **Wind's Spellbooks** (`6` supported including `Tornado`, `1` dormant `Iron Slash`)
+  - **Cataclysm: Spellbooks** (`56` supported, `3` restricted)
+  - **Iron's Spells 'n Spellbooks: Chronomancy** (`16` supported, `2` restricted, plus `ChronomancyCompat` and Rift Heart / Clock Hand stasis integration)
+  - **Deeper and Darker: Spellbooks (`darkermagic`)** (`4` supported)
+  - **Discerning The Eldritch** (`15` supported, `7` restricted, plus `DiscerningEldritchCompat` resonance/harmony gating)
+  - **Magic From The East** (`22` supported)
+  - **GTBC's Geomancy Plus** (`12` supported)
+  - **Alshanex's Familiars (`v5.1`)** (`7` upstream familiar/tome-restricted spells enforced via `RESTRICTED_UPSTREAM`)
+  - **Dark Doppelganger** (`2` supported)
+  - Added `MixinClipContextGlyph` for raycast targeting compatibility.
+
+### For developers
+
+- 17 new add-on GameTests (`519` required total) plus JUnit unit suites for `IronsSpellInventory`, `GlyphReportCommands` error handling, and `BundledCatalogs` gating.
+
+## [3.4.4] - 2026-12-05
+
+NeoForge 1.21.1 parity release for 3.4.4 (expanded Iron's Spellbooks compatibility and JEI Arcane Anvil performance). Network protocol remains version 13.
+
+### Performance
+
+- **Filter `ars_cross_*` proxy recipes upstream in Iron's Arcane Anvil JEI registration.** `MixinIronsArcaneAnvilRecipeMaker` drops internal proxy scroll and affinity-attunement recipes inside `ArcaneAnvilRecipeMaker.getScrollRecipes` and `getAffinityAttuneRecipes` before JEI indexes them (hardened with MixinExtras `@WrapOperation` and gated on Iron's + JEI presence), and `IronsProxyRecipeHider` avoids per-recipe `ArrayList` allocations when hiding remaining proxy recipes.
+
+### Compatibility
+
+- **Lowered Iron's Spellbooks optional-dependency floor to `[1.21.1-3.15.0,1.21.1-4.0.0)`** (was `[1.21.1-3.16.3,1.21.1-4.0.0)`), matching Forge 1.20.1 so packs pinned to `3.16.2` or earlier `3.15.x`/`3.16.x` releases load cleanly without a version-mismatch error.
+- Added compatibility shims for `1.21.1-3.15.0`–`3.15.4`: `ArsCrossProxyHiding.neutralizeStrayProxyScroll` removes `ComponentRegistry.SPELL_CONTAINER` directly (`ISpellContainer.remove` was added in `3.15.1`), `MixinRaycastBuilderGlyph` targets `RaycastBuilder` by name and is gated on its presence (`3.15.5+`), and `MixinUtilsTargetBlockGlyph` adds a `Utils.internalRaycastForEntity` fallback for `3.15.0`–`3.15.4`.
+- Verified all 500 required GameTests (and clean `[SelfCheck]`) against Iron's `1.21.1-3.15.0`, `1.21.1-3.16.0`, `1.21.1-3.16.2`, `1.21.1-3.16.3`, and `1.21.1-3.16.4`.
+
 ## [3.4.3] - 2026-11-27
 
 **Client and server both need 3.4.3.** The network protocol is version 13; 3.4.0 used 9. 3.4.3 also ships everything listed under 3.4.2 and 3.4.1 below, since neither was published. It is the NeoForge port of the Forge 3.4.3 fix.

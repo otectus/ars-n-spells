@@ -83,13 +83,17 @@ public final class CapabilityResyncHandler {
     }
 
     private static void syncCooldowns(ServerPlayer player) {
-        long now = player.level().getGameTime();
         CooldownData data = player.getData(AttachmentTypes.COOLDOWN.get());
-        for (CooldownCategory cat : CooldownCategory.values()) {
-            long end = data.getLastCast(cat);
-            PacketHandler.sendToClient(new CooldownSyncPayload(cat,
-                AnsConfig.ENABLE_COOLDOWN_SYSTEM.get() && end > now ? end : 0), player);
+        long now = player.level().getGameTime();
+        var categories = CooldownCategory.values();
+        long[] ends = new long[categories.length];
+        if (data != null && com.otectus.arsnspells.cooldown.UnifiedCooldownManager.isEnabled()) {
+            for (CooldownCategory category : categories) {
+                long end = data.getLastCast(category);
+                if (end > now) ends[category.ordinal()] = end;
+            }
         }
+        PacketHandler.sendToClient(CooldownSyncPayload.snapshot(ends), player);
     }
 
     private static void syncResonance(ServerPlayer player) {

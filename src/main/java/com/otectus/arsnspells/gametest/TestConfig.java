@@ -16,6 +16,9 @@ final class TestConfig {
     private TestConfig() {}
 
     static <T> void set(ModConfigSpec.ConfigValue<T> value, T wanted) {
-        if (!Objects.equals(value.get(), wanted)) value.set(wanted);
+        if (!Objects.equals(value.get(), wanted)) {
+            value.set(wanted);
+            value.clearCache();
+        }
     }
 }

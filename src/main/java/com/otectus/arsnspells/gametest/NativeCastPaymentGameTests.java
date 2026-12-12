@@ -601,11 +601,11 @@ public final class NativeCastPaymentGameTests {
             data(player).getPlayerCooldowns().clearCooldowns();
             boolean adventure=io.redspace.ironsspellbooks.config.ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING.get();
             try {
-                io.redspace.ironsspellbooks.config.ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING.set(true);
+                TestConfig.set(io.redspace.ironsspellbooks.config.ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING, true);
                 player.setGameMode(GameType.ADVENTURE);
                 helper.assertTrue(!spell.canBeCastedBy(1,source,data(player),player).isSuccess(),"adventure restriction must remain a failure");
                 helper.assertTrue(!com.otectus.arsnspells.spell.CastValidationScope.isActive(data(player)),"validation scope leaked");
-            } finally {io.redspace.ironsspellbooks.config.ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING.set(adventure);player.setGameMode(GameType.SURVIVAL);}
+            } finally {TestConfig.set(io.redspace.ironsspellbooks.config.ServerConfigs.DISABLE_ADVENTURE_MODE_CASTING, adventure);player.setGameMode(GameType.SURVIVAL);}
             helper.assertTrue(IronsProxyCastDriver.initiateViaSpellSelection(player,nativeBook(spell),0),"mode-change fixture initiation");
             settings("ars_primary",1);drainWindup(player);
             equal(helper,10,player.getHealth(),"mode change must cancel latched cast");

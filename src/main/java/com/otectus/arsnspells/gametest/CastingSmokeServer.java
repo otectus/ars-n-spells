@@ -61,7 +61,7 @@ public final class CastingSmokeServer {
         static void prepare(ServerPlayer player) {
             AnsConfig.MANA_UNIFICATION_MODE.set("iss_primary");
             BridgeManager.refreshMode();
-            io.redspace.ironsspellbooks.config.ServerConfigs.MANA_REGEN_MULTIPLIER.set(0.0);
+            TestConfig.set(io.redspace.ironsspellbooks.config.ServerConfigs.MANA_REGEN_MULTIPLIER, 0.0);
             player.setGameMode(GameType.SPECTATOR);
             player.setGameMode(GameType.SURVIVAL);
             player.setHealth(10);

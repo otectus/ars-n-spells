@@ -222,13 +222,7 @@ public class ArsNSpells {
         if (!isServerConfig(event.getConfig())) {
             return;
         }
-        // Pick up runtime config edits (e.g. mana_unification_mode changed on disk or via
-        // the config screen) without a restart.
-        BridgeManager.refreshMode();
         syncClientDiagnostics();
-        // 3.4.0: imported-glyph availability follows enable_iron_glyphs etc. at once.
-        com.otectus.arsnspells.glyph.behavior.GlyphBehavior.onConfigChanged();
-        // 3.4.1 review CONFIG-01: connected clients follow a file edit too (configs sync only at login).
         com.otectus.arsnspells.config.AnsSettingsService.onFileReloaded();
     }
 

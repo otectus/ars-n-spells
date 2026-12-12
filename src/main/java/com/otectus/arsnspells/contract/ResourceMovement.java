@@ -13,17 +13,22 @@ public record ResourceMovement(double before, double requested, double after, do
         if (amount == 0) return new ResourceMovement(0, 0, 0, 0, false, null);
         double before;
         try { before = read.getAsDouble(); }
-        catch (RuntimeException error) { return new ResourceMovement(Double.NaN, amount, Double.NaN, 0, false, error); }
+        catch (RuntimeException | LinkageError error) { return new ResourceMovement(Double.NaN, amount, Double.NaN, 0, false, asException(error)); }
         if (!Double.isFinite(before) || before < 0 || !Double.isFinite(amount) || amount < 0)
             return new ResourceMovement(before, amount, before, 0, false, new IllegalArgumentException("Invalid resource value"));
         double reported = 0, after = Double.NaN;
         RuntimeException error = null;
         try { reported = operation.getAsDouble(); }
-        catch (RuntimeException failure) { error = failure; }
+        catch (RuntimeException | LinkageError failure) { error = asException(failure); }
         try { after = read.getAsDouble(); }
-        catch (RuntimeException failure) {
-            if (error == null) error = failure; else error.addSuppressed(failure);
+        catch (RuntimeException | LinkageError failure) {
+            if (error == null) error = asException(failure);
+            else if (failure != error) error.addSuppressed(failure);
         }
         return new ResourceMovement(before, amount, after, reported, true, error);
+    }
+
+    private static RuntimeException asException(Throwable error) {
+        return error instanceof RuntimeException runtime ? runtime : new IllegalStateException(error);
     }
 }

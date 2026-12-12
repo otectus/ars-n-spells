@@ -36,8 +36,20 @@ class ArsNSpellsMixinPluginGatingTest {
     }
 
     private static ArsNSpellsMixinPlugin newPlugin(boolean ironsPresent, boolean arsPresent) throws Exception {
+        return newPlugin(ironsPresent, ironsPresent, arsPresent);
+    }
+
+    private static ArsNSpellsMixinPlugin newPlugin(boolean ironsPresent, boolean raycastBuilderPresent,
+                                                   boolean arsPresent) throws Exception {
+        return newPlugin(ironsPresent, raycastBuilderPresent, ironsPresent, arsPresent);
+    }
+
+    private static ArsNSpellsMixinPlugin newPlugin(boolean ironsPresent, boolean raycastBuilderPresent,
+                                                   boolean ironsJeiAnvilPresent, boolean arsPresent) throws Exception {
         ArsNSpellsMixinPlugin plugin = new ArsNSpellsMixinPlugin();
         set(plugin, "ironsPresent", ironsPresent);
+        set(plugin, "raycastBuilderPresent", raycastBuilderPresent);
+        set(plugin, "ironsJeiAnvilPresent", ironsJeiAnvilPresent);
         set(plugin, "arsManaCapPresent", arsPresent);
         set(plugin, "arsSpellResolverPresent", arsPresent);
         return plugin;
@@ -98,6 +110,7 @@ class ArsNSpellsMixinPluginGatingTest {
             "MagicDataAccessor",
             "MixinInscriptionTableMenu",
             "MixinInscriptionTableScreen",
+            "MixinClipContextGlyph",
             // MixinSanctifiedAbstractSpell is deliberately absent: Covenant of the Seven has
             // no 1.21.1 release, so that mixin is not in this build at all
             // (src/covenant-disabled). Asserting on a name the plugin no longer knows would
@@ -141,6 +154,30 @@ class ArsNSpellsMixinPluginGatingTest {
         String mixin = "com.otectus.arsnspells.mixin.irons.MixinIronsManaBarVisibility";
         assertFalse(newPluginWithIronsPresent(false).shouldApplyMixin(target, mixin));
         assertTrue(newPluginWithIronsPresent(true).shouldApplyMixin(target, mixin));
+    }
+
+    @Test
+    void raycastBuilderGlyph_requiresIronsAndRaycastBuilderClass() throws Exception {
+        String target = "io.redspace.ironsspellbooks.api.util.RaycastBuilder";
+        String mixin = "com.otectus.arsnspells.mixin.irons.MixinRaycastBuilderGlyph";
+        assertFalse(newPlugin(false, false, true).shouldApplyMixin(target, mixin),
+            "MixinRaycastBuilderGlyph must NOT apply when Iron's is absent");
+        assertFalse(newPlugin(true, false, true).shouldApplyMixin(target, mixin),
+            "MixinRaycastBuilderGlyph must NOT apply on Iron's 3.15.0..3.15.4 where RaycastBuilder does not exist");
+        assertTrue(newPlugin(true, true, true).shouldApplyMixin(target, mixin),
+            "MixinRaycastBuilderGlyph must apply on Iron's 3.15.5+ where RaycastBuilder exists");
+    }
+
+    @Test
+    void arcaneAnvilRecipeMaker_requiresIronsAndJei() throws Exception {
+        String target = "io.redspace.ironsspellbooks.jei.ArcaneAnvilRecipeMaker";
+        String mixin = "com.otectus.arsnspells.mixin.irons.MixinIronsArcaneAnvilRecipeMaker";
+        assertFalse(newPlugin(false, false, false, true).shouldApplyMixin(target, mixin),
+            "MixinIronsArcaneAnvilRecipeMaker must NOT apply when Iron's is absent");
+        assertFalse(newPlugin(true, true, false, true).shouldApplyMixin(target, mixin),
+            "MixinIronsArcaneAnvilRecipeMaker must NOT apply when JEI / ArcaneAnvilRecipeMaker is absent");
+        assertTrue(newPlugin(true, true, true, true).shouldApplyMixin(target, mixin),
+            "MixinIronsArcaneAnvilRecipeMaker must apply when both Iron's and JEI are present");
     }
 
     private static final String[] ARS_MIXINS = {

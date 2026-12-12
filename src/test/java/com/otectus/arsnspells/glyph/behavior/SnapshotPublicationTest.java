@@ -13,7 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
+import java.util.Set;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,7 +78,7 @@ class SnapshotPublicationTest {
         ImportedGlyphCatalog catalog = GlyphTestFixtures.catalog();
         FriendlyByteBuf body = new FriendlyByteBuf(Unpooled.buffer());
         body.writeVarInt(1);
-        body.writeUtf(catalog.hash(), 64);
+        body.writeUtf(catalog.executionHash(), 64);
         body.writeUtf("0".repeat(64), 64);
         body.writeBoolean(true);
         body.writeBoolean(true);
@@ -92,26 +92,36 @@ class SnapshotPublicationTest {
     }
 
     @Test
-    void aViewerSetChangesNothingOnUnchangedRefreshesAndStaysBounded() {
-        ViewerRecipeSet<String[]> set = new ViewerRecipeSet<>(recipe -> recipe[0]);
-        List<String[]> a = recipes("a"), b = recipes("b");
-        ViewerRecipeSet.Plan<String[]> first = set.next(a);
-        assertEquals(10, first.add().size());
-        for (int i = 0; i < 100; i++) assertFalse(set.next(recipes("a")).changes(), "an unchanged refresh changes nothing");
-        assertEquals(10, set.retained());
-        for (int i = 0; i < 50; i++) {
-            ViewerRecipeSet.Plan<String[]> toB = set.next(i % 2 == 0 ? b : a);
-            assertTrue(toB.changes());
-            if (i >= 2) assertTrue(toB.add().isEmpty(), "a recurring state is unhidden, never added again");
-        }
-        assertEquals(20, set.retained(), "two alternating states retain two sets of objects, no more");
-        set.clear();
-        assertEquals(10, set.next(a).add().size(), "a new runtime is given every recipe again, none assumed registered");
+    void publicationPreflightRejectsCatalystIdsThatExceedTheWireField() {
+        assertNotNull(ImportedGlyphSyncPayload.prepare(withCatalyst("test:" + "x".repeat(251))));
+        assertNull(ImportedGlyphSyncPayload.prepare(withCatalyst("test:" + "x".repeat(252))));
+        assertNotNull(ImportedGlyphSyncPayload.prepare(GlyphTestFixtures.snapshot()));
     }
 
-    private static List<String[]> recipes(String terms) {
-        List<String[]> out = new ArrayList<>();
-        for (int i = 0; i < 10; i++) out.add(new String[]{"glyph" + i + "|" + terms});
-        return out;
+    private static GlyphBehaviorSnapshot withCatalyst(String id) {
+        var mappings = GlyphTestFixtures.mappings("""
+            {"schema_version":2,"type":"ars_n_spells:spell","spell":"irons_spellbooks:firebolt",
+             "defaults":{"catalyst":{"tag":"%s","count":1}}}
+            """.formatted(id));
+        assertTrue(mappings.errors().isEmpty(), mappings.errors().toString());
+        return GlyphTestFixtures.snapshot(mappings, GlyphBehaviorSnapshot.Settings.DEFAULTS, Set.of());
     }
+
+    @Test
+    void viewerRetainsOnlyCurrentRecipesAndRetriesFailedBuilds() {
+        ViewerRecipeSet<String> set = new ViewerRecipeSet<>();
+        List<String> first = set.current(() -> List.of("a"));
+        assertSame(first, set.current(() -> List.of("ignored")));
+        for (int i = 0; i < 65; i++) {
+            String recipe = "changed terms " + i;
+            set.invalidate();
+            assertEquals(List.of(recipe), set.current(() -> List.of(recipe)));
+            assertEquals(1, set.retained());
+        }
+        set.invalidate();
+        assertThrows(IllegalStateException.class, () -> set.current(() -> { throw new IllegalStateException("test"); }));
+        assertEquals(0, set.retained());
+        assertEquals(List.of("recovered"), set.current(() -> List.of("recovered")));
+    }
+
 }

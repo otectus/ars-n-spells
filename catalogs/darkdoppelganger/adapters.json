@@ -1,0 +1,15 @@
+{
+ "_comment": "Strict adapter assignments for Dark Doppelganger (darkdoppelganger) on NeoForge 1.21.1.",
+ "spells": {
+  "darkdoppelganger:doppel_portal": {
+   "adapter": "ars_n_spells:channel",
+   "target": "position",
+   "reason": "Continuous portal teleportation using Utils.getTargetBlock on cast completion."
+  },
+  "darkdoppelganger:summon_doppel_minion": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons DarkDoppelgangerMinionEntity owned by the caster at the target spot."
+  }
+ }
+}

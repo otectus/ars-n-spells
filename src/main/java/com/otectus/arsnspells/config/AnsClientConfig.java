@@ -10,6 +10,9 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class AnsClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.ConfigValue<String> IRON_GLYPH_DISPLAY_MODE;
+    public static final ModConfigSpec.BooleanValue HIDE_IRONS_SPELL_BAR;
+    /** The default of {@link #hideIronsSpellBarInArsBooks()}; also what the personal screen's Reset restores. */
+    public static final boolean DEFAULT_HIDE_IRONS_SPELL_BAR = true;
     private static final Set<String> MODES = Set.of("grouped", "flat", "hidden");
     private static final AtomicReference<String> REPORTED_INVALID = new AtomicReference<>();
 
@@ -21,10 +24,17 @@ public final class AnsClientConfig {
                 "grouped: a separate library with one entry per spell and a level chooser.",
                 "flat: individual available levels in the ordinary glyph palette.",
                 "hidden: hide imported glyph browsing on this client.",
-                "Does not erase knowledge, alter saved spells, or disable casting.")
+                "Does not erase knowledge, alter saved spells, or disable casting.",
+                "This does not control the spells of an Iron's spellbook you wear or hold: see hide_irons_spell_bar_in_ars_books.")
             // Semantic validation is performed below so an invalid literal can be named in one
             // useful ANS warning before it is replaced with the safe default.
             .define("iron_glyph_display_mode", DisplayMode.GROUPED.id(), value -> value instanceof String);
+        HIDE_IRONS_SPELL_BAR = builder.comment(
+                "Hide Iron's Spellbooks' spell bar (the row of spells from the Iron's spellbook you wear in the",
+                "Curios spellbook slot) while an Ars Nouveau spell book editor, its glyph library, or its radial menu is open.",
+                "Only this client's screen changes: Iron's spells, its spell wheel and its casting keys work exactly as before",
+                "once the Ars screen closes. Everywhere else Iron's own spellBarDisplay client setting decides.")
+            .define("hide_irons_spell_bar_in_ars_books", DEFAULT_HIDE_IRONS_SPELL_BAR);
         builder.pop();
         SPEC = builder.build();
     }
@@ -49,6 +59,23 @@ public final class AnsClientConfig {
             SPEC.save();
         } catch (IllegalStateException notLoadedYet) {
             ArsNSpells.LOGGER.warn("[GlyphBrowser] client config is not loaded; the display mode was not changed");
+        }
+    }
+
+    public static boolean hideIronsSpellBarInArsBooks() {
+        try {
+            return HIDE_IRONS_SPELL_BAR.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return DEFAULT_HIDE_IRONS_SPELL_BAR;
+        }
+    }
+
+    public static void setHideIronsSpellBarInArsBooks(boolean hide) {
+        try {
+            HIDE_IRONS_SPELL_BAR.set(hide);
+            SPEC.save();
+        } catch (IllegalStateException notLoadedYet) {
+            ArsNSpells.LOGGER.warn("[GlyphBrowser] client config is not loaded; the spell bar option was not changed");
         }
     }
 

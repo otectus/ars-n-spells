@@ -26,6 +26,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -58,6 +60,7 @@ import java.util.TreeMap;
  */
 @EventBusSubscriber(modid = ArsNSpells.MODID)
 public final class GlyphReportCommands {
+    private static final Logger LOGGER = LoggerFactory.getLogger(GlyphReportCommands.class);
     private static final int LISTED = 20;
 
     private GlyphReportCommands() {
@@ -96,6 +99,12 @@ public final class GlyphReportCommands {
             if (spell.ansProxy()) { rows.add(new Row(spell.spellId(), provider, "excluded", "Ars 'n' Spells proxy for an Ars spell")); continue; }
             CatalogEntry entry = catalog.entry(id);
             if (entry == null) {
+                ImportedGlyphCatalog.RestrictedSpell restricted = catalog.restricted(id);
+                if (restricted != null) {
+                    rows.add(new Row(spell.spellId(), provider, "restricted",
+                        "intentionally excluded (" + restricted.reason() + "), source " + restricted.sourceCatalog()));
+                    continue;
+                }
                 rows.add(new Row(spell.spellId(), provider, "not_catalogued",
                     "no identity; generate a catalog for " + id.getNamespace() + " (tools/generate_iron_glyph_catalog.py pack) and restart"));
                 continue;
@@ -117,43 +126,57 @@ public final class GlyphReportCommands {
 
     private static int report(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
-        List<Row> rows = rows();
-        Map<String, Integer> counts = new TreeMap<>();
-        for (Row row : rows) counts.merge(row.status(), 1, Integer::sum);
-        ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
-        StringBuilder text = new StringBuilder("# Ars 'n' Spells registry-to-catalog report\n");
-        text.append("catalog hash ").append(catalog.hash()).append(", ").append(catalog.variantCount()).append(" glyph variants\n");
-        for (String error : catalog.errors()) text.append("catalog error: ").append(error).append('\n');
-        text.append("behaviour generation ").append(GlyphBehavior.current().generation()).append(", Iron's configuration ")
-            .append(GlyphBehavior.current().ironsConfigPending() ? "pending" : "ready").append('\n');
-        List<String> missing = com.otectus.arsnspells.glyph.GlyphIdentityRecord.lastMissing();
-        text.append("identities this world used that are not registered now: ").append(missing.size())
-            .append(missing.isEmpty() ? "" : " (first " + missing.get(0) + ")").append('\n');
-        counts.forEach((status, count) -> text.append(status).append(": ").append(count).append('\n'));
-        text.append('\n');
-        for (Row row : rows) text.append(row.id()).append(" | ").append(row.provider()).append(" | ").append(row.status())
-            .append(" | ").append(row.detail()).append('\n');
-        Path file = source.getServer().getServerDirectory().resolve("ars_n_spells/reports/glyph-catalog-report.txt");
-        String written;
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, text.toString(), StandardCharsets.UTF_8);
-            written = file.toString();
-        } catch (java.io.IOException failure) {
-            written = "not written: " + failure.getMessage();
+            List<Row> rows = rows();
+            Map<String, Integer> counts = new TreeMap<>();
+            for (Row row : rows) counts.merge(row.status(), 1, Integer::sum);
+            ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
+            StringBuilder text = new StringBuilder("# Ars 'n' Spells registry-to-catalog report\n");
+            text.append("catalog hash ").append(catalog.hash()).append(", ").append(catalog.variantCount()).append(" glyph variants\n");
+            for (String error : catalog.errors()) text.append("catalog error: ").append(error).append('\n');
+            text.append("behaviour generation ").append(GlyphBehavior.current().generation()).append(", Iron's configuration ")
+                .append(GlyphBehavior.current().ironsConfigPending() ? "pending" : "ready").append('\n');
+            List<String> missing = com.otectus.arsnspells.glyph.GlyphIdentityRecord.lastMissing();
+            text.append("identities this world used that are not registered now: ").append(missing.size())
+                .append(missing.isEmpty() ? "" : " (first " + missing.get(0) + ")").append('\n');
+            counts.forEach((status, count) -> text.append(status).append(": ").append(count).append('\n'));
+            text.append('\n');
+            for (Row row : rows) text.append(row.id()).append(" | ").append(row.provider()).append(" | ").append(row.status())
+                .append(" | ").append(row.detail()).append('\n');
+            Path file = source.getServer().getServerDirectory().resolve("ars_n_spells/reports/glyph-catalog-report.txt");
+            String written;
+            try {
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, text.toString(), StandardCharsets.UTF_8);
+                written = file.toString();
+            } catch (java.io.IOException failure) {
+                LOGGER.warn("Failed to write glyph catalog report to {}", file, failure);
+                written = "not written: " + describeFailure(failure);
+            }
+            String path = written;
+            source.sendSuccess(() -> Component.literal(rows.size() + " native spells accounted for: " + counts + ". Full report: " + path)
+                .withStyle(ChatFormatting.GOLD), false);
+            rows.stream().filter(row -> !row.status().equals("supported") && !row.status().equals("excluded")).limit(LISTED)
+                .forEach(row -> source.sendSuccess(() -> Component.literal("  " + row.id() + ": " + row.status() + " - " + row.detail()), false));
+            return rows.size();
+        } catch (Exception | LinkageError failure) {
+            LOGGER.error("Failed to generate glyph catalog report", failure);
+            source.sendFailure(Component.literal("Failed to generate glyph catalog report: " + describeFailure(failure)));
+            return 0;
         }
-        String path = written;
-        source.sendSuccess(() -> Component.literal(rows.size() + " native spells accounted for: " + counts + ". Full report: " + path)
-            .withStyle(ChatFormatting.GOLD), false);
-        rows.stream().filter(row -> !row.status().equals("supported") && !row.status().equals("excluded")).limit(LISTED)
-            .forEach(row -> source.sendSuccess(() -> Component.literal("  " + row.id() + ": " + row.status() + " - " + row.detail()), false));
-        return rows.size();
     }
 
     private static int explain(CommandContext<CommandSourceStack> context, ResourceLocation spell, int level) {
         CommandSourceStack source = context.getSource();
-        CatalogEntry entry = ImportedGlyphCatalog.get().entry(spell);
+        ImportedGlyphCatalog catalog = ImportedGlyphCatalog.get();
+        CatalogEntry entry = catalog.entry(spell);
         if (entry == null) {
+            ImportedGlyphCatalog.RestrictedSpell restricted = catalog.restricted(spell);
+            if (restricted != null) {
+                line(source, "catalog: restricted (" + restricted.reason() + "), source " + restricted.sourceCatalog()
+                    + " (no glyph identities registered)");
+                return 1;
+            }
             source.sendFailure(Component.literal(spell + " is not in the imported-glyph catalog"));
             return 0;
         }
@@ -162,8 +185,8 @@ public final class GlyphReportCommands {
         line(source, "catalog: " + entry.status() + ", registered " + entry.minLevel() + "-" + entry.registeredMax() + ", default max "
             + entry.maxLevel() + ", school " + entry.school() + ", learning " + entry.requiresLearning() + ", adapter " + entry.adapter()
             + ", source " + entry.sourceCatalog());
-        line(source, "effective (Iron's, " + (snapshot.ironsConfigPending() ? "pending" : "ready") + "): max "
-            + (facts == null ? "?" : facts.liveMax()) + ", school " + (facts == null ? "?" : facts.school()) + ", learning "
+        line(source, "effective (Iron's, " + (snapshot.ironsConfigPending() ? "pending" : "ready") + "): live range "
+            + (facts == null ? "?" : facts.liveMin() + "-" + facts.liveMax()) + ", school " + (facts == null ? "?" : facts.school()) + ", learning "
             + (facts != null && facts.requiresLearning()));
         GlyphMappings.SpellMapping mapping = GlyphBehavior.mappings().mappings().get(spell);
         line(source, "data packs: " + (mapping == null ? "no mapping" : "mapped by " + snapshot.mappingWinners().get(spell))
@@ -197,23 +220,55 @@ public final class GlyphReportCommands {
             source.sendFailure(Component.translatable("ars_n_spells.glyph.dormant.irons_absent"));
             return 0;
         }
-        JsonArray spells = new JsonArray();
-        IronGlyphBridges.get().inventory().forEach(entry -> spells.add(entry.toJson()));
-        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
-        root.addProperty("mod_id", "irons_spellbooks");
-        root.addProperty("mod_version", ModList.get().getModContainerById("irons_spellbooks")
-            .map(c -> c.getModInfo().getVersion().toString()).orElse("?"));
-        root.add("spells", spells);
         Path file = source.getServer().getServerDirectory().resolve("ars_n_spells/reports/glyph-inventory.json");
+        SpellInventoryEntry.Snapshot snapshot;
         try {
+            snapshot = IronGlyphBridges.get().inventorySnapshot();
+            JsonArray spells = new JsonArray();
+            snapshot.entries().forEach(entry -> spells.add(entry.toJson()));
+            com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+            root.addProperty("mod_id", "irons_spellbooks");
+            root.addProperty("mod_version", ModList.get().getModContainerById("irons_spellbooks")
+                .map(c -> c.getModInfo().getVersion().toString()).orElse("?"));
+            root.add("spells", spells);
+            if (!snapshot.warnings().isEmpty()) {
+                JsonArray warnings = new JsonArray();
+                snapshot.warnings().forEach(warnings::add);
+                root.add("warnings", warnings);
+            }
+            if (!snapshot.skipped().isEmpty()) {
+                JsonArray skipped = new JsonArray();
+                snapshot.skipped().forEach(skipped::add);
+                root.add("skipped", skipped);
+            }
             Files.createDirectories(file.getParent());
             Files.writeString(file, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root), StandardCharsets.UTF_8);
-        } catch (java.io.IOException failure) {
-            source.sendFailure(Component.literal(failure.getMessage()));
+        } catch (Exception | LinkageError failure) {
+            LOGGER.error("Failed to export native spell inventory to {}", file, failure);
+            source.sendFailure(Component.literal("Failed to export native spell inventory: " + describeFailure(failure)));
             return 0;
         }
         source.sendSuccess(() -> Component.literal("Native spell inventory written to " + file), false);
+        String issues = formatExportIssues(snapshot.warnings().size(), snapshot.skipped().size());
+        if (!issues.isEmpty()) {
+            source.sendSuccess(() -> Component.literal(issues).withStyle(ChatFormatting.YELLOW), false);
+        }
         return 1;
+    }
+
+    static String describeFailure(Throwable failure) {
+        if (failure == null) return "Unknown error (see latest.log)";
+        String message = failure.getMessage();
+        if (message == null || message.isBlank()) {
+            return failure.getClass().getSimpleName() + " (see latest.log)";
+        }
+        return failure.getClass().getSimpleName() + ": " + message + " (see latest.log)";
+    }
+
+    static String formatExportIssues(int warnings, int skipped) {
+        if (warnings <= 0 && skipped <= 0) return "";
+        return "Inventory export completed with " + warnings + " warning(s) and " + skipped
+            + " skipped spell(s); check latest.log for details.";
     }
 
     private static void line(CommandSourceStack source, String text) {

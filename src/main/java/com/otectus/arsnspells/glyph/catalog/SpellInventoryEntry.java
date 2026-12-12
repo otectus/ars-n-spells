@@ -21,7 +21,21 @@ public record SpellInventoryEntry(String spellId, String school, String castType
                                   List<String> rarityByLevel, List<Integer> manaCostByLevel,
                                   List<Integer> castTimeByLevel, int cooldownTicks, int recastCountAtMax,
                                   boolean requiresLearning, boolean enabled, boolean allowCrafting,
-                                  boolean allowLooting, boolean none, boolean ansProxy, String displayName, String icon) {
+                                  boolean allowLooting, boolean none, boolean ansProxy, String displayName, String icon,
+                                  Integer nativeMin, Integer nativeMax) {
+
+    public SpellInventoryEntry(String spellId, String school, String castType, int minLevel, int maxLevel,
+                               List<String> rarityByLevel, List<Integer> manaCostByLevel, List<Integer> castTimeByLevel,
+                               int cooldownTicks, int recastCountAtMax, boolean requiresLearning, boolean enabled,
+                               boolean allowCrafting, boolean allowLooting, boolean none, boolean ansProxy, String displayName,
+                               String icon) {
+        this(spellId, school, castType, minLevel, maxLevel, rarityByLevel, manaCostByLevel, castTimeByLevel, cooldownTicks,
+            recastCountAtMax, requiresLearning, enabled, allowCrafting, allowLooting, none, ansProxy, displayName, icon,
+            minLevel, maxLevel);
+    }
+
+    /** Complete snapshot of the spell inventory plus any per-spell warnings or skips recorded while reading it. */
+    public record Snapshot(List<SpellInventoryEntry> entries, List<String> warnings, List<String> skipped) {}
 
     public JsonObject toJson() {
         JsonObject o = new JsonObject();
@@ -31,6 +45,8 @@ public record SpellInventoryEntry(String spellId, String school, String castType
         o.addProperty("cast_type", castType);
         o.addProperty("min_level", minLevel);
         o.addProperty("max_level", maxLevel);
+        if (nativeMin != null) o.addProperty("native_min_level", nativeMin);
+        if (nativeMax != null) o.addProperty("native_max_level", nativeMax);
         o.add("rarity", strings(rarityByLevel));
         o.add("mana_cost", ints(manaCostByLevel));
         o.add("cast_time", ints(castTimeByLevel));

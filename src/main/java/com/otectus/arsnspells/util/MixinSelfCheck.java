@@ -101,6 +101,12 @@ public final class MixinSelfCheck {
         appendAccessorProbe(report, degraded);
         appendScrollUseProbe(report, degraded);
 
+        boolean critical = degraded.stream().noneMatch(feature -> feature.startsWith("AbstractSpell.payment")
+            || feature.startsWith("MagicManager.ticker") || feature.startsWith("MagicData.mana")
+            || feature.startsWith("MagicDataAccessor") || feature.startsWith("SpellResolver.cost"));
+        com.otectus.arsnspells.casting.ImportedPaymentHooks.record(critical);
+        if (!critical) LOGGER.error("[SelfCheck] Imported glyph execution disabled because a payment hook is missing");
+
         if (degraded.isEmpty()) {
             LOGGER.info(report.toString());
             return;

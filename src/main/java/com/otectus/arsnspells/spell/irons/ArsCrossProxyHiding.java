@@ -5,6 +5,7 @@ import com.otectus.arsnspells.spell.IronsBookBindingUtil;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.spells.SpellSlot;
+import io.redspace.ironsspellbooks.registries.ComponentRegistry;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -102,7 +103,8 @@ public final class ArsCrossProxyHiding {
         if (!IronsScrollFactory.hasReadableContainer(stack) || !isProxyOnlyStack(stack)) {
             return false;
         }
-        ISpellContainer.remove(stack);
+        // Equivalent to ISpellContainer.remove(stack), which was added in Iron's 1.21.1-3.15.1.
+        stack.remove(ComponentRegistry.SPELL_CONTAINER);
         return true;
     }
 

@@ -12,6 +12,10 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.bus.api.EventPriority;
@@ -263,7 +267,7 @@ public final class GlyphIdentityRecord extends SavedData {
         text.append("\nTo fix it, reinstall the catalog package that registered them (an addon's catalog-only jar in mods/, or its file in config/")
             .append(com.otectus.arsnspells.glyph.catalog.CatalogManifests.CONFIG_DIRECTORY).append("/), or restore its retained copy in config/")
             .append(RetainedCatalogs.DIRECTORY)
-            .append("/, then start again. To drop these glyphs for good, start once with -D").append(ACCEPT_MISSING_PROPERTY).append("=true.");
+            .append("/ or install its portable bundle in the startup catalog directory, then start again. To drop these glyphs for good, start once with -D").append(ACCEPT_MISSING_PROPERTY).append("=true.");
         return text.toString();
     }
 
@@ -285,6 +289,45 @@ public final class GlyphIdentityRecord extends SavedData {
         }
         if (record.absorb(catalog) || changed) record.setDirty();
         return missing;
+    }
+
+    @SubscribeEvent
+    public static void register(RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("ans").then(Commands.literal("glyph_identities")
+            .requires(source -> source.hasPermission(4))
+            .then(Commands.literal("export").executes(context -> export(context.getSource())))
+            .then(Commands.literal("preflight").executes(context -> preflight(context.getSource())))));
+    }
+
+    private static int export(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        GlyphIdentityRecord record = server.overworld().getDataStorage().computeIfAbsent(factory(), NAME);
+        if (record.absorb(ImportedGlyphCatalog.get())) record.setDirty();
+        try {
+            String text = PortableGlyphCatalog.manifest(record.ranges(), "ars_n_spells:self");
+            ImportedGlyphCatalog restored = ImportedGlyphCatalog.fromManifests(Map.of("portable", text));
+            if (!record.missingFrom(restored).isEmpty())
+                throw new IOException("Portable manifest did not reproduce every required identity");
+            Path path = PortableGlyphCatalog.export(server.getWorldPath(LevelResource.ROOT)
+                .resolve("data/ars_n_spells-catalog-bundle"), text);
+            source.sendSuccess(() -> Component.translatable("ars_n_spells.glyph_identities.exported", path.toString()), false);
+            return 1;
+        } catch (IOException | RuntimeException failure) {
+            source.sendFailure(Component.translatable("ars_n_spells.glyph_identities.export_failed", failure.getMessage()));
+            return 0;
+        }
+    }
+
+    private static int preflight(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        GlyphIdentityRecord record = server.overworld().getDataStorage().computeIfAbsent(factory(), NAME);
+        List<Missing> missing = record.missingFrom(ImportedGlyphCatalog.get());
+        if (!missing.isEmpty()) {
+            source.sendFailure(Component.literal(report(missing)));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("ars_n_spells.glyph_identities.preflight_ok", record.spells.size()), false);
+        return 1;
     }
 
     /** What the last check found missing, as part ids, for diagnostics. */

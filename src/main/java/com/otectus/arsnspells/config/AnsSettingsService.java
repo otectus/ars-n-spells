@@ -4,6 +4,10 @@ import com.otectus.arsnspells.bridge.BridgeManager;
 import com.otectus.arsnspells.network.PacketHandler;
 import com.otectus.arsnspells.network.SettingsSyncPayload;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -85,9 +89,7 @@ public final class AnsSettingsService {
 
     /** Everything that follows a change of the values in force: policies, routing, players, glyphs, then the file. */
     private static String refreshAndSave() {
-        // NeoForge's refreshMode reconciles every online player itself (ModeChangeCleanup).
-        BridgeManager.refreshMode();
-        com.otectus.arsnspells.glyph.behavior.GlyphBehavior.onConfigChanged();
+        refresh();
         try {
             // Saved here, on the server thread, so the reply can say whether the file was written.
             synchronized (AnsConfig.SAVE_LOCK) {
@@ -98,6 +100,11 @@ public final class AnsSettingsService {
             LOGGER.warn("Ars 'n' Spells settings were applied but could not be saved: {}", failure.toString());
             return failure.getClass().getSimpleName();
         }
+    }
+
+    private static void refresh() {
+        BridgeManager.refreshMode();
+        com.otectus.arsnspells.glyph.behavior.GlyphBehavior.onConfigChanged();
     }
 
     private static Result result(boolean applied, boolean changed, String key, String detail) {
@@ -135,10 +142,33 @@ public final class AnsSettingsService {
             PacketHandler.sendToClient(new SettingsSyncPayload(snapshotFor(player, null)), player);
     }
 
-    /** A config file edit or reload: the values are already loaded; make everything else follow and tell clients. */
+    private static final SettingsReloadQueue<MinecraftServer> RELOADS = new SettingsReloadQueue<>();
+
+    /** Coalesce file watcher notifications until the live server's next tick. */
     public static void onFileReloaded() {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-        if (server == null) return;
-        server.execute(() -> broadcast(server));
+        RELOADS.request(ServerLifecycleHooks.getCurrentServer());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onServerStarted(ServerStartedEvent event) {
+        RELOADS.start(event.getServer());
+        BridgeManager.refreshMode();
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onServerStopping(ServerStoppingEvent event) {
+        RELOADS.stop(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void afterTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (!RELOADS.poll(server)) return;
+        try {
+            refresh();
+            broadcast(server);
+        } catch (RuntimeException failure) {
+            LOGGER.error("Failed to apply Ars 'n' Spells settings from the server config", failure);
+        }
     }
 }
