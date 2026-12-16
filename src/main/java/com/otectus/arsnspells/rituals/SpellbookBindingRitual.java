@@ -121,8 +121,9 @@ public class SpellbookBindingRitual extends AnsRitual {
         // and Iron's Inscription Table cannot drift apart on what a bind is allowed to do.
         // Consumption, feedback wording and the advancement stay here.
         int maxCap = AnsConfig.MAX_ARS_CROSS_SPELLS_PER_IRONS_SPELLBOOK.get();
+        ItemStack updatedBook = bookStack.copy();
         IronsSpellbookBinder.BindResult result = IronsSpellbookBinder.bind(
-            credited, scrollStack, bookStack, IronsSpellbookBinder.Caller.RITUAL);
+            credited, scrollStack, updatedBook, IronsSpellbookBinder.Caller.RITUAL);
         switch (result) {
             case ADDED:
                 break;
@@ -164,14 +165,15 @@ public class SpellbookBindingRitual extends AnsRitual {
                     bookStack.getHoverName().getString());
                 return;
         }
-        bookEntity.setItem(bookStack);
+        bookEntity.setItem(updatedBook);
         // Consume ONE scroll, not the whole entity — Iron's scrolls stack to 16,
         // and discarding a stacked carrier destroyed the extras.
-        scrollStack.shrink(1);
-        if (scrollStack.isEmpty()) {
+        ItemStack remainingScroll = scrollStack.copy();
+        remainingScroll.shrink(1);
+        if (remainingScroll.isEmpty()) {
             scrollEntity.discard();
         } else {
-            scrollEntity.setItem(scrollStack);
+            scrollEntity.setItem(remainingScroll);
         }
 
         playBindEffects(level, pos);

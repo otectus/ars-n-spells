@@ -46,7 +46,7 @@ public final class GlyphPressPlanner {
      */
     public static GlyphPressPlan plan(ItemStack scroll, ItemStack plate, ItemStack catalyst, ItemStack output,
                                       @Nullable Player player, int capacity) {
-        if (!enabled(AnsConfig.ENABLE_GLYPH_PRESS)) return GlyphPressPlan.refused(GlyphPressPlan.Reason.PRESS_DISABLED);
+        if (!AnsConfig.glyphPressEnabled()) return GlyphPressPlan.refused(GlyphPressPlan.Reason.PRESS_DISABLED);
         if (!AnsConfig.ironGlyphsEnabled()) return GlyphPressPlan.refused(GlyphPressPlan.Reason.FEATURE_DISABLED);
         if (scroll.isEmpty()) return GlyphPressPlan.refused(GlyphPressPlan.Reason.NO_SCROLL);
         IronGlyphBridge bridge = IronGlyphBridges.get();
@@ -88,7 +88,8 @@ public final class GlyphPressPlanner {
         ItemStack result = ImportedGlyphRegistrar.part(definition.key())
             .map(part -> new ItemStack(part.getGlyph())).orElse(ItemStack.EMPTY);
         if (result.isEmpty()) return GlyphPressPlan.refused(GlyphPressPlan.Reason.LEVEL_NOT_CATALOGUED);
-        if (!output.isEmpty() && (!ItemStack.isSameItemSameTags(output, result) || output.getCount() >= output.getMaxStackSize()))
+        if (!output.isEmpty() && (!ItemStack.isSameItemSameTags(output, result)
+                || output.getCount() + result.getCount() > result.getMaxStackSize()))
             return GlyphPressPlan.refused(GlyphPressPlan.Reason.OUTPUT_FULL, definition, tier, terms);
         return new GlyphPressPlan(GlyphPressPlan.Reason.OK, definition, tier, terms, result);
     }
@@ -152,13 +153,5 @@ public final class GlyphPressPlanner {
     /** Whether a stack could ever be a press scroll input, for slot filtering (a cheap, side-neutral check). */
     public static boolean mayBeScroll(ItemStack stack) {
         return !stack.isEmpty() && IRONS_SCROLL.equals(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem()));
-    }
-
-    private static boolean enabled(net.minecraftforge.common.ForgeConfigSpec.BooleanValue value) {
-        try {
-            return value.get();
-        } catch (IllegalStateException unloaded) {
-            return true;
-        }
     }
 }

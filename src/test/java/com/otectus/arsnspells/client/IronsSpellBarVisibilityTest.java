@@ -3,6 +3,7 @@ package com.otectus.arsnspells.client;
 import com.otectus.arsnspells.client.IronsSpellBarVisibility.Surface;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,18 @@ class IronsSpellBarVisibilityTest {
         // Nothing changes in the world or over any other screen: Iron's own setting decides there.
         assertFalse(IronsSpellBarVisibility.hides(true, "irons_spellbooks", "spell_bar", Surface.NONE));
         assertFalse(IronsSpellBarVisibility.hides(true, "irons_spellbooks", "spell_bar", Surface.OTHER));
+    }
+
+    @Test
+    void radialMenuTreatsCurioEquippedOrHeldArsBookAsArsBookSurface() {
+        assertEquals(Surface.NONE, IronsSpellBarVisibility.surface(null, true));
+        assertEquals(Surface.ARS_BOOK, IronsSpellBarVisibility.radialMenuSurface(true));
+        assertEquals(Surface.OTHER, IronsSpellBarVisibility.radialMenuSurface(false));
+        assertTrue(IronsSpellBarVisibility.hides(
+            true, "irons_spellbooks", "spell_bar", IronsSpellBarVisibility.radialMenuSurface(true)));
+        assertFalse(IronsSpellBarVisibility.hides(
+            true, "irons_spellbooks", "spell_bar", IronsSpellBarVisibility.radialMenuSurface(false)));
+        assertFalse(IronsSpellBarVisibility.hasArsSpellBook(null));
     }
 
     @Test

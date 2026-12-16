@@ -460,7 +460,7 @@ public class ArsNSpellsCommands {
             return 0;
         }
 
-        ItemStack source = player.getMainHandItem();
+        ItemStack source = com.otectus.arsnspells.compat.curios.CuriosAccess.mainHandOrEquippedArsSpellBook(player);
         java.util.Optional<com.hollingsworth.arsnouveau.api.spell.Spell> spell =
             com.otectus.arsnspells.spell.ArsSpellExportUtil.extractArsSpell(source);
         if (spell.isEmpty()) {

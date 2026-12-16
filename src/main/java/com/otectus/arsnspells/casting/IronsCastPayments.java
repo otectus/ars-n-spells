@@ -39,7 +39,8 @@ public final class IronsCastPayments {
     private record Plan(String spellId, CostRules rules, CarrierPolicy carrier, CostQuote quote,
                         ResourceAmount alternative, PaymentOpenFailurePolicy failurePolicy,
                         double arsMax, double ironsMax, boolean charge, boolean deathOnInsufficientLP,
-                        ResourceAccess alternativeAccess, CompatibilityStatus compatibility, double lpScale, int lpMinimum, double blasphemy) {}
+                        ResourceAccess alternativeAccess, CompatibilityStatus compatibility, double lpScale,
+                        int lpMinimum, double blasphemy, TransactionSnapshot.Reason quoteFailure) {}
 
     private static Plan quote(Player player, AbstractSpell spell, int level, CastSource source, MagicData data) {
         var context = CrossCastContext.peek(player);
@@ -53,8 +54,14 @@ public final class IronsCastPayments {
         int cost = spell.getManaCost(level);
         double arsMax = BridgeManager.getNativeArsBridge().transactionMax(player);
         double ironsMax = BridgeManager.getNativeIronsBridge().transactionMax(player);
-        CostQuote mana = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, cost),
-            rules, carrier, arsMax, ironsMax);
+        CostQuote mana = null;
+        TransactionSnapshot.Reason quoteFailure = null;
+        try {
+            mana = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, cost),
+                rules, carrier, arsMax, ironsMax);
+        } catch (IllegalArgumentException invalid) {
+            quoteFailure = TransactionSnapshot.Reason.CEILING_INCONSISTENT;
+        }
         double lpScale = lpScale(level, spell.getRarity(level).name());
         int minimum = AnsConfig.IRONS_LP_MINIMUM_COST.get();
         double blasphemy = SanctifiedLegacyCompat.getBlasphemyLPMultiplier(player, spell.getSchoolType().getId().toString());
@@ -68,8 +75,8 @@ public final class IronsCastPayments {
         }
         return new Plan(spell.getSpellId(), rules, carrier, mana, alternative, AnsConfig.getPaymentOpenFailurePolicy(),
             arsMax, ironsMax, shouldCharge(player, spell, source, data), AnsConfig.DEATH_ON_INSUFFICIENT_LP.get(),
-            alternative == null ? null : AlternativeResourceAccess.lp(id -> id.equals(player.getUUID()) ? player : null),
-            alternative == null ? null : AlternativeResourceAccess.lpStatus(), lpScale, minimum, blasphemy);
+            alternative == null ? null : AlternativeResourceAccess.lp(CastLedger.livePlayerResolver(player)),
+            alternative == null ? null : AlternativeResourceAccess.lpStatus(), lpScale, minimum, blasphemy, quoteFailure);
     }
 
     /** The LP-per-mana scale of a Cursed-Ring cast at {@code level} of the given rarity. */
@@ -117,12 +124,22 @@ public final class IronsCastPayments {
 
     private static boolean affordable(Player player, Plan plan) {
         if (!plan.charge) return true;
+        if (plan.quoteFailure != null || plan.quote == null) return false;
         if (plan.alternative == null) return BridgeManager.canAffordQuote(player, plan.quote);
         ResourceAccess access = plan.alternativeAccess;
-        return plan.failurePolicy == PaymentOpenFailurePolicy.LEGACY_OPEN
-            || (plan.compatibility.isUsable() && access != null
-                && (access.current(player.getUUID(), ResourceUnit.LP) >= plan.alternative.amount() || plan.deathOnInsufficientLP))
-            || (plan.failurePolicy == PaymentOpenFailurePolicy.NATIVE_FALLBACK && BridgeManager.canAffordQuote(player, plan.quote));
+        if (plan.failurePolicy == PaymentOpenFailurePolicy.LEGACY_OPEN) return true;
+        if (plan.compatibility.isUsable() && access != null) {
+            try {
+                double available = access.current(player.getUUID(), ResourceUnit.LP);
+                if (Double.isFinite(available) && (available >= plan.alternative.amount() || plan.deathOnInsufficientLP)) {
+                    return true;
+                }
+            } catch (RuntimeException unavailable) {
+                // Balance read fault is not a proven LP shortfall.
+            }
+        }
+        return plan.failurePolicy == PaymentOpenFailurePolicy.NATIVE_FALLBACK
+            && BridgeManager.canAffordQuote(player, plan.quote);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -175,6 +192,10 @@ public final class IronsCastPayments {
             stateNativeCost(event, null);
             return exempt(plan);
         }
+        if (plan.quoteFailure != null || plan.quote == null) {
+            return Outcome.refused(UUID.randomUUID(),
+                plan.quoteFailure != null ? plan.quoteFailure : TransactionSnapshot.Reason.CEILING_INCONSISTENT);
+        }
         if (plan.alternative != null) {
             UUID attempt = UUID.randomUUID();
             ResourceAccess access = plan.alternativeAccess;
@@ -190,23 +211,30 @@ public final class IronsCastPayments {
                 return new Outcome(true, true, plan.carrier != CarrierPolicy.NATIVE_ONLY, "lp:" + payment.outcome(), null, payment);
             }
             if (payment.leg() != null) return Outcome.refused(attempt, TransactionSnapshot.Reason.INCOMPLETE_COMPENSATION);
-            if (plan.deathOnInsufficientLP && plan.compatibility.isUsable()) {
-                ArsCastPayments.applyDeathPenalty(player);
+            if (payment.insufficientResource() && plan.deathOnInsufficientLP && plan.compatibility.isUsable()) {
+                IronsCastLifecycle.current().deathPenalty = true;
                 stateNativeCost(event, null);
                 return new Outcome(true, true, plan.carrier != CarrierPolicy.NATIVE_ONLY, "lp", null);
             }
-            if (plan.failurePolicy != PaymentOpenFailurePolicy.NATIVE_FALLBACK) {
-                // The LP leg is what failed; reporting the Iron's-mana origin here sent every
-                // ring shortage into the logs as an Iron's mana shortage.
-                return Outcome.shortage(attempt, ResourceUnit.LP, finalLp, observed(access, player, ResourceUnit.LP));
+            if (plan.failurePolicy != PaymentOpenFailurePolicy.NATIVE_FALLBACK || !payment.allowsNativeFallback()) {
+                return switch (payment.reason()) {
+                    case INSUFFICIENT_RESOURCE -> Outcome.shortage(attempt, ResourceUnit.LP, finalLp, observed(access, player, ResourceUnit.LP));
+                    case ADAPTER_UNAVAILABLE -> Outcome.refused(attempt, TransactionSnapshot.Reason.ADAPTER_UNAVAILABLE);
+                    case CAPACITY_EXHAUSTED -> Outcome.refused(attempt, TransactionSnapshot.Reason.INCOMPLETE_COMPENSATION);
+                    default -> Outcome.refused(attempt, TransactionSnapshot.Reason.NATIVE_FAILURE);
+                };
             }
         }
         CostQuote finalQuote = plan.quote;
         if (event.getManaCost() != spell.getManaCost(level)) {
             // Upstream cost-event adjustments are the final pricing boundary. Mode and
             // configured conversion remain the initiation snapshot, never live-onCast values.
-            finalQuote = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, Math.max(0, event.getManaCost())),
-                plan.rules, plan.carrier, plan.arsMax, plan.ironsMax);
+            try {
+                finalQuote = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, Math.max(0, event.getManaCost())),
+                    plan.rules, plan.carrier, plan.arsMax, plan.ironsMax);
+            } catch (IllegalArgumentException invalid) {
+                return Outcome.refused(UUID.randomUUID(), TransactionSnapshot.Reason.CEILING_INCONSISTENT);
+            }
         }
         IronsCastLifecycle.Frame frame = IronsCastLifecycle.current();
         if (frame != null) frame.quote = finalQuote;

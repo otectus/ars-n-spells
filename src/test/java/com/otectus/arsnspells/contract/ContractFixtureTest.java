@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.InputStream;
@@ -309,5 +310,220 @@ class ContractFixtureTest {
         } else {
             throw new IllegalArgumentException("unknown fixture op: " + op);
         }
+    }
+
+    // ---- 3.5.0 pure contract regression coverage (A3, A6, C1, C2) ----
+
+    @Test
+    void a3_floatBackedRefundSettlesAtRepresentableTargetAndSelfHealsLegacyResidue() {
+        final float max = 500.0f;
+        final float[] pool = {2.77f};
+        final int[] credits = {0};
+        final boolean[] throwBeforeMutation = {false};
+        final double[] creditScale = {1.0d};
+        ResourceAccess floatIrons = new ResourceAccess() {
+            @Override public double current(UUID player, ResourceUnit unit) { return pool[0]; }
+            @Override public double max(UUID player, ResourceUnit unit) { return max; }
+            @Override public double expectedAfterDebit(ResourceUnit unit, double before, double amount) {
+                return (double) ((float) before - (float) amount);
+            }
+            @Override public double expectedAfterCredit(ResourceUnit unit, double before, double amount) {
+                return (double) ((float) before + (float) amount);
+            }
+            @Override public double debit(UUID player, ResourceUnit unit, double amount) {
+                float before = pool[0];
+                float after = Math.max(0.0f, before - (float) amount);
+                pool[0] = after;
+                return (double) before - (double) after;
+            }
+            @Override public double credit(UUID player, ResourceUnit unit, double amount) {
+                credits[0]++;
+                if (throwBeforeMutation[0]) throw new IllegalStateException("provider error before mutation");
+                float before = pool[0];
+                float after = Math.min(max, before + (float) (amount * creditScale[0]));
+                pool[0] = after;
+                return (double) after - (double) before;
+            }
+        };
+
+        UUID player = UUID.randomUUID();
+        CostQuote quote = new CostQuote(new ResourceAmount(ResourceUnit.IRONS_MANA, 1.0d), List.of(),
+            List.of(new ResourceAmount(ResourceUnit.IRONS_MANA, 1.0d)), 1);
+        AttemptLedger ledger = new AttemptLedger();
+        CastAttempt attempt = ledger.open(player, "book", 0, quote, 0L);
+        attempt.validate();
+        attempt.markQuoted();
+        ledger.reserve(attempt, floatIrons);
+        assertEquals(1.77f, pool[0]);
+
+        // Regen between reserve and cancel crosses the float32 ULP step at 8.0f.
+        pool[0] += 5.3f;
+        assertEquals(7.07f, pool[0]);
+
+        ledger.cancel(attempt, floatIrons);
+        assertEquals(8.07f, pool[0]);
+        assertTrue(attempt.remainingRefunds().isEmpty(), "representable float refund must settle on first credit");
+        assertTrue(attempt.isReleased());
+        assertEquals(0, ledger.openCount());
+        assertEquals(1, credits[0]);
+
+        for (int i = 0; i < 30; i++) {
+            ledger.cancel(attempt, floatIrons);
+        }
+        assertEquals(8.07f, pool[0]);
+        assertEquals(1, credits[0], "must never double-credit");
+
+        // Pre-fix sub-ULP residue must not clear if credit throws before mutation, but self-heals when clean.
+        AttemptLedger restored = new AttemptLedger();
+        restored.restore(UUID.randomUUID(), player,
+            List.of(new ResourceAmount(ResourceUnit.IRONS_MANA, 4.76837158203125E-7d)), java.util.Set.of());
+        CastAttempt residue = restored.openFor(player).get(0);
+        throwBeforeMutation[0] = true;
+        restored.cancel(residue, floatIrons);
+        assertFalse(residue.isReleased(), "throwing credit must never clear an obligation");
+        throwBeforeMutation[0] = false;
+        restored.cancel(residue, floatIrons);
+        assertTrue(residue.isReleased());
+        assertEquals(0, restored.openCount());
+
+        // A genuinely partial/vetoed credit where the pool has room must remain owed.
+        creditScale[0] = 0.0d;
+        AttemptLedger vetoed = new AttemptLedger();
+        CastAttempt shortAttempt = vetoed.open(player, "book", 0, quote, 0L);
+        shortAttempt.validate();
+        shortAttempt.markQuoted();
+        vetoed.reserve(shortAttempt, floatIrons);
+        vetoed.cancel(shortAttempt, floatIrons);
+        assertFalse(shortAttempt.isReleased());
+        assertFalse(shortAttempt.remainingRefunds().isEmpty());
+    }
+
+    @Test
+    void c1_lazyConversionAndIntentionalRoundingPreserveFreeCastsAndAvoidSplitInflation() {
+        CostRules issEqual = CostRules.of("iss_primary", 1.0d, 1.0d, 0.5d, 0.5d,
+            ConversionKind.EQUAL_PERCENT, 1.0d, RoundingRule.HALF_UP, 1);
+        CostQuote issNative = StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.IRONS_MANA, 20.0d), issEqual, CarrierPolicy.NATIVE_ONLY, 0.0d, 200.0d);
+        assertEquals(List.of(new ResourceAmount(ResourceUnit.IRONS_MANA, 20.0d)), issNative.legs());
+
+        CostRules arsEqual = CostRules.of("ars_primary", 1.0d, 1.0d, 0.5d, 0.5d,
+            ConversionKind.EQUAL_PERCENT, 1.0d, RoundingRule.HALF_UP, 1);
+        CostQuote arsNative = StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 20.0d), arsEqual, CarrierPolicy.NATIVE_ONLY, 200.0d, 0.0d);
+        assertEquals(List.of(new ResourceAmount(ResourceUnit.ARS_MANA, 20.0d)), arsNative.legs());
+
+        CostRules separateZeroForeign = CostRules.of("separate", 1.0d, 1.0d, 1.0d, 0.0d,
+            ConversionKind.EQUAL_PERCENT, 1.0d, RoundingRule.HALF_UP, 1);
+        CostQuote zeroForeign = StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 20.0d), separateZeroForeign,
+            CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 200.0d, 0.0d);
+        assertEquals(List.of(new ResourceAmount(ResourceUnit.ARS_MANA, 20.0d),
+            new ResourceAmount(ResourceUnit.IRONS_MANA, 0.0d)), zeroForeign.legs());
+
+        CostRules disabled = CostRules.of("disabled", 1.0d, 1.0d, 0.5d, 0.5d,
+            ConversionKind.EQUAL_PERCENT, 1.25d, RoundingRule.HALF_UP, 1);
+        assertEquals(25.0d, StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 20.0d), disabled,
+            CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 0.0d, 0.0d).total(ResourceUnit.ARS_MANA), TOLERANCE);
+
+        assertThrows(IllegalArgumentException.class, () -> StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 20.0d), issEqual,
+            CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 0.0d, 200.0d));
+        assertThrows(IllegalArgumentException.class, () -> StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.IRONS_MANA, 20.0d), arsEqual,
+            CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 200.0d, 0.0d));
+
+        CostRules flatLow = CostRules.of("iss_primary", 0.01d, 1.0d, 0.5d, 0.5d,
+            ConversionKind.FLAT_LEGACY, 1.0d, RoundingRule.HALF_UP, 1);
+        assertEquals(0.0d, StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 0.0d), flatLow, CarrierPolicy.NATIVE_ONLY, 100.0d, 100.0d).total(ResourceUnit.IRONS_MANA), TOLERANCE);
+        assertEquals(1.0d, StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 1.0d), flatLow, CarrierPolicy.NATIVE_ONLY, 100.0d, 100.0d).total(ResourceUnit.IRONS_MANA), TOLERANCE);
+        assertEquals(1.0d, StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 49.0d), flatLow, CarrierPolicy.NATIVE_ONLY, 100.0d, 100.0d).total(ResourceUnit.IRONS_MANA), TOLERANCE);
+        assertEquals(1.0d, StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 50.0d), flatLow, CarrierPolicy.NATIVE_ONLY, 100.0d, 100.0d).total(ResourceUnit.IRONS_MANA), TOLERANCE);
+
+        CostRules sepUnit = CostRules.of("separate", 1.0d, 1.0d, 0.0d, 0.0d,
+            ConversionKind.FLAT_LEGACY, 1.0d, RoundingRule.HALF_UP, 1);
+        assertTrue(sepUnit.sharesNormalized());
+        CostQuote unitSplit = StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 1.0d), sepUnit, CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 100.0d, 100.0d);
+        assertEquals(1.0d, unitSplit.total(ResourceUnit.ARS_MANA) + unitSplit.total(ResourceUnit.IRONS_MANA), TOLERANCE);
+
+        CostRules sepLow = CostRules.of("separate", 0.01d, 1.0d, 0.25d, 0.75d,
+            ConversionKind.FLAT_LEGACY, 1.0d, RoundingRule.HALF_UP, 1);
+        CostQuote lowSplit = StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 1.0d), sepLow, CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 100.0d, 100.0d);
+        assertEquals(1.0d, lowSplit.total(ResourceUnit.IRONS_MANA), TOLERANCE);
+
+        CostRules sepFlat = CostRules.of("separate", 2.5d, 1.0d, 0.5d, 0.5d,
+            ConversionKind.FLAT_LEGACY, 1.0d, RoundingRule.HALF_UP, 1);
+        assertThrows(IllegalArgumentException.class, () -> StandardQuotePolicy.INSTANCE.quote(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 2_000_000_000.0d), sepFlat,
+            CarrierPolicy.REUSABLE_BOOK_SEMANTICS, 100.0d, 100.0d));
+    }
+
+    @Test
+    void c2_sweepFinalizesCommittedAttemptsOnceAndContinuesAcrossAdapterFaults() {
+        UUID playerA = UUID.randomUUID();
+        UUID playerB = UUID.randomUUID();
+        UUID playerC = UUID.randomUUID();
+        FakeAccess access = new FakeAccess();
+        access.balances.put(ResourceUnit.ARS_MANA, 200.0d);
+        access.balances.put(ResourceUnit.IRONS_MANA, 200.0d);
+
+        AttemptLedger ledger = new AttemptLedger();
+        CostQuote qA = new CostQuote(new ResourceAmount(ResourceUnit.ARS_MANA, 25.0d), List.of(),
+            List.of(new ResourceAmount(ResourceUnit.ARS_MANA, 25.0d)), 1);
+        CostQuote qB = new CostQuote(new ResourceAmount(ResourceUnit.IRONS_MANA, 30.0d), List.of(),
+            List.of(new ResourceAmount(ResourceUnit.IRONS_MANA, 30.0d)), 1);
+        CostQuote qC = new CostQuote(new ResourceAmount(ResourceUnit.ARS_MANA, 40.0d), List.of(),
+            List.of(new ResourceAmount(ResourceUnit.ARS_MANA, 40.0d)), 1);
+
+        CastAttempt committedA = ledger.open(playerA, "bookA", 0, qA, 0L);
+        committedA.validate();
+        committedA.markQuoted();
+        ledger.reserve(committedA, access);
+        ledger.commit(committedA);
+
+        CastAttempt reservedB = ledger.open(playerB, "bookB", 0, qB, 0L);
+        reservedB.validate();
+        reservedB.markQuoted();
+        ledger.reserve(reservedB, access);
+
+        CastAttempt faultingC = ledger.open(playerC, "bookC", 0, qC, 0L);
+        faultingC.validate();
+        faultingC.markQuoted();
+        ledger.reserve(faultingC, access);
+
+        ResourceAccess flaky = new ResourceAccess() {
+            @Override public boolean canCredit(UUID player, ResourceUnit unit) {
+                if (player.equals(playerC)) throw new IllegalStateException("canCredit unavailable");
+                return access.canCredit(player, unit);
+            }
+            @Override public double current(UUID player, ResourceUnit unit) { return access.current(player, unit); }
+            @Override public double max(UUID player, ResourceUnit unit) { return access.max(player, unit); }
+            @Override public double debit(UUID player, ResourceUnit unit, double amount) { return access.debit(player, unit, amount); }
+            @Override public double credit(UUID player, ResourceUnit unit, double amount) { return access.credit(player, unit, amount); }
+        };
+
+        List<CastAttempt> swept = ledger.expireOlderThan(101L, 100L, flaky);
+        assertEquals(3, swept.size());
+        assertEquals(AttemptState.COMPLETED, committedA.state());
+        assertEquals(AttemptState.CANCELLED, reservedB.state());
+        assertEquals(AttemptState.CANCELLED, faultingC.state());
+        assertFalse(faultingC.isReleased());
+        assertTrue(reservedB.isReleased());
+        assertEquals(135.0d, access.current(playerA, ResourceUnit.ARS_MANA), TOLERANCE,
+            "200 start - 25 kept by committedA - 40 held by faultingC = 135 remaining");
+        assertEquals(200.0d, access.current(playerB, ResourceUnit.IRONS_MANA), TOLERANCE);
+        assertEquals(1, ledger.openCount());
+
+        // Repeated completion after expire must throw cleanly (COMPLETED -> COMPLETED is illegal) without touching balances.
+        assertThrows(IllegalStateException.class, () -> ledger.complete(committedA));
+        // Operator recovery acknowledgement works on known-only stuck obligations too (A6).
+        ledger.forgetRecovery(faultingC);
+        assertEquals(0, ledger.openCount());
     }
 }

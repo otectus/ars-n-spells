@@ -182,9 +182,14 @@ public final class CastPolicyGameTests {
         border.setCenter(pig.getX() + 5000, pig.getZ() + 5000);
         border.setSize(16);
         helper.startSequence()
-            .thenExecuteAfter(60, () -> {
+            .thenWaitUntil(() -> helper.assertTrue(
+                com.otectus.arsnspells.glyph.GlyphSessions.forPlayer(player.getUUID()).isEmpty(),
+                "the session closes"))
+            .thenExecute(() -> {
                 restoreBorder(helper.getLevel());
-                helper.assertTrue(pig.getHealth() == health, "nothing is cast at a target outside the world border");
+                helper.assertTrue(noNativeFirebolt(player), "no native Firebolt ran outside the world border: " + timeline(player));
+                helper.assertTrue(pig.getHealth() == health, "nothing is cast at a target outside the world border (pig "
+                    + pig.getHealth() + "/" + health + ", last hurt by " + hurtBy(pig) + ")");
                 assertNetImportedDebit(helper, player, 0.0);
                 helper.assertTrue(CastLifecycleGameTests.baseline(player), "the session closes");
             })

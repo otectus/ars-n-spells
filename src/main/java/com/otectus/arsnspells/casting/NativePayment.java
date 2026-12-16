@@ -21,7 +21,8 @@ public final class NativePayment {
         }
     }
     public static Result settle(Player player, CostQuote quote) {
-        CastLedger.blocksPayment(player); // Settles what it can; the ledger check below decides.
+        if (!PaymentRecovery.available() || CastLedger.ledger().openCount() >= 4096 || CastLedger.blocksPayment(player))
+            return refused(UUID.randomUUID(), TransactionSnapshot.Reason.INCOMPLETE_COMPENSATION, quote.origin().unit());
         return settle(player.getUUID(), quote, CastLedger.forPlayer(player), CastLedger.ledger(), player.level().getGameTime());
     }
     public static Result hold(Player player, CostQuote quote) {

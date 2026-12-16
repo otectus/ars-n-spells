@@ -9,6 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -65,6 +66,10 @@ final class PaymentRecoveryJournal {
     }
 
     static void save(Path primary, Snapshot snapshot) throws IOException {
+        save(primary, snapshot, false);
+    }
+
+    static void save(Path primary, Snapshot snapshot, boolean repairAllPrimarySlots) throws IOException {
         JsonObject root = new JsonObject();
         root.addProperty("version", 2);
         root.addProperty("revision", snapshot.revision());
@@ -75,9 +80,38 @@ final class PaymentRecoveryJournal {
             throw new IOException("Payment recovery checkpoint exceeds limits");
 
         IOException failure = null;
+        if (repairAllPrimarySlots) {
+            int written = 0;
+            Path[] core = { primary, alternate(primary) };
+            for (Path target : core) {
+                try {
+                    Path parent = target.getParent();
+                    if (parent != null) Files.createDirectories(parent);
+                    publish(target, data);
+                    written++;
+                } catch (IOException refused) {
+                    if (failure == null) failure = refused;
+                    else failure.addSuppressed(refused);
+                }
+            }
+            if (written > 0) return;
+            Path emergency = emergency(primary);
+            if (emergency != null) {
+                try {
+                    Path parent = emergency.getParent();
+                    if (parent != null) Files.createDirectories(parent);
+                    publish(emergency, data);
+                    return;
+                } catch (IOException refused) {
+                    failure.addSuppressed(refused);
+                }
+            }
+            throw failure;
+        }
         for (Path target : slots(primary, (snapshot.revision() & 1) == 0)) {
             try {
-                Files.createDirectories(target.getParent());
+                Path parent = target.getParent();
+                if (parent != null) Files.createDirectories(parent);
                 publish(target, data);
                 return;
             } catch (IOException refused) {
@@ -93,26 +127,43 @@ final class PaymentRecoveryJournal {
         java.util.List<Path> paths = new java.util.ArrayList<>(3);
         paths.add(primaryFirst ? primary : alternate);
         paths.add(primaryFirst ? alternate : primary);
-        if (primary.getParent().getFileName().toString().equals("data")) {
-            paths.add(primary.getParent().getParent().resolve(primary.getFileName() + ".emergency"));
-        }
+        Path emergency = emergency(primary);
+        if (emergency != null) paths.add(emergency);
         return paths;
     }
 
+    private static Path emergency(Path primary) {
+        Path parent = primary.getParent();
+        Path fileName = primary.getFileName();
+        if (parent == null || parent.getFileName() == null || fileName == null || parent.getParent() == null) {
+            return null;
+        }
+        if ("data".equals(parent.getFileName().toString())) {
+            return parent.getParent().resolve(fileName + ".emergency");
+        }
+        return null;
+    }
+
     private static Path alternate(Path primary) {
-        return primary.resolveSibling(primary.getFileName() + ".alternate");
+        Path fileName = primary.getFileName();
+        return primary.resolveSibling((fileName == null ? "recovery.json" : fileName.toString()) + ".alternate");
     }
 
     private static void publish(Path target, byte[] data) throws IOException {
-        Path staged = Files.createTempFile(target.getParent(), ".ans-payment-", ".tmp");
+        Path parent = target.getParent() == null ? Path.of(".") : target.getParent();
+        Path staged = Files.createTempFile(parent, ".ans-payment-", ".tmp");
         try {
             try (FileChannel channel = FileChannel.open(staged, StandardOpenOption.WRITE)) {
                 ByteBuffer buffer = ByteBuffer.wrap(data);
                 while (buffer.hasRemaining()) channel.write(buffer);
                 channel.force(true);
             }
-            Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            try (FileChannel directory = FileChannel.open(target.getParent(), StandardOpenOption.READ)) {
+            try {
+                Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+            try (FileChannel directory = FileChannel.open(parent, StandardOpenOption.READ)) {
                 directory.force(true);
             } catch (AccessDeniedException | UnsupportedOperationException unsupported) {
                 // Some file systems do not expose directory handles. The record itself was forced.

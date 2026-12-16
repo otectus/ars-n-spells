@@ -109,6 +109,11 @@ public final class AnsModifierIdentities implements ModifierKeyMapper<UUID> {
         return IDENTITIES.get(key);
     }
 
+    /** Every tracked modifier UUID owned by ANS, for exclusion from native pool math. */
+    public static java.util.Collection<UUID> allIdentities() {
+        return IDENTITIES.values();
+    }
+
     /**
      * Every attribute this key's modifier can sit on, as {@code namespace:path} strings.
      * Cleanup walks this list; nothing else knows where a modifier could be hiding.

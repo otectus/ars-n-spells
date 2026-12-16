@@ -101,15 +101,18 @@ public final class EmissionPayment {
             return null;
         }
         if (result.leg() != null) return Component.translatable("message.ars_n_spells.cast.payment_failed");
-        if (status.isUsable() && AnsConfig.DEATH_ON_INSUFFICIENT_LP.get()) {
+        if (result.insufficientResource() && status.isUsable() && AnsConfig.DEATH_ON_INSUFFICIENT_LP.get()) {
             occurrence.deathPenalty = true;
             return null;
         }
-        if (policy == PaymentOpenFailurePolicy.NATIVE_FALLBACK) {
+        if (policy == PaymentOpenFailurePolicy.NATIVE_FALLBACK && result.allowsNativeFallback()) {
             occurrence.route = GlyphRoute.MANA;
             return null;
         }
-        return lpShortage(player, access, status, spellName, lp);
+        if (!status.isUsable() || result.insufficientResource()) {
+            return lpShortage(player, access, status, spellName, lp);
+        }
+        return Component.translatable("message.ars_n_spells.cast.payment_failed");
     }
 
     /** Give an unspent LP leg back (the session closed). */
@@ -127,7 +130,7 @@ public final class EmissionPayment {
     }
 
     private static ResourceAccess lpAccess(ServerPlayer player) {
-        return AlternativeResourceAccess.lp(id -> id.equals(player.getUUID()) ? player : null);
+        return AlternativeResourceAccess.lp(com.otectus.arsnspells.casting.CastLedger.livePlayerResolver(player));
     }
 
     private static Component lpShortage(ServerPlayer player, ResourceAccess access, CompatibilityStatus status, Component spellName, double lp) {
@@ -192,7 +195,15 @@ public final class EmissionPayment {
 
     private boolean payMana(double finalIronsCost) {
         CastAttempt reservation = firstReservation();
-        CostQuote finalQuote = quote(player, session.rules, finalIronsCost);
+        CostQuote finalQuote;
+        try {
+            finalQuote = quote(player, session.rules, finalIronsCost);
+        } catch (IllegalArgumentException invalidQuote) {
+            releaseHeld();
+            occurrence.redeemed = true;
+            refusal = Component.translatable("message.ars_n_spells.cast.payment_failed");
+            return false;
+        }
         if (reservation != null && sameLegs(reservation.quote(), finalQuote)) {
             CastLedger.commitAndComplete(reservation);
             markPaid(finalQuote, finalQuote.legs().toString());
@@ -250,11 +261,24 @@ public final class EmissionPayment {
         }
         UUID fresh = UUID.randomUUID();
         CompatibilityStatus status = AlternativeResourceAccess.lpStatus();
-        var result = AlternativePayment.reserve(fresh, player.getUUID(), ResourceUnit.LP, finalLp, access, status,
-            AnsConfig.getPaymentOpenFailurePolicy());
+        PaymentOpenFailurePolicy policy = AnsConfig.getPaymentOpenFailurePolicy();
+        var result = AlternativePayment.reserve(fresh, player.getUUID(), ResourceUnit.LP, finalLp, access, status, policy);
         if (!result.allowsCast()) {
+            if (result.leg() == null && result.insufficientResource() && status.isUsable()
+                    && AnsConfig.DEATH_ON_INSUFFICIENT_LP.get()) {
+                ArsCastPayments.applyDeathPenalty(player);
+                markPaid(null, "death penalty");
+                return true;
+            }
+            if (policy == PaymentOpenFailurePolicy.NATIVE_FALLBACK && result.allowsNativeFallback()) {
+                return payMana(finalIronsCost);
+            }
             occurrence.redeemed = true;
-            refusal = lpShortage(player, access, status, Component.literal(occurrence.definition.spellName()), finalLp);
+            if (!status.isUsable() || result.insufficientResource()) {
+                refusal = lpShortage(player, access, status, Component.literal(occurrence.definition.spellName()), finalLp);
+            } else {
+                refusal = Component.translatable("message.ars_n_spells.cast.payment_failed");
+            }
             return false;
         }
         if (result.leg() != null) markLpLeg(player, fresh);

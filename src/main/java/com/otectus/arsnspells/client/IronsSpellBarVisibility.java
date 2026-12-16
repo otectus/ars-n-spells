@@ -67,14 +67,34 @@ public final class IronsSpellBarVisibility {
     }
 
     /** Ars's two spell book editors (and any subclass), ANS's library over them, and the book's radial menu. */
+    public static boolean hasArsSpellBook(Player player) {
+        if (player == null) return false;
+        return player.getMainHandItem().getItem() instanceof SpellBook
+            || player.getOffhandItem().getItem() instanceof SpellBook
+            || com.otectus.arsnspells.compat.curios.CuriosAccess.hasEquippedArsSpellBook(player);
+    }
+
     public static Surface surface(Screen screen, Player player) {
         if (screen == null) return Surface.NONE;
         if (screen instanceof GuiSpellBook || screen instanceof InfinityGuiSpellBook || screen instanceof GlyphLibraryScreen)
             return Surface.ARS_BOOK;
         if (screen instanceof PersonalDisplayScreen personal && personal.overSpellBook()) return Surface.ARS_BOOK;
-        if (screen instanceof GuiRadialMenu<?> && player != null
-                && (player.getMainHandItem().getItem() instanceof SpellBook || player.getOffhandItem().getItem() instanceof SpellBook))
-            return Surface.ARS_BOOK;
+        if (screen instanceof GuiRadialMenu<?>)
+            return surface(screen, hasArsSpellBook(player));
         return Surface.OTHER;
+    }
+
+    static Surface surface(Screen screen, boolean hasArsSpellBook) {
+        if (screen == null) return Surface.NONE;
+        if (screen instanceof GuiSpellBook || screen instanceof InfinityGuiSpellBook || screen instanceof GlyphLibraryScreen)
+            return Surface.ARS_BOOK;
+        if (screen instanceof PersonalDisplayScreen personal && personal.overSpellBook()) return Surface.ARS_BOOK;
+        if (screen instanceof GuiRadialMenu<?>)
+            return radialMenuSurface(hasArsSpellBook);
+        return Surface.OTHER;
+    }
+
+    static Surface radialMenuSurface(boolean hasArsSpellBook) {
+        return hasArsSpellBook ? Surface.ARS_BOOK : Surface.OTHER;
     }
 }

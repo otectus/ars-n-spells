@@ -72,7 +72,7 @@ public final class ImportedGlyphPaymentGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "platform", batch = BATCH, timeoutTicks = 100)
+    @GameTest(template = "platform", batch = "ans_glyph_modes_matrix", timeoutTicks = 100)
     public static void ironsLoaded_importedSpell_paysEachPoolExactlyItsQuotedLegOnceInEveryMode(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
         String previousMode = AnsConfig.MANA_UNIFICATION_MODE.get();
@@ -147,7 +147,7 @@ public final class ImportedGlyphPaymentGameTests {
      * Cancel a charging imported Fireball: its reserved leg is refunded exactly once, the rest of
      * the recipe never resumes, and only the Ars spell's own leg stays spent.
      */
-    @GameTest(template = "platform", batch = BATCH, timeoutTicks = 100)
+    @GameTest(template = "platform", batch = "ans_glyph_cancel_ball", timeoutTicks = 100)
     public static void ironsLoaded_cancelledCharge_refundsItsLegOnceAndDropsTheContinuation(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
         ServerPlayer player = TouchRegressionGameTests.aimingPlayer(helper, "glyph_cancel_ball");

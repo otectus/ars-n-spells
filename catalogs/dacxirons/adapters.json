@@ -1,0 +1,57 @@
+{
+ "_comment": "Strict adapter assignments for Dungeons And Combat x Iron's Spells (dacxirons) v1.5.4 on Forge 1.20.1.",
+ "spells": {
+  "dacxirons:acid_ball_spell": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Launches an AcidFireball magic projectile aimed at the Ars target."
+  },
+  "dacxirons:arcane_arrow": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Fires a MagicArrowEntity projectile aimed at the Ars target."
+  },
+  "dacxirons:bloody_arrow": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Fires a BloodyArrowEntity projectile aimed at the Ars target."
+  },
+  "dacxirons:crimson_oath": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Applies a caster buff around the casting entity."
+  },
+  "dacxirons:eldritch_slash": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Unleashes an eldritch slash cone arc in the caster's facing direction (requires learning)."
+  },
+  "dacxirons:fairys_wish_spell": {
+   "adapter": "ars_n_spells:caster",
+   "reason": "Restores health and applies supportive effects on the caster."
+  },
+  "dacxirons:summon_bloodymancer_cultist": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned Bloodymancer Cultist allies at the target spot."
+  },
+  "dacxirons:summon_pyro_knight": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned Pyro Knight allies at the target spot."
+  },
+  "dacxirons:summon_weakness": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons owned Weakness allies at the target spot."
+  },
+  "dacxirons:summonkamath": {
+   "adapter": "ars_n_spells:summon",
+   "reason": "Summons an owned Kamath ally at the target spot (requires learning)."
+  },
+  "dacxirons:sunleia_beam": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Fires a LaserBeamEntity arrow projectile aimed at the Ars target."
+  },
+  "dacxirons:suns_wrath": {
+   "adapter": "ars_n_spells:aimed",
+   "reason": "Targets an entity or location via preCastTargetHelper/raycast to summon SunsWrathAOE."
+  },
+  "dacxirons:triple_fireball_spell": {
+   "adapter": "ars_n_spells:projectile",
+   "reason": "Fires MagicFireball projectiles delivered toward the Ars target."
+  }
+ }
+}

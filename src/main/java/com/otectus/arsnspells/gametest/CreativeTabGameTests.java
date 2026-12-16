@@ -85,8 +85,20 @@ public final class CreativeTabGameTests {
         net.minecraft.world.item.Item firebolt = ForgeRegistries.ITEMS.getValue(
             new com.otectus.arsnspells.glyph.ImportedGlyphKey(new ResourceLocation("irons_spellbooks", "firebolt"), 1).glyphId());
         boolean listed = glyphs.getDisplayItems().stream().anyMatch(stack -> stack.is(firebolt));
-        helper.assertTrue(listed == IronsCompat.isLoaded(), "Firebolt I listed in Ars's glyph tab: " + listed
-            + ", expected " + IronsCompat.isLoaded());
+        boolean searchable = glyphs.getSearchTabDisplayItems().stream().anyMatch(stack -> stack.is(firebolt));
+        helper.assertTrue(listed == IronsCompat.isLoaded() && searchable == IronsCompat.isLoaded(),
+            "Firebolt I in Ars glyph tab display=" + listed + " search=" + searchable + ", expected " + IronsCompat.isLoaded());
+
+        var dormantReserved = com.otectus.arsnspells.glyph.ImportedGlyphCatalog.get().definitions().stream()
+            .filter(def -> def.reserved() && !com.otectus.arsnspells.glyph.GlyphAvailability.status(def).available())
+            .findFirst();
+        if (dormantReserved.isPresent()) {
+            net.minecraft.world.item.Item reservedItem = ForgeRegistries.ITEMS.getValue(dormantReserved.get().glyphId());
+            boolean reservedDisplay = glyphs.getDisplayItems().stream().anyMatch(stack -> stack.is(reservedItem));
+            boolean reservedSearch = glyphs.getSearchTabDisplayItems().stream().anyMatch(stack -> stack.is(reservedItem));
+            helper.assertTrue(!reservedDisplay && !reservedSearch,
+                "dormant reserved glyph " + dormantReserved.get().glyphId() + " must be hidden from display and search");
+        }
         helper.succeed();
     }
 

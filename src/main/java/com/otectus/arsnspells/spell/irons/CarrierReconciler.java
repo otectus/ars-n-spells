@@ -163,7 +163,10 @@ public final class CarrierReconciler {
         }
         if (removedAny && noEntriesLeft) {
             IronsProxySlotWriter.restoreBaseCapacity(stack);
-            if (stack.hasTag() && stack.getTag() != null) stack.getTag().remove(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY);
+            if (stack.hasTag() && stack.getTag() != null) {
+                stack.getTag().remove(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY);
+                stack.getTag().remove(CrossCastNbt.TAG_ANS_ADDED_CAPACITY);
+            }
         }
         return removedAny;
     }

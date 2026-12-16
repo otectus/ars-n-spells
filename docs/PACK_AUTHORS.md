@@ -20,17 +20,22 @@ This guide provides complete inline JSON schemas and examples for customizing im
 
 ## Imported Iron's Glyph Mappings (`ans_iron_glyphs`)
 
-Files placed under `data/<namespace>/ans_iron_glyphs/**.json` reload cleanly via `/reload` and control availability, Glyph Press Source/duration/catalysts, and Ars glyph tier per spell or tier. They are validated atomically across all packs (up to `2,048` files): if any file contains an error or conflicting declaration at equal pack priority, the reload rejects cleanly and keeps the previous valid snapshot.
+Files placed under `data/<namespace>/ans_iron_glyphs/**.json` reload cleanly via `/reload` and control availability, Glyph Press Source/duration/catalysts, and Ars glyph tier per spell or tier. They are validated atomically across all packs (up to `2,048` paths, `256 KiB` per file, and `8 MiB` total before JSON parsing): the highest-priority copy of each datapack path is validated first. An invalid reload retains the last accepted mapping generation, while an invalid first load makes imported conversions and casts dormant until corrected (`/ans glyph validate` reports rejected inputs without applying them).
 
 > [!IMPORTANT]
 > Datapacks **cannot create new glyph IDs** or switch a spell to an arbitrary different adapter; new IDs belong to startup catalogs (`ans_glyph_catalog`). A datapack may only confirm a spell's catalogued adapter or restrict it to `"ars_n_spells:self"`. Fields starting with `_` are treated as comments; unknown keys fail validation.
 
-### Schema Limits (Canonical `schema_version: 2`)
+### Schema Limits (Canonical `schema_version: 3`)
 
 - `source_cost`: `0 – 100000`
 - `duration_ticks`: `1 – 72000` (1 tick to 1 hour)
 - `ars_tier`: `1 – 3`
 - `catalyst.count`: `0 – 64` (defaults to `tag: "ars_n_spells:glyph_press_catalysts"`)
+- **Schema 3 catalyst rule:** Mapping `schema_version: 3` requires `"catalyst": { "count": <n> }` on complete `ars_n_spells:press_tiers` definitions (use an explicit `0` for recipes without a catalyst). Schemas `1` and `2` remain readable with warnings and keep their implicit `0`. Partial spell and `levels` overrides inherit missing fields. Convert legacy tier files with:
+  ```bash
+  python3 tools/validate_glyph_mappings.py --migrate-tiers INPUT OUTPUT
+  ```
+- **Press catalyst preloading & tags:** Press automation and shift-clicking preload known catalyst items while the scroll slot is empty; once a scroll identifies a recipe, those routes accept only its positive-count catalyst. Datapacks extending `#ars_n_spells:glyph_press_catalysts` with `"replace": false` retain Source Gem membership.
 
 ### 1. Per-Spell Mapping (`"type": "ars_n_spells:spell"`)
 
@@ -39,7 +44,7 @@ Files placed under `data/<namespace>/ans_iron_glyphs/**.json` reload cleanly via
 ```json
 {
   "_comment": "Rebalance Firebolt conversion cost and lock level 10",
-  "schema_version": 2,
+  "schema_version": 3,
   "type": "ars_n_spells:spell",
   "spell": "irons_spellbooks:firebolt",
   "enabled": true,
@@ -68,11 +73,11 @@ Files placed under `data/<namespace>/ans_iron_glyphs/**.json` reload cleanly via
 
 ### 2. Tier Defaults (`"type": "ars_n_spells:press_tiers"`)
 
-Overrides the base Glyph Press price, time, and catalyst for Tiers `1`, `2`, and `3`:
+Overrides the base Glyph Press price, time, and catalyst for Tiers `1`, `2`, and `3` (every complete tier entry must declare `"catalyst": { "count": <n> }`):
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "type": "ars_n_spells:press_tiers",
   "tiers": {
     "1": {
@@ -100,7 +105,7 @@ Policies from all loaded datapacks merge together. **Precedence:** explicit deny
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "type": "ars_n_spells:policy",
   "deny_spells": [
     "irons_spellbooks:abyssal_shroud"
@@ -265,7 +270,9 @@ Ars 'n' Spells bundles all official Iron's addon catalogs and extended-level cat
   - `gtbcs_geomancy_plus` (16 supported on Forge; 12 supported on NeoForge)
   - `ias_spellbooks` (11 supported; Forge 1.20.1)
   - `alshanex_familiars` (8 supported / 6 restricted on Forge; 7 restricted on NeoForge)
+  - `dacxirons` (13 supported; Forge 1.20.1, verified for `1.5.4`)
   - `darkdoppelganger` (2 supported)
+  - `legendary_spellbooks` (29 supported / 1 restricted; Forge 1.20.1 verified for `0.4.1`, NeoForge 1.21.1 verified for `0.4.0`)
   - `hazennstuff` (38 supported; NeoForge 1.21.1, verified for Hazen 'n Stuff `1.4.0.14`; see [Hazen 'n Stuff](HAZEN_N_STUFF.md))
 - **Built-in Opt-In Extensions (`config/ars_n_spells/bundled_catalogs.json`):**
   - **`irons_envelope_15`:** Reserves imported glyph IDs up to **Level XV (`15`)** across all 111 core Iron's spells for servers raising Iron's maximum spell level above 10. Off by default; enable identically on the server and every client with `config/ars_n_spells/bundled_catalogs.json`:
@@ -290,6 +297,14 @@ Ars 'n' Spells bundles all official Iron's addon catalogs and extended-level cat
      ```
   4. Place the generated JSON under `config/ars_n_spells/glyph_catalogs/<name>.json` identically on the server and every client, then restart. Ars 'n' Spells keeps retained copies under `config/ars_n_spells/retained_glyph_catalogs/` so worlds never lose registered glyph identities if an addon or catalog is later removed.
 
+### Moving Worlds & Restoring Glyph Identities
+
+When migrating a world that uses optional or custom glyph catalogs to a new server/modpack installation:
+
+1. Run `/ans glyph_identities export` *(Op `4`)* on the source server before moving the world.
+2. Copy the generated `world-identities-*.json` from `<world>/data/ars_n_spells-catalog-bundle/` into the destination installation's `config/ars_n_spells/glyph_catalogs/` before startup, keeping the full filename so its checksum can be verified.
+3. The manifest restores dormant identities cleanly, and matching live catalogs automatically reactivate them when their add-ons are installed. Run `/ans glyph_identities preflight` *(Op `4`)* on the destination server to verify the loaded world ledger. *(Note: Iron's dimensions still require their original dimension provider.)*
+
 ---
 
 ## Server Config Presets & Optional Resource Packs
@@ -300,13 +315,10 @@ Ars 'n' Spells bundles all official Iron's addon catalogs and extended-level cat
   - `ars-n-spells-icons-high-contrast.zip` — high-contrast icon set for accessibility
   - `ars-n-spells-icons-monochrome.zip` — clean monochrome icon theme
 
+---
 
-## Mapping validation and world transfers
+## Payment Recovery & World Backups
 
-Mapping schema 3 requires `catalyst.count` on complete Press tier definitions. Use an explicit `0` for recipes without a catalyst. Schemas 1 and 2 retain their implicit zero with a warning. Partial spell and level overrides inherit missing fields. Convert a legacy file with `python3 tools/validate_glyph_mappings.py --migrate-tiers INPUT OUTPUT`.
-
-The highest-priority copy of each datapack path is validated first. An invalid reload retains the last accepted mapping generation. An invalid first load makes imported conversions and casts dormant until corrected. Effective files are limited to 2,048 paths, 256 KiB per file, and 8 MiB total before JSON parsing. `/ans glyph validate` reports rejected inputs without applying them. Press automation and shift-clicking preload known catalyst items with an empty scroll slot. Once a scroll identifies a recipe, those routes accept only its positive-count catalyst. Datapacks that extend the default catalyst tag with `replace: false` retain Source Gem membership.
-
-Run `/ans glyph_identities export` on the source server before moving an optional catalog world. Copy the generated `world-identities-*.json` from that world's `data/ars_n_spells-catalog-bundle/` to the destination installation's `config/ars_n_spells/glyph_catalogs/` before startup. Keep the full filename so its checksum can be verified. The manifest restores dormant identities. Matching live catalogs can reactivate them when their add-ons are installed. Use `/ans glyph_identities preflight` to check the loaded world ledger. An Iron's dimension still needs its original dimension provider.
-
-`/ans payment_recovery status` reports deferred refunds and quarantined movements to operators. Keep both recovery slots with world backups. When both files in `data/` are unwritable, ANS can use an emergency slot at the world root. After reviewing and resolving an uncertain movement at its provider, `/ans payment_recovery acknowledge <attempt>` records the reconciliation. An interrupted provider update may need this review because ANS and the external resource provider save separately.
+- Run `/ans payment_recovery status` *(Op `4`)* to inspect deferred cast refunds and quarantined external-provider movements.
+- Keep both recovery slots inside `<world>/data/` alongside your world backups. If both files in `data/` are unwritable, Ars 'n' Spells can fall back to an emergency recovery slot at the world root.
+- Because Ars 'n' Spells and an external resource provider save independently, an interrupted provider update can leave an uncertain movement quarantined. After reviewing and resolving that movement at its provider, run `/ans payment_recovery acknowledge <attempt>` *(Op `4`, `<attempt>` = UUID)* to record the manual reconciliation.

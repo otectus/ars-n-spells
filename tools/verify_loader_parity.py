@@ -65,17 +65,302 @@ PRESS_GEOMETRY = {
     'textures/block/glyph_press_scroll.png', 'textures/block/glyph_press_top.png',
     'textures/item/blank_glyph_plate.png',
 }
+FORGE_IMPORTED_GLYPH_TEXTURES = {
+    'assets/ars_n_spells/textures/item/imported_glyph/plate.png',
+    'assets/ars_n_spells/textures/item/imported_glyph/rune.png',
+    *(f'assets/ars_n_spells/textures/item/imported_glyph/level_{n}.png' for n in range(1, 11)),
+}
+NEO_DORMANT_MODELS = {
+    'assets/ars_n_spells/models/item/glyph_iron_dormant/unmarked.json',
+    *(f'assets/ars_n_spells/models/item/glyph_iron_dormant/level_{n}.json' for n in range(1, 11)),
+}
+NEO_IRON_GLYPH_TEXTURES = {
+    'assets/ars_n_spells/textures/item/iron_glyph/fallback_icon.png',
+    'assets/ars_n_spells/textures/item/iron_glyph/frame.png',
+    'assets/ars_n_spells/textures/item/iron_glyph/frame_dormant.png',
+    *(f'assets/ars_n_spells/textures/item/iron_glyph/level_{n}.png' for n in range(1, 11)),
+}
+BLOCKS_ATLAS = 'assets/minecraft/atlases/blocks.json'
+FORGE_EXPECTED_BLOCKS_ATLAS = {
+    'sources': [
+        {'type': 'directory', 'source': 'gui/spell_icons', 'prefix': 'gui/spell_icons/'},
+        {'type': 'filter', 'pattern': {'path': 'gui/spell_icons/.*palette.*'}},
+    ]
+}
+NEO_EXPECTED_BLOCKS_ATLAS = {
+    'sources': [
+        {'type': 'ars_n_spells:iron_glyph_icons'},
+    ]
+}
 PRESS_RECIPE = 'data/ars_n_spells/recipe/glyph_press.json'
 PRESS_ADVANCEMENT = 'data/ars_n_spells/advancement/recipes/misc/glyph_press.json'
 PLATE_ADVANCEMENT = 'data/ars_n_spells/advancement/recipes/misc/blank_glyph_plate.json'
 PRESS_GUIDE = 'assets/ars_nouveau/patchouli_books/worn_notebook/en_us/entries/ars_n_spells/'
 SHARED_GUIDES = {PRESS_GUIDE + topic + '.json' for topic in ('glyph_press', 'imported_glyphs')}
+
+# Forge translation key -> NeoForge equivalent key (1-to-1 bijection).
+TRANSLATION_ALIASES = {
+    'ars_n_spells.glyph_press.help.toggle': 'ars_n_spells.glyph_press.help.tooltip',
+    'ars_n_spells.glyph_press.reason.ars_export': 'ars_n_spells.glyph_press.reason.exported_ars_spell',
+    'ars_n_spells.glyph_press.reason.capacity_too_small': 'ars_n_spells.glyph_press.reason.source_over_capacity',
+    'ars_n_spells.glyph_press.reason.config_pending': 'ars_n_spells.glyph_press.reason.not_synced',
+    'ars_n_spells.glyph_press.reason.feature_disabled': 'ars_n_spells.glyph_press.reason.glyphs_disabled',
+    'ars_n_spells.glyph_press.reason.level_above_live_max': 'ars_n_spells.glyph_press.reason.level_above_server_max',
+    'ars_n_spells.glyph_press.reason.no_plate': 'ars_n_spells.glyph_press.reason.insert_plate',
+    'ars_n_spells.glyph_press.reason.no_scroll': 'ars_n_spells.glyph_press.reason.insert_scroll',
+    'ars_n_spells.glyph_press.reason.requires_learning': 'ars_n_spells.glyph_press.reason.not_learned',
+    'ars_n_spells.glyph_press.reason.unreadable': 'ars_n_spells.glyph_press.reason.malformed_scroll',
+    'ars_n_spells.glyph_press.reason.unsupported_adapter': 'ars_n_spells.glyph_press.reason.unsupported_spell',
+    'ars_n_spells.glyph_press.result.already_working': 'ars_n_spells.glyph_press.reason.busy',
+    'ars_n_spells.glyph_press.result.request_rejected': 'ars_n_spells.glyph_press.request.rejected',
+    'ars_n_spells.glyph_press.result.stale_request': 'ars_n_spells.glyph_press.request.stale',
+    'ars_n_spells.glyph_press.source_gauge': 'ars_n_spells.glyph_press.source',
+    'ars_n_spells.glyph_press.status.awaiting_source': 'ars_n_spells.glyph_press.status.waiting_source',
+    'ars_n_spells.glyph_press.status.engraving': 'ars_n_spells.glyph_press.status.inscribing',
+    'ars_n_spells.imported_glyph.name': 'ars_n_spells.glyph.name',
+    'commands.ans.glyph.inspect.none_in_spell': 'ars_n_spells.diagnostics.glyph.none_in_spell',
+    'commands.ans.glyph.inspect.nothing': 'ars_n_spells.diagnostics.glyph.nothing_held',
+    'message.ars_n_spells.cast.touch_no_target': 'message.ars_n_spells.cast.target.none',
+    'message.ars_n_spells.glyph.dormant.adapter_too_new': 'ars_n_spells.glyph.dormant.adapter_too_new',
+    'message.ars_n_spells.glyph.dormant.datapack_disabled': 'ars_n_spells.glyph.dormant.disabled_by_pack',
+    'message.ars_n_spells.glyph.dormant.invalid_native_bounds': 'ars_n_spells.glyph.dormant.invalid_native_bounds',
+    'message.ars_n_spells.glyph.dormant.irons_absent': 'ars_n_spells.glyph.dormant.irons_absent',
+    'message.ars_n_spells.glyph.dormant.learning_unreadable': 'ars_n_spells.glyph.dormant.learning_unreadable',
+    'message.ars_n_spells.glyph.dormant.level_below_minimum': 'ars_n_spells.glyph.dormant.level_below_server_min',
+    'message.ars_n_spells.glyph.dormant.level_unsupported': 'ars_n_spells.glyph.dormant.level_above_server_max',
+    'message.ars_n_spells.glyph.dormant.not_synced': 'ars_n_spells.glyph.dormant.not_synced',
+    'message.ars_n_spells.glyph.dormant.package_missing': 'ars_n_spells.glyph.dormant.package_missing',
+    'message.ars_n_spells.glyph.dormant.retired': 'ars_n_spells.glyph.dormant.retired',
+    'message.ars_n_spells.glyph.dormant.server_disabled': 'ars_n_spells.glyph.dormant.feature_disabled',
+    'message.ars_n_spells.glyph.dormant.spell_missing': 'ars_n_spells.glyph.dormant.spell_not_registered',
+    'message.ars_n_spells.glyph.dormant.unsupported': 'ars_n_spells.glyph.dormant.unsupported',
+    'message.ars_n_spells.glyph.dormant.upstream_disabled': 'ars_n_spells.glyph.dormant.spell_disabled_by_irons',
+    'message.ars_n_spells.glyph.refused.above_max': 'ars_n_spells.glyph.refused.above_max',
+    'message.ars_n_spells.glyph.refused.above_max_now': 'ars_n_spells.glyph.refused.above_max_now',
+    'message.ars_n_spells.glyph.refused.budget': 'ars_n_spells.glyph.refused.emissions',
+    'message.ars_n_spells.glyph.refused.expired': 'ars_n_spells.glyph.refused.expired',
+    'message.ars_n_spells.glyph.refused.failed': 'ars_n_spells.glyph.refused.failed',
+    'message.ars_n_spells.glyph.refused.no_valid_target': 'ars_n_spells.glyph.refused.native_condition',
+    'message.ars_n_spells.glyph.refused.other_world': 'ars_n_spells.glyph.refused.other_world',
+    'message.ars_n_spells.glyph.refused.pending': 'ars_n_spells.glyph.refused.pending',
+    'message.ars_n_spells.glyph.refused.sessions': 'ars_n_spells.glyph.refused.sessions',
+    'message.ars_n_spells.glyph.refused.shortage': 'ars_n_spells.glyph.refused.unpaid',
+    'message.ars_n_spells.glyph.refused.target_gone': 'ars_n_spells.glyph.refused.target_gone',
+    'message.ars_n_spells.glyph.refused.too_many': 'ars_n_spells.glyph.validation.too_many',
+    'message.ars_n_spells.glyph.refused.vetoed': 'ars_n_spells.glyph.refused.vetoed',
+    'message.ars_n_spells.glyph.requires_irons_learning': 'ars_n_spells.glyph.learn.unlearned',
+    'tooltip.ars_n_spells.glyph.requires_learning': 'ars_n_spells.glyph.tooltip.requires_learning',
+}
+
+FORGE_ONLY_TRANSLATIONS = {
+    'ars_n_spells.glyph_press.augments.none': 'Forge GlyphPressScreen renders an explicit no-augment sentence',
+    'ars_n_spells.glyph_press.cast_estimate': 'Forge GlyphPressScreen displays estimated cast mana cost',
+    'ars_n_spells.glyph_press.channels': 'Forge GlyphPressScreen channel duration suffix',
+    'ars_n_spells.glyph_press.charges': 'Forge GlyphPressScreen charge duration suffix',
+    'ars_n_spells.glyph_press.cost_summary': 'Forge JEI/screen compact catalyst + Source summary',
+    'ars_n_spells.glyph_press.costs': 'Forge GlyphPressScreen held-vs-required cost paragraph',
+    'ars_n_spells.glyph_press.forms': 'Forge GlyphPressScreen supported forms list',
+    'ars_n_spells.glyph_press.help.1': 'Forge GlyphPressScreen 4-paragraph help panel (NeoForge uses what/learn/difference/example)',
+    'ars_n_spells.glyph_press.help.2': 'Forge GlyphPressScreen 4-paragraph help panel (NeoForge uses what/learn/difference/example)',
+    'ars_n_spells.glyph_press.help.3': 'Forge GlyphPressScreen 4-paragraph help panel (NeoForge uses what/learn/difference/example)',
+    'ars_n_spells.glyph_press.help.4': 'Forge GlyphPressScreen 4-paragraph help panel (NeoForge uses what/learn/difference/example)',
+    'ars_n_spells.glyph_press.known.short': 'Forge tier line suffix label alongside .known',
+    'ars_n_spells.glyph_press.reason.proxy_spell': 'Forge distinguishes ars_cross_* proxy scrolls separately from blank/unreadable scrolls',
+    'ars_n_spells.glyph_press.result.not_working': 'Forge Press action feedback when cancelling an idle Press',
+    'ars_n_spells.glyph_press.result_line': 'Forge Press/JEI result summary line',
+    'ars_n_spells.glyph_press.status.awaiting_config': 'Forge Press waiting-for-Iron\'s-config status string',
+    'ars_n_spells.glyph_press.status.output_blocked': 'Forge Press paused output-blocked status (NeoForge reuses reason.output_full)',
+    'ars_n_spells.glyph_press.status.unavailable': 'Forge Press status shown if block entity is missing',
+    'ars_n_spells.glyph_press.unknown.short': 'Forge tier line suffix label alongside .unknown',
+    'ars_n_spells.imported_glyph.description.aimed': 'Forge 5-adapter glyph description (aimed)',
+    'ars_n_spells.imported_glyph.description.caster': 'Forge 5-adapter glyph description (caster)',
+    'ars_n_spells.imported_glyph.description.movement': 'Forge 5-adapter glyph description (movement)',
+    'ars_n_spells.imported_glyph.description.projectile': 'Forge 5-adapter glyph description (projectile)',
+    'ars_n_spells.imported_glyph.description.summon': 'Forge 5-adapter glyph description (summon)',
+    'ars_n_spells.jei.glyph_press.learn': 'Forge JEI Press tooltip line for requires_learning',
+    'ars_n_spells.jei.glyph_press.level': 'Forge JEI Press tooltip line for glyph level',
+    'ars_n_spells.jei.glyph_press.source': 'Forge JEI Press tooltip line for Source/duration',
+    'ars_n_spells.jei.glyph_press.tier': 'Forge JEI Press tooltip line for Ars tier',
+    'ars_nouveau.spell.validation.adding.ars_n_spells.imported_dormant': 'Forge Ars spell crafting validator message for dormant glyph',
+    'ars_nouveau.spell.validation.adding.ars_n_spells.imported_form': 'Forge Ars spell crafting validator message for incompatible form',
+    'ars_nouveau.spell.validation.adding.ars_n_spells.imported_limit': 'Forge Ars spell crafting validator message for imported glyph limit',
+    'ars_nouveau.spell.validation.exists.ars_n_spells.imported_dormant': 'Forge Ars spell validator message for existing dormant glyph',
+    'ars_nouveau.spell.validation.exists.ars_n_spells.imported_form': 'Forge Ars spell validator message for existing incompatible form',
+    'ars_nouveau.spell.validation.exists.ars_n_spells.imported_limit': 'Forge Ars spell validator message for existing imported glyph limit',
+    'commands.ans.glyph.available': 'Forge /ans glyph inspect status label',
+    'commands.ans.glyph.catalog.behaviour': 'Forge-only /ans glyph catalog command output',
+    'commands.ans.glyph.catalog.identity': 'Forge-only /ans glyph catalog command output',
+    'commands.ans.glyph.catalog.reason': 'Forge-only /ans glyph catalog command output',
+    'commands.ans.glyph.coverage.family': 'Forge /ans glyph coverage adapter-family breakdown',
+    'commands.ans.glyph.coverage.level': 'Forge /ans glyph coverage [spell] per-level output',
+    'commands.ans.glyph.coverage.spell': 'Forge /ans glyph coverage [spell] per-spell output',
+    'commands.ans.glyph.coverage.unavailable': 'Forge /ans glyph coverage unavailable section header',
+    'commands.ans.glyph.coverage.unknown': 'Forge /ans glyph coverage [spell] unknown-spell error',
+    'commands.ans.glyph.inspect.glyph': 'Forge /ans glyph inspect held-glyph summary',
+    'commands.ans.glyph.inspect.glyph_detail': 'Forge /ans glyph inspect adapter/school detail',
+    'commands.ans.glyph.inspect.glyph_status': 'Forge /ans glyph inspect availability line',
+    'commands.ans.glyph.inspect.scroll_makes': 'Forge /ans glyph inspect Iron\'s scroll Press preview',
+    'commands.ans.glyph.inspect.scroll_refused': 'Forge /ans glyph inspect Iron\'s scroll Press refusal',
+    'commands.ans.glyph.inspect.scroll_uncatalogued': 'Forge /ans glyph inspect uncatalogued scroll level message',
+    'commands.ans.glyph.inspect.spell_entry': 'Forge /ans glyph inspect held-spell imported glyph line',
+    'commands.ans.glyph.inventory.written': 'Forge /ans glyph inventory export result text',
+    'commands.ans.glyph.known': 'Forge /ans glyph inspect known state',
+    'commands.ans.glyph.last.none': 'Forge-only /ans glyph last command output',
+    'commands.ans.glyph.mappings.header': 'Forge-only /ans glyph mappings command output',
+    'commands.ans.glyph.mappings.rejected': 'Forge-only /ans glyph mappings command output',
+    'commands.ans.glyph.press.none': 'Forge-only /ans glyph press <pos> missing-block error',
+    'commands.ans.glyph.report.summary': 'Forge /ans glyph report summary line',
+    'commands.ans.glyph.unknown': 'Forge /ans glyph inspect unknown state',
+    'commands.ans.glyph.validate.summary': 'Forge /ans glyph validate summary line',
+    'message.ars_n_spells.glyph.not_ready': 'Forge imported-glyph generic not-ready message',
+    'message.ars_n_spells.glyph.refused.aura_not_charged': 'Forge Covenant Virtue Ring receipt failure refusal (no Covenant on 1.21.1)',
+    'message.ars_n_spells.glyph.refused.aura_unsupported': 'Forge Covenant Virtue Ring ring-type refusal (no Covenant on 1.21.1)',
+    'message.ars_n_spells.glyph.refused.child_busy': 'Forge single-slot native child execution lock refusal (NeoForge detaches charges)',
+    'message.ars_n_spells.glyph.refused.config_pending': 'Forge runtime refusal while awaiting Iron\'s server config',
+    'message.ars_n_spells.glyph.refused.cooldown': 'Forge imported-glyph Iron\'s cooldown refusal',
+    'message.ars_n_spells.glyph.refused.lp_unavailable': 'Forge Blood Magic/LP unavailable refusal (no Enigmatic Legacy/Blood Magic on 1.21.1)',
+    'message.ars_n_spells.glyph.refused.no_session': 'Forge non-player / missing root-cast session refusal',
+    'message.ars_n_spells.glyph.refused.route_changed': 'Forge mid-cast ring/resource route change refusal',
+    'message.ars_n_spells.glyph.refused.self_only': 'Forge Self-only glyph form refusal at cast time',
+    'message.ars_n_spells.glyph.refused.slot_busy': 'Forge concurrent native Iron\'s cast slot busy refusal',
+    'tooltip.ars_n_spells.glyph.augments': 'Forge glyph item tooltip augment hint',
+    'tooltip.ars_n_spells.glyph.base_level': 'Forge glyph item tooltip base level line',
+    'tooltip.ars_n_spells.glyph.cast_type.continuous': 'Forge glyph item tooltip channel timing line',
+    'tooltip.ars_n_spells.glyph.cast_type.long': 'Forge glyph item tooltip charge timing line',
+    'tooltip.ars_n_spells.glyph.restriction.aimed': 'Forge 5-adapter restriction tooltip (aimed)',
+    'tooltip.ars_n_spells.glyph.restriction.caster': 'Forge 5-adapter restriction tooltip (caster)',
+    'tooltip.ars_n_spells.glyph.restriction.movement': 'Forge 5-adapter restriction tooltip (movement)',
+    'tooltip.ars_n_spells.glyph.restriction.projectile': 'Forge 5-adapter restriction tooltip (projectile)',
+    'tooltip.ars_n_spells.glyph.restriction.summon': 'Forge 5-adapter restriction tooltip (summon)',
+    'tooltip.ars_n_spells.glyph.school': 'Forge glyph item tooltip school line',
+}
+
+NEO_ONLY_TRANSLATIONS = {
+    'ars_n_spells.diagnostics.glyph.composition_ok': 'NeoForge /ans glyph inspect held-spell valid composition message',
+    'ars_n_spells.glyph.augment.glyph_accelerate': 'NeoForge timing augment tooltip on imported glyphs',
+    'ars_n_spells.glyph.augment.glyph_amplify': 'NeoForge capped +2 Amplify tooltip on imported glyphs',
+    'ars_n_spells.glyph.augment.glyph_dampen': 'NeoForge Dampen tooltip on imported glyphs',
+    'ars_n_spells.glyph.augment.glyph_decelerate': 'NeoForge timing augment tooltip on imported glyphs',
+    'ars_n_spells.glyph.augment.glyph_duration_down': 'NeoForge channel pulse reduction tooltip on imported glyphs',
+    'ars_n_spells.glyph.augment.glyph_extend_time': 'NeoForge channel pulse extension tooltip on imported glyphs',
+    'ars_n_spells.glyph.cancelled': 'NeoForge detached glyph session cancellation message',
+    'ars_n_spells.glyph.charge_interrupted': 'NeoForge detached charge interruption feedback',
+    'ars_n_spells.glyph.charging': 'NeoForge detached charge countdown status',
+    'ars_n_spells.glyph.description': 'NeoForge unified imported-glyph description template across 8 adapters',
+    'ars_n_spells.glyph.dormant.available': 'NeoForge explicit Available state label in dormancy formatter',
+    'ars_n_spells.glyph.learn.dormant': 'NeoForge chat refusal when using a dormant glyph item',
+    'ars_n_spells.glyph.refused.native': 'NeoForge Iron\'s native refusal fallback message',
+    'ars_n_spells.glyph.refused.not_admitted': 'NeoForge detached-session missing-admission refusal',
+    'ars_n_spells.glyph.refused.teleport_unsafe': 'NeoForge safe teleport destination refusal',
+    'ars_n_spells.glyph.restriction.any': 'NeoForge 8-adapter restriction line (any)',
+    'ars_n_spells.glyph.restriction.block_target': 'NeoForge 8-adapter restriction line (block)',
+    'ars_n_spells.glyph.restriction.channel': 'NeoForge 8-adapter channel behavior line',
+    'ars_n_spells.glyph.restriction.charged': 'NeoForge 8-adapter charged behavior line',
+    'ars_n_spells.glyph.restriction.living_target': 'NeoForge 8-adapter restriction line (entity)',
+    'ars_n_spells.glyph.restriction.living_target_or_self': 'NeoForge 8-adapter restriction line (entity or self)',
+    'ars_n_spells.glyph.restriction.position': 'NeoForge 8-adapter restriction line (position)',
+    'ars_n_spells.glyph.restriction.self_only': 'NeoForge 8-adapter restriction line (self)',
+    'ars_n_spells.glyph.restriction_short.any': 'NeoForge Press compact restriction line (any)',
+    'ars_n_spells.glyph.restriction_short.block_target': 'NeoForge Press compact restriction line (block)',
+    'ars_n_spells.glyph.restriction_short.channel': 'NeoForge Press compact channel tag',
+    'ars_n_spells.glyph.restriction_short.charged': 'NeoForge Press compact charged tag',
+    'ars_n_spells.glyph.restriction_short.living_target': 'NeoForge Press compact restriction line (entity)',
+    'ars_n_spells.glyph.restriction_short.living_target_or_self': 'NeoForge Press compact restriction line (entity or self)',
+    'ars_n_spells.glyph.restriction_short.position': 'NeoForge Press compact restriction line (position)',
+    'ars_n_spells.glyph.restriction_short.self_only': 'NeoForge Press compact restriction line (self)',
+    'ars_n_spells.glyph.tooltip.dormant': 'NeoForge glyph item dormant tooltip line',
+    'ars_n_spells.glyph.tooltip.spell': 'NeoForge glyph item spell+level tooltip header',
+    'ars_n_spells.glyph.validation.block_target': 'NeoForge GlyphCompositionValidator block-target error',
+    'ars_n_spells.glyph.validation.dormant': 'NeoForge GlyphCompositionValidator dormant-glyph error',
+    'ars_n_spells.glyph.validation.living_target': 'NeoForge GlyphCompositionValidator living-target error',
+    'ars_n_spells.glyph.validation.must_be_last': 'NeoForge GlyphCompositionValidator trailing-glyph error',
+    'ars_n_spells.glyph.validation.self_only': 'NeoForge GlyphCompositionValidator self-only error',
+    'ars_n_spells.glyph_press.cancel.changed': 'NeoForge Press cancel chat message when recipe terms changed',
+    'ars_n_spells.glyph_press.cancel.inputs_changed': 'NeoForge Press cancel chat message when inputs changed',
+    'ars_n_spells.glyph_press.cancel.player': 'NeoForge Press cancel feedback when player stops job',
+    'ars_n_spells.glyph_press.cancel.unreadable': 'NeoForge Press load cleanup message for unreadable saved job',
+    'ars_n_spells.glyph_press.catalyst.gem': 'NeoForge singular catalyst unit label',
+    'ars_n_spells.glyph_press.catalyst.gems': 'NeoForge plural catalyst unit label',
+    'ars_n_spells.glyph_press.catalyst.items': 'NeoForge custom tag catalyst unit label',
+    'ars_n_spells.glyph_press.catalyst.source_gem': 'NeoForge default catalyst item name',
+    'ars_n_spells.glyph_press.help.difference': 'NeoForge GlyphPressScreen help entry (Loom vs Press)',
+    'ars_n_spells.glyph_press.help.example': 'NeoForge GlyphPressScreen help entry (includes Source Relay)',
+    'ars_n_spells.glyph_press.help.learn': 'NeoForge GlyphPressScreen help entry (learning & casting)',
+    'ars_n_spells.glyph_press.help.what': 'NeoForge GlyphPressScreen help entry (overview)',
+    'ars_n_spells.glyph_press.hint.catalyst': 'NeoForge Press UI inline catalyst hint',
+    'ars_n_spells.glyph_press.hint.plate': 'NeoForge Press UI inline plate hint',
+    'ars_n_spells.glyph_press.hint.scroll': 'NeoForge Press UI inline scroll hint',
+    'ars_n_spells.glyph_press.hint.source': 'NeoForge Press UI inline Source/Relay hint',
+    'ars_n_spells.glyph_press.line.glyph': 'NeoForge Press UI result arrow line',
+    'ars_n_spells.glyph_press.line.no_glyph': 'NeoForge Press UI unmapped scroll indicator',
+    'ars_n_spells.glyph_press.line.spell': 'NeoForge Press UI spell+level+school header',
+    'ars_n_spells.glyph_press.line.terms': 'NeoForge Press UI catalyst/Source/duration summary line',
+    'ars_n_spells.glyph_press.line.use': 'NeoForge Press UI restriction+augments summary line',
+    'ars_n_spells.glyph_press.no_augments': 'NeoForge Press UI inline no-augments suffix',
+    'ars_n_spells.glyph_press.terms.tooltip': 'NeoForge Press UI full catalyst-tag + terms tooltip',
+    'ars_n_spells.jei.glyph_press.learning': 'NeoForge JEI Press learning badge tooltip',
+    'ars_n_spells.jei.glyph_press.terms': 'NeoForge JEI Press terms footer line',
+    'message.ars_n_spells.cast.target.wrong_dimension': 'NeoForge CastTargetResolver explicit cross-dimension client-hint refusal',
+}
+
+REVIEWED_TRANSLATION_DIFFS = {
+    'ars_n_spells.book.glyph_press.1': 'NeoForge patchouli text documents #c:gems/source, #c:planks/archwood, and direct Source Relays; Forge uses concrete ingredients and Source Jars',
+    'ars_n_spells.book.glyph_press.2': 'NeoForge patchouli text highlights per-scroll catalyst tags; Forge documents server overrides',
+    'ars_n_spells.book.imported_glyphs.2': 'NeoForge enforces min(2, liveMax - base) Amplify bonus levels; Forge allows up to liveMax - base',
+    'ars_n_spells.glyph.catalog_mismatch': 'Forge passes 4 format arguments (%1$s-%4$s incl. counts); NeoForge passes 2 arguments (%s, %s)',
+    'ars_n_spells.glyph_press.reason.level_not_catalogued': 'Forge passes 2 format arguments (level, registeredMax); NeoForge uses an argumentless message',
+    'ars_n_spells.glyph_press.reason.no_adapter': 'Forge passes 2 format arguments (spellId, modNamespace); NeoForge uses an argumentless message',
+}
+
 SCENARIO_ALIASES = {
     'bindRoutes_produceIdenticalBookNbt': 'bindRoutes_produceIdenticalBookComponents',
     'crossCastCycle_advancesSelectedIndex': 'cycle_advancesSelectedIndexAndWraps',
+    'dormancy_followsIronsPresence': 'dormancyFollowsIronsPresence',
     'ironsLoaded_bindAllocatesProxyPoolId': 'bindAllocatesTheSmallestFreePoolId',
+    'ironsLoaded_breakingAWorkingPressDropsItsInputsOnce': 'ironsLoaded_press_breakingDropsInputsOnce',
+    'ironsLoaded_drawsSourceFromANearbyJarOnlyWhileWorking': 'ironsLoaded_press_waitsForAndPullsSourceFromAJar',
+    'ironsLoaded_explodingAWorkingPressDropsItsInputsOnce': 'ironsLoaded_press_explosionDropsInputsOnce',
+    'ironsLoaded_importedSpell_paysEachPoolExactlyItsQuotedLegOnceInEveryMode': 'ironsLoaded_glyphLegsRouteThroughEveryManaMode',
+    'ironsLoaded_knowledgeBonus_levelsOfOneSpellCountOnce': 'levelVariantsOfOneSpellCountOnceForTheManaBonus',
+    'ironsLoaded_learning_consumesOneGlyphOnceAndKeepsKnownOnes': 'learningConsumesOnceAndOnlyWhenAvailable',
+    'ironsLoaded_learning_respectsIronsOwnLearningRequirement': 'ironsLoaded_eldritchGlyph_requiresIronsLearningPerCaster',
+    'ironsLoaded_nativeCastInProgress_isNeverCancelledByAnImportedGlyph': 'ironsLoaded_glyphDoesNotCancelAnUnrelatedNativeCast',
+    'ironsLoaded_nested_importedGlyphInAnExportedScrollRunsOnce': 'ironsLoaded_exportedScrollCarryingAGlyph_runsOncePaysEachLegOnce',
+    'ironsLoaded_performance_hundredIdlePressesDoNoWork': 'ironsLoaded_press_idleCostsNothingAndScansAreBounded',
+    'ironsLoaded_persistsMidJobAndNeverReplaysACompletedOne': 'ironsLoaded_press_resumesASavedJobOnce',
+    'ironsLoaded_preservesIncompatibleOutputAndPreventsSourceOverflow': 'ironsLoaded_preservesIncompatibleOutputAndOvercapacityBuffer',
     'ironsLoaded_proxies_declareUnlootable': 'ironsLoaded_proxies_areNotLootable',
     'ironsLoaded_proxyCastWithoutSidecarEntry_isNoopWithoutCrash': 'proxyCastWithoutSidecarEntry_isANoopWithoutCrash',
+    'ironsLoaded_refusesEveryScrollThatIsNotOneValidSpell': 'ironsLoaded_press_refusesEveryInvalidInputUnchanged',
+    'ironsLoaded_selfHeal_healsTheCasterAndStartsIronsCooldown': 'ironsLoaded_selfHeal_paysIronsLegAndStartsNativeCooldownBySpellId',
+    'ironsLoaded_shortage_refusesTheWholeCastAtomically': 'ironsLoaded_glyphShortageRefusesTheWholeCastAtomically',
+    'ironsLoaded_touchBreak_boundBookHotkey_breaksTheTargetedBlock': 'ironsLoaded_wheelHotkey_touchBreak_breaksTheBlock',
+    'ironsLoaded_touchBreak_exportedScroll_breaksTheTargetedBlock': 'ironsLoaded_exportedScroll_touchBreak_breaksTheBlockInFront',
+    'ironsLoaded_touchFirebolt_deliversItsProjectileToTheMob': 'ironsLoaded_touchFirebolt_hitsTheTouchedTarget',
+    'ironsLoaded_touchHarm_boundBookStaff_harmsTheTargetedMob': 'ironsLoaded_staffRightClick_touchHarm_hurtsTheTarget',
+    'ironsLoaded_touchHarm_exportedScroll_harmsTheTargetedMob': 'ironsLoaded_exportedScroll_touchHarm_hurtsTheLivingTarget',
+    'ironsLoaded_touchLightningBolt_strikesTheBlockTouchHit': 'ironsLoaded_touchLightningBolt_strikesTheTouchedPoint',
+    'ironsLoaded_touchMiss_boundBookHotkey_startsNoCooldown': 'ironsLoaded_wheelTouchMiss_startsNoProxyCooldown',
+    'ironsLoaded_touchSlow_slowsTheMobItWasAimedAt': 'ironsLoaded_touchSlow_slowsTheTouchedEntity',
+    'ironsLoaded_touchSummonVex_summonsAtTheTargetOwnedByTheCaster': 'ironsLoaded_touchSummonVex_summonsAtTheTarget',
+    'ironsLoaded_training_creditsTheRootCastOnce': 'ironsLoaded_glyphTrainsOnceAndFiresEachNativeEventOnce',
+    'ironsLoaded_twoViewersShareOneJobAndRequestsAreGuarded': 'ironsLoaded_press_twoViewersOneLockedJob',
+    'ironsLoaded_writeLoadedSpellInventory': 'ironsLoaded_inventoryDumpAndCatalogCoverage',
+    'offhandOrDeadSender_isRefused': 'deadSender_isRefused',
+    'pressMenu_scrollLimitDetachedEntityAndClientSlotsMatch': 'clientMenuWithoutBlockEntityMatchesServerSlotCount',
+    'projectileHarm_genericCarrier_launchesItsProjectile': 'control_projectileHarm_stillLaunchesAProjectile',
+    'registration_everyCatalogGlyphIsAnArsPartWithAnItem': 'everyCatalogVariantIsARegisteredArsPartAndItem',
+    'selfHeal_genericCarrier_healsTheCaster': 'control_selfHeal_stillResolvesOnTheCaster',
+    'serialization_importedPartSurvivesASpellRoundTrip': 'spellCodecRoundTripKeepsTheImportedPart',
+    'staleCarrierFingerprint_isRefused': 'staleFingerprint_isRefused',
+    'teardown_preservesNameEnchantmentsAndThirdPartyNbt': 'teardown_preservesNameEnchantmentsAndThirdPartyData',
+    'teardown_refusesFutureSchemaAndUndecodableWithoutMutation': 'teardown_andBindRefuseFutureSchemaWithoutMutation',
+    'touchBreak_genericCarrier_breaksTheTargetedBlock': 'genericCarrier_touchBreak_breaksTheBlockInFront',
+    'touchBreak_nativeArsBook_breaksTheTargetedBlock': 'control_nativeArsSpellbook_touchBreak_breaksTheBlock',
+    'touchHarm_genericCarrier_harmsTheTargetedMob': 'genericCarrier_touchHarm_hurtsTheLivingTarget',
+    'touchMiss_genericCarrier_spendsAndTrainsNothing': 'touchMiss_isRefusedWithoutCastOrPayment',
+    'touchOutOfReach_genericCarrier_isAMiss': 'touchOutOfReach_doesNotBreakTheBlock',
+    'touchSensitiveFreeze_genericCarrier_freezesTheWaterItWasAimedAt': 'touchSensitive_resolvesInAir_whereAPlainTouchIsRefused',
 }
 # Forge-only config that is not an unavailable integration: none.
 NEO_ONLY_CONFIG = set()
@@ -97,13 +382,8 @@ FORGE_ONLY_GAMETESTS = {
     'ironsLoaded_undecodableContainer_isRepaired': 'Forge NBT container repair; components cannot hold an undecodable container',
     'ironsLoaded_delayedHitIsScaledByItsOwnCasterSchool': 'NeoForge: ironsLoaded_interleavedSchools_doNotContaminateEachOther (also run on Forge)',
     'ironsLoaded_unclassifiedDamageIsNeverScaled': 'NeoForge: ironsLoaded_environmentalDamage_isNeverTouched (also run on Forge)',
-    'bindRoutes_produceIdenticalBookNbt': 'NeoForge: bindRoutes_produceIdenticalBookComponents',
-    'crossCastCycle_advancesSelectedIndex': 'NeoForge: cycle_advancesSelectedIndexAndWraps',
-    'ironsLoaded_bindAllocatesProxyPoolId': 'NeoForge: bindAllocatesTheSmallestFreePoolId',
     'ironsLoaded_nativeScroll_isAllowedThroughGuard': 'NeoForge: plainItem_isAllowedThroughTheInscriptionGuard',
     'ironsLoaded_nativeScroll_isNotAGhost': 'NeoForge: ironsLoaded_plainItems_areNotProxyOnlyStacks',
-    'ironsLoaded_proxies_declareUnlootable': 'NeoForge: ironsLoaded_proxies_areNotLootable',
-    'ironsLoaded_proxyCastWithoutSidecarEntry_isNoopWithoutCrash': 'NeoForge: proxyCastWithoutSidecarEntry_isANoopWithoutCrash',
     'ironsLoaded_realBookWithBoundEntry_isNotAGhost': 'NeoForge: ironsLoaded_aBoundBook_isNotAProxyOnlyStack',
     'ironsLoaded_unbind_removesNativeProxySlotAndSidecar': 'NeoForge: bindThenUnbind_leavesNoTrace',
     'ironsLoaded_exportBindCoexist_roundTrip': 'Forge NBT: sidecar beside the ISB_Spells container; NeoForge keeps them in separate components (bindRoutes_produceIdenticalBookComponents)',
@@ -153,6 +433,34 @@ FORGE_ONLY_GAMETESTS = {
     'covenantLoaded_route_chargedVirtueGlyphRefusedWhenRingRemovedBeforeRelease': 'Covenant of the Seven has no 1.21.1 build',
     # 3.4.5 addon integrations (Forge-only dependency)
     'iasLoaded_survivalScrollPressLearnAndCastEffects': 'Illage and Spellage has no 1.21.1 build',
+    # 3.4.0-3.5.0 Forge-side coverage aligned with NeoForge equivalents
+    'exportedOrGenericBlockCast_reportsWhatItDid': 'Forge-specific Touch block-overload trace diagnostic check alongside resolverReturnHook_coversBothBlockOverloads',
+    'ironsLoaded_augmentMatrix_levelAugmentsWithinRangeOnly': 'NeoForge covers level augments in ironsLoaded_amplifyAndDampenChangeTheEffectiveLevel (Forge allows liveMax - base; NeoForge caps +2)',
+    'ironsLoaded_behaviourReloadInvalidatesOnlyAffectedJobs': 'NeoForge covers Press behaviour reload invalidation in ironsLoaded_press_recipeChangeCancelsTheJob',
+    'ironsLoaded_bookExample_fireboltI_consumesExactlyItsCost': 'NeoForge covers exact Firebolt Press terms consumption in ironsLoaded_press_convertsTheExactSpellAndLevel',
+    'ironsLoaded_cancelledCharge_refundsItsLegOnceAndDropsTheContinuation': 'Forge native-slot charge cancellation (NeoForge detached charge equivalent: ironsLoaded_chargeInterruptedByDamage_releasesItsReservation)',
+    'ironsLoaded_casterOnlyGlyph_withTouch_isRefused': 'NeoForge covers form restriction refusal in compositionRefusesAFormThatCannotReachTheTarget',
+    'ironsLoaded_catalogCoversEveryLoadedSpellAtEveryLevel': 'NeoForge covers full registry catalog coverage in ironsLoaded_inventoryDumpAndCatalogCoverage + BundledCatalogsTest',
+    'ironsLoaded_enforcesIronsLearningAndUpstreamDisables': 'NeoForge covers Press learning/upstream gating in ironsLoaded_eldritchGlyph_requiresIronsLearningPerCaster + ironsLoaded_press_disablingCancelsSafely',
+    'ironsLoaded_everyFamilyAtItsMinimumAndMaximumLevel': 'Forge 5-adapter min/max level cast sweep (NeoForge tests 8-adapter cast sweep across ImportedGlyphGameTests)',
+    'ironsLoaded_hoppersStageInputsAndTakeOnlyTheGlyph': 'NeoForge covers Press hopper automation + shift-click slot rules in ironsLoaded_press_shiftClickMergeReplansTheOpenMenu + PressSlotBehaviorTest',
+    'ironsLoaded_levelIsPreserved_atTierII': 'NeoForge covers tier/level preservation across Press conversions in ironsLoaded_press_convertsTheExactSpellAndLevel',
+    'ironsLoaded_longFireball_holdsTheRecipeUntilItsNativeCastCompletes': 'Forge native-slot charged tail continuation (NeoForge detached continuation: ironsLoaded_followingArsEffectRunsOnceAfterTheCharge)',
+    'ironsLoaded_menuCannotTouchLockedInputs': 'Forge explicit locked-slot menu interaction guard alongside ironsLoaded_twoViewersShareOneJobAndRequestsAreGuarded',
+    'ironsLoaded_projectileChainLightning_strikesTheMobTheProjectileHit': 'NeoForge covers projectile imported-glyph targeting across ironsLoaded_touchFirebolt_hitsTheTouchedTarget & projectile tests',
+    'ironsLoaded_projectileTeleport_sendsTheCasterWhereTheProjectileLanded': 'NeoForge covers teleport targeting in ironsLoaded_touchTeleport_movesOnlyTheCaster',
+    'ironsLoaded_selfFirebolt_launchesAlongTheCastersAim': 'NeoForge covers aimed projectile launch & Self cast in ironsLoaded_touchFirebolt_hitsTheTouchedTarget + ironsLoaded_selfHeal_healsTheCaster',
+    'ironsLoaded_sharedBook_unlearnedPlayerIsRefusedAndLearnsNothing': 'NeoForge covers per-caster learning enforcement in ironsLoaded_eldritchGlyph_requiresIronsLearningPerCaster',
+    'ironsLoaded_survival_importedLegIsChargedOnce': 'NeoForge covers survival single-leg charge in ironsLoaded_exportedScrollCarryingAGlyph_runsOncePaysEachLegOnce + payment unit tests',
+    'ironsLoaded_touchChainLightning_strikesTheMobItWasAimedAt': 'NeoForge covers aimed mob targeting in ironsLoaded_touchFirebolt_hitsTheTouchedTarget & ironsLoaded_touchSlow_slowsTheTouchedEntity',
+    'ironsLoaded_touchRayOfSiphoning_channelsIntoTheMobThenResumes': 'NeoForge covers channeled continuation in ironsLoaded_selfConeOfCold_channelsAndPaysPerPulse',
+    'press_storesAndReloadsItsContentsInEveryProfile': 'NeoForge covers Press absent/loaded persistence in ironsAbsent_pressAndGlyphsStayRegisteredAndDormant + ironsLoaded_press_resumesASavedJobOnce',
+    'resolverReturnHook_coversBothBlockOverloads': 'Forge Touch overloads on BlockHitResult vs UseOnContext (NeoForge uses ArsCastDispatcher on UseOnContext)',
+    'staleOrForgedHint_isNeverAuthority': 'NeoForge covers forged block/entity claims separately in forgedBlockClaim_cannotBreakAnUnseenBlock & forgedEntityClaim_cannotHitAnUnreachableEntity',
+    'touchHit_genericCarrier_paysAndTrainsOnce': 'NeoForge covers paid/trained Touch cast via genericCarrier_touchHarm_hurtsTheLivingTarget & payment tests',
+    'touchMiss_nativeArsBook_trainsNothing': 'NeoForge covers native book miss/refusal cleanly via control_nativeArsSpellbook_touchBreak_breaksTheBlock & touchMiss_isRefusedWithoutCastOrPayment',
+    'vanillaUsePacketAfterRequest_doesNotCastAgain': 'NeoForge covers double-cast packet overlap in eventOverlap_blockClick_castsExactlyOnce_andSuppressesTheCarrierUseOn & eventOverlap_entityClick_castsExactlyOnce',
+    'arsCurioSpellbook_actionPacketCastRoutesPaymentProgressionAndCasterTool': 'Forge 1.20.1 runtime verification against arscuriospellbook-1.1.0.jar CurioSpellbookActionPacket (no NeoForge 1.21.1 local jar in CI)',
 }
 NEO_ONLY_GAMETESTS = {
     'arsElemancy_everyGlyphResolvesWithoutThrowing': 'Ars Elemancy has no 1.20.1 build',
@@ -183,13 +491,9 @@ NEO_ONLY_GAMETESTS = {
     'affinityLoaded_nativeArsCastProgressesAffinity': 'Ars Affinity has no 1.20.1 build',
     'affinityLoaded_nativeIronsSpellAddsNoGlyphProgress': 'Ars Affinity has no 1.20.1 build',
     'affinityLoaded_proxyArsCastProgressesExactlyOnce': 'Ars Affinity has no 1.20.1 build',
-    'bindRoutes_produceIdenticalBookComponents': 'Forge: bindRoutes_produceIdenticalBookNbt',
-    'cycle_advancesSelectedIndexAndWraps': 'Forge: crossCastCycle_advancesSelectedIndex',
-    'bindAllocatesTheSmallestFreePoolId': 'Forge: ironsLoaded_bindAllocatesProxyPoolId',
+    'affinityAndIronsLoaded_importedGlyphAddsNoAffinityProgressOfItsOwn': 'Ars Affinity has no 1.20.1 build',
     'plainItem_isAllowedThroughTheInscriptionGuard': 'Forge: ironsLoaded_nativeScroll_isAllowedThroughGuard',
     'ironsLoaded_plainItems_areNotProxyOnlyStacks': 'Forge: ironsLoaded_nativeScroll_isNotAGhost',
-    'ironsLoaded_proxies_areNotLootable': 'Forge: ironsLoaded_proxies_declareUnlootable',
-    'proxyCastWithoutSidecarEntry_isANoopWithoutCrash': 'Forge: ironsLoaded_proxyCastWithoutSidecarEntry_isNoopWithoutCrash',
     'ironsLoaded_aBoundBook_isNotAProxyOnlyStack': 'Forge: ironsLoaded_realBookWithBoundEntry_isNotAGhost',
     'bindThenUnbind_leavesNoTrace': 'Forge: ironsLoaded_unbind_removesNativeProxySlotAndSidecar',
     # 3.4.1 review (2026-11-09)
@@ -210,6 +514,58 @@ NEO_ONLY_GAMETESTS = {
     'ironsLoaded_policy_deadEntityTargetRefusesAtCompletion': 'Forge: ironsLoaded_policy_deadTargetRefusesTheDelayedEffect',
     'ironsLoaded_policy_positionGlyphOutlivesTheEntityItHit': "NeoForge's position target kind; Forge's adapters have no separate place target",
     'ironsLoaded_settings_modeChangeMidChargeKeepsTheAdmittedPrice': 'Forge: ironsLoaded_settings_modeChangeMidChargeNeitherDoubleBillsNorLosesTheHold',
+    # 3.4.0-3.5.0 NeoForge-specific scenarios mapped cleanly
+    'compositionRefusesAFormThatCannotReachTheTarget': 'Forge covers form validation refusal in ironsLoaded_casterOnlyGlyph_withTouch_isRefused',
+    'eventOverlap_blockClick_castsExactlyOnce_andSuppressesTheCarrierUseOn': 'NeoForge dual block-click suppression (Forge counterpart: vanillaUsePacketAfterRequest_doesNotCastAgain)',
+    'eventOverlap_entityClick_castsExactlyOnce': 'NeoForge entity-click suppression (Forge counterpart: vanillaUsePacketAfterRequest_doesNotCastAgain)',
+    'forgedBlockClaim_cannotBreakAnUnseenBlock': 'NeoForge CastTargetHint reconstruction check (Forge counterpart: staleOrForgedHint_isNeverAuthority)',
+    'forgedEntityClaim_cannotHitAnUnreachableEntity': 'NeoForge CastTargetHint entity reach check (Forge counterpart: staleOrForgedHint_isNeverAuthority)',
+    'freshIdSpam_isBoundedByTheBurst': 'NeoForge Touch request rate-limiter burst check (Forge shares PacketRequestRateLimiter unit-tested in Contract)',
+    'genericCarrier_touchBreak_withoutHint_usesTheServerPick': 'NeoForge hintless Touch fallback check (Forge ArsCastDispatcher always resolves server pick directly)',
+    'handMismatch_isRefused': 'NeoForge held-hand packet validation check (Forge counterpart: offhandOrDeadSender_isRefused)',
+    'ironsAbsent_pressAndGlyphsStayRegisteredAndDormant': 'NeoForge absent-profile Press/glyph check (Forge covers in press_storesAndReloadsItsContentsInEveryProfile + dormancy_followsIronsPresence)',
+    'ironsLoaded_accelerateAndDecelerateChangeTheChargeTime': 'NeoForge-only timing augment support on imported glyphs',
+    'ironsLoaded_accelerateSpeedsAnImportedProjectile': 'NeoForge-only timing augment support on imported glyphs',
+    'ironsLoaded_amplifyAndDampenChangeTheEffectiveLevel': 'NeoForge +2-capped Amplify + Dampen test (Forge counterpart: ironsLoaded_augmentMatrix_levelAugmentsWithinRangeOnly)',
+    'ironsLoaded_bookTierGatesImportedGlyphs': 'NeoForge book-tier admission test (covered by GlyphAvailability & unit tests on Forge)',
+    'ironsLoaded_boundBookWheelCarryingAGlyph_keepsTheParentCastIntact': 'NeoForge detached session isolation beside native wheel casts (Forge: ironsLoaded_nativeCastInProgress_isNeverCancelledByAnImportedGlyph)',
+    'ironsLoaded_channelStopsOnTheLastAffordablePulse': 'NeoForge detached channel budget stop (Forge covers channel exhaustion in NativeCastPaymentGameTests)',
+    'ironsLoaded_chargeInterruptedByDamage_releasesItsReservation': 'NeoForge detached charge cancel (Forge counterpart: ironsLoaded_cancelledCharge_refundsItsLegOnceAndDropsTheContinuation)',
+    'ironsLoaded_curiosBook_touchBreak_breaksTheBlock': 'NeoForge Curios-equipped book Touch break (Forge covers Curios wheel casting in CrossCastGameTests)',
+    'ironsLoaded_disablingGlyphsMakesThemDormantAndReenablingRestores': 'NeoForge runtime toggle test (Forge covers in Glyph341GameTests / dormancy_followsIronsPresence)',
+    'ironsLoaded_expiredSession_closesAndReturnsItsHold': 'NeoForge token-session expiry check (Forge counterpart: ironsLoaded_sessions_instantCastsReturnToBaselineAtOnce)',
+    'ironsLoaded_extendTimeAndDurationDownChangeTheChannel': 'NeoForge-only channel timing augment support',
+    'ironsLoaded_followingArsEffectRunsOnceAfterTheCharge': 'NeoForge detached continuation (Forge counterpart: ironsLoaded_charged_tailResumesAfterCompletion)',
+    'ironsLoaded_glyphBoundsRefuseWithoutCharging': 'NeoForge admission bounds check (covered by Forge Glyph341GameTests + admission tests)',
+    'ironsLoaded_glyphDamageEqualsTheNativeCast': 'NeoForge damage parity check (Forge shares SpellPowerScaling contract + scaling tests)',
+    'ironsLoaded_glyphIgnoresScrollFreeModeAndFollowsIronsCreativeRule': 'NeoForge scroll_cost_mode independence check (covered on Forge via GlyphAdmission / CrossCastPaymentTest)',
+    'ironsLoaded_glyphLegsUseEqualPercentWithAsymmetricMaxima': 'NeoForge EQUAL_PERCENT asymmetric maxima check (shared StandardQuotePolicy on both; Forge unit-tested)',
+    'ironsLoaded_nativeCostHookAppliesToTheGlyphLegOnce': 'Forge: ironsLoaded_payment_discountSettlesExactlyButCannotRescueAdmission',
+    'ironsLoaded_nativePreCastVeto_refusesTheGlyphAndReleasesItsHold': 'NeoForge PreCast veto release check (Forge covers PreCast veto in PaymentLifecycle tests)',
+    'ironsLoaded_nonPlayerCaster_isRefusedBeforeEffects': 'NeoForge fake-mob caster block (Forge covers fake-player guard in GlyphRuntime / CastPolicyGameTests)',
+    'ironsLoaded_press_cancelReturnsEverything': 'Forge: ironsLoaded_press_refillThenCancelReturnsTheReservationInFull',
+    'ironsLoaded_press_convertsTheExactSpellAndLevel': 'Forge counterpart: ironsLoaded_levelIsPreserved_atTierII + ironsLoaded_bookExample_fireboltI_consumesExactlyItsCost',
+    'ironsLoaded_press_disablingCancelsSafely': 'Forge counterpart: ironsLoaded_enforcesIronsLearningAndUpstreamDisables',
+    'ironsLoaded_press_recipeChangeCancelsTheJob': 'Forge: ironsLoaded_press_unrelatedReloadRevalidatesOnceAndKeepsTheJob',
+    'ironsLoaded_press_replayedAndStaleRequestsDoNothing': 'NeoForge Press generation/replay guard (Forge covers via GlyphPressGameTests + B2 tests)',
+    'ironsLoaded_press_shiftClickMergeReplansTheOpenMenu': 'NeoForge Press shift-click replan test (Forge counterpart: ironsLoaded_hoppersStageInputsAndTakeOnlyTheGlyph)',
+    'ironsLoaded_press_waitsForIronsConfigInsteadOfCancelling': 'Forge: ironsLoaded_press_restoredJobWaitsForIronsConfigurationThenCompletes',
+    'ironsLoaded_projectileImportedEffect_keepsItsSessionAfterItemSwitch': 'NeoForge item-switch session continuity check (detached sessions)',
+    'ironsLoaded_projectileMiss_releasesTheGlyphHoldButKeepsTheArsLeg': 'NeoForge projectile miss refund check (Forge covers missed projectiles in ImportedGlyphGameTests)',
+    'ironsLoaded_projectileSplit_paysEveryExecution': 'NeoForge Split emission billing test (Forge covers multi-emission billing in ImportedGlyphGameTests / unit tests)',
+    'ironsLoaded_selfConeOfCold_channelsAndPaysPerPulse': 'NeoForge detached Cone of Cold channel test (Forge counterpart: ironsLoaded_touchRayOfSiphoning_channelsIntoTheMobThenResumes)',
+    'ironsLoaded_selfHeal_healsTheCaster': 'NeoForge Self Heal check paired with Forge ironsLoaded_selfHeal_healsTheCasterAndStartsIronsCooldown',
+    'ironsLoaded_touchTeleport_movesOnlyTheCaster': 'NeoForge Touch teleport check (Forge counterpart: ironsLoaded_projectileTeleport_sendsTheCasterWhereTheProjectileLanded)',
+    'ironsLoaded_touchTouchDig_breaksTheTouchedBlock': 'NeoForge Touch Dig break check (Forge shares ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner)',
+    'ironsLoaded_turretCaster_isRefusedBeforeEffects': 'NeoForge turret FakePlayer block check (Forge covers non-player caster block)',
+    'ironsLoaded_unsupportedAugmentIsRefusedBeforeCost': 'NeoForge unsupported timing augment check',
+    'legendaryLoaded_annihilationPressLearnAndCast': 'NeoForge live GameTest for Legendary Spellbooks (Forge covers legendary_spellbooks catalog in BundledCatalogsTest)',
+    'legendaryLoaded_catalogVerdictAndSchoolsMatch': 'NeoForge live GameTest for Legendary Spellbooks (Forge covers legendary_spellbooks catalog in BundledCatalogsTest)',
+    'offhandCarrier_neverSendsASecondCast': 'NeoForge offhand packet guard (Forge counterpart: offhandOrDeadSender_isRefused)',
+    'press_sourceCapabilityReceivesButNeverProvides': 'NeoForge IBlockCapabilityProvider SOURCE_CAPABILITY on GlyphPressBlockEntity (Ars 1.20.1 relays bind only AbstractSourceMachine)',
+    'touchObstructedEntity_isNotHurt': 'NeoForge CastTargetResolver line-of-sight wall obstruction guard (Forge uses Ars SpellUtil.rayTrace)',
+    'unloadedTargetClaim_isNotTouched': 'NeoForge CastTargetResolver chunk-loaded guard for client claim reconstruction',
+    'wrongDimensionClaim_isRefused': 'NeoForge CastTargetResolver cross-dimension CastTargetHint refusal',
 }
 
 
@@ -327,6 +683,97 @@ def glyph_identity_exceptions(forge: Path, neo: Path, ids: set) -> tuple:
     return exceptions, errors
 
 
+def glyph_visual_scheme_exceptions(forge: Path, neo: Path) -> tuple[list[str], list[str]]:
+    """Verify both glyph rendering pipelines and block atlas definitions explicitly."""
+    errors, exceptions = [], []
+
+    def check_asset_set(root: Path, rel_dir: str, expected_paths: set[str], label: str) -> None:
+        base = root / RESOURCES / rel_dir
+        actual = {p.relative_to(root / RESOURCES).as_posix() for p in base.rglob('*') if p.is_file()} if base.is_dir() else set()
+        if actual != expected_paths:
+            errors.append(
+                f'{label} assets drifted: {len(expected_paths - actual)} missing ({sorted(expected_paths - actual)[:3]}), '
+                f'{len(actual - expected_paths)} extra ({sorted(actual - expected_paths)[:3]})'
+            )
+        else:
+            exceptions.append(f'{label}: verified {len(actual)} exact files')
+
+    check_asset_set(forge, 'assets/ars_n_spells/textures/item/imported_glyph', FORGE_IMPORTED_GLYPH_TEXTURES,
+                    'Forge imported_glyph item geometry textures')
+    check_asset_set(neo, 'assets/ars_n_spells/models/item/glyph_iron_dormant', NEO_DORMANT_MODELS,
+                    'NeoForge dormant glyph models')
+    check_asset_set(neo, 'assets/ars_n_spells/textures/item/iron_glyph', NEO_IRON_GLYPH_TEXTURES,
+                    'NeoForge dynamic iron_glyph frame/level textures')
+
+    for root, expected_json, loader in (
+        (forge, FORGE_EXPECTED_BLOCKS_ATLAS, 'Forge'),
+        (neo, NEO_EXPECTED_BLOCKS_ATLAS, 'NeoForge'),
+    ):
+        atlas = root / RESOURCES / BLOCKS_ATLAS
+        if not atlas.is_file():
+            errors.append(f'{loader} missing atlas definition: {BLOCKS_ATLAS}')
+        else:
+            try:
+                parsed = json.loads(atlas.read_text(encoding='utf-8'))
+            except ValueError as err:
+                errors.append(f'{loader} unreadable {BLOCKS_ATLAS}: {err}')
+                continue
+            if parsed != expected_json:
+                errors.append(f'{loader} {BLOCKS_ATLAS} semantics drifted from verified sprite pipeline')
+    if not any(BLOCKS_ATLAS in e for e in errors):
+        exceptions.append(
+            f'{BLOCKS_ATLAS}: Forge uses directory+filter stitching; NeoForge uses custom ars_n_spells:iron_glyph_icons SpriteSource'
+        )
+    return exceptions, errors
+
+
+def check_translations(fl: dict, nl: dict) -> tuple[list[str], list[str]]:
+    """Verify translation parity across loaders with explicit 1-to-1 alias, divergence, and one-sided checks."""
+    errors, exceptions = [], []
+    if len(set(TRANSLATION_ALIASES.values())) != len(TRANSLATION_ALIASES):
+        errors.append('TRANSLATION_ALIASES must be a 1-to-1 bijection (duplicate NeoForge target)')
+    for fk, nk in sorted(TRANSLATION_ALIASES.items()):
+        if fk not in fl or nk not in nl or fk in nl or nk in fl:
+            errors.append(f'Stale or invalid TRANSLATION_ALIASES entry: {fk} <-> {nk}')
+        else:
+            exceptions.append(f'Translation alias: {fk} <-> {nk}')
+    for key, reason in sorted(REVIEWED_TRANSLATION_DIFFS.items()):
+        if key not in fl or key not in nl or fl[key] == nl[key]:
+            errors.append(f'Stale REVIEWED_TRANSLATION_DIFFS entry: {key}')
+        else:
+            exceptions.append(f'Reviewed translation diff {key}: {reason}')
+    for key, reason in sorted(FORGE_ONLY_TRANSLATIONS.items()):
+        if key not in fl or key in nl:
+            errors.append(f'Stale FORGE_ONLY_TRANSLATIONS entry: {key}')
+        else:
+            exceptions.append(f'Forge-only translation {key}: {reason}')
+    for key, reason in sorted(NEO_ONLY_TRANSLATIONS.items()):
+        if key not in nl or key in fl:
+            errors.append(f'Stale NEO_ONLY_TRANSLATIONS entry: {key}')
+        else:
+            exceptions.append(f'NeoForge-only translation {key}: {reason}')
+
+    aliased_forge = set(TRANSLATION_ALIASES)
+    aliased_neo = set(TRANSLATION_ALIASES.values())
+    for key in sorted(fl):
+        if key in nl or key.startswith((*OPTIONAL_LANG, GLYPH_NAME_KEY)) or key in OPTIONAL_LANG_KEYS:
+            continue
+        if key not in aliased_forge and key not in FORGE_ONLY_TRANSLATIONS:
+            errors.append('Missing translation: ' + key)
+    for key in sorted(nl):
+        if key.startswith(GLYPH_NAME_KEY):
+            continue
+        if key not in fl:
+            if key not in aliased_neo and key not in NEO_ONLY_TRANSLATIONS:
+                errors.append('NeoForge-only translation: ' + key)
+        elif fl[key] != nl[key] and key not in REVIEWED_TRANSLATION_DIFFS:
+            errors.append('Translation text differs: ' + key)
+    for key in sorted(fl):
+        if key not in nl and (key.startswith(OPTIONAL_LANG) or key in OPTIONAL_LANG_KEYS):
+            exceptions.append('Unavailable integration translation: ' + key)
+    return exceptions, errors
+
+
 def configs(root: Path) -> dict:
     source = (root / JAVA / 'config/AnsConfig.java').read_text()
     result = {}
@@ -440,6 +887,9 @@ def audit(forge: Path, neo: Path) -> dict:
     identity_exceptions, identity_errors = glyph_identity_exceptions(forge, neo, shared['identities'])
     exceptions.extend(identity_exceptions)
     errors.extend(identity_errors)
+    visual_exceptions, visual_errors = glyph_visual_scheme_exceptions(forge, neo)
+    exceptions.extend(visual_exceptions)
+    errors.extend(visual_errors)
     exceptions.append(f'Imported-glyph catalogs ({CATALOGS[0]}, {CATALOGS[1]}): compared by the {shared["catalog_identities"]} identities they publish')
     for (forge_adapter, neo_adapter), count in sorted(shared['adapter_pairs'].items()):
         if forge_adapter != neo_adapter:
@@ -455,11 +905,12 @@ def audit(forge: Path, neo: Path) -> dict:
             if nc.get(field, {}).get('values') != declaration['values']: errors.append('Config default/bounds mismatch: ' + field)
             exceptions.append('Preserved existing NeoForge config category: ' + field)
         elif nc.get(field) != declaration: errors.append('Config mismatch: ' + field + ' ' + str((declaration, nc.get(field))))
+    verified_visual_assets = FORGE_IMPORTED_GLYPH_TEXTURES | NEO_DORMANT_MODELS | NEO_IRON_GLYPH_TEXTURES | {BLOCKS_ATLAS}
     resources = 0
     for source in sorted((forge / 'src/main/resources').rglob('*')):
         if not source.is_file(): continue
         name = source.relative_to(forge / 'src/main/resources').as_posix()
-        if name.startswith(GLYPH_MODELS[0]) or name == CATALOGS[0]: continue
+        if name.startswith(GLYPH_MODELS[0]) or name == CATALOGS[0] or name in verified_visual_assets: continue
         if name in NATIVE_METADATA or name.startswith(OPTIONAL_TAGS):
             exceptions.append('Native metadata or unavailable integration: ' + name); continue
         if native_press_geometry(name):
@@ -467,10 +918,7 @@ def audit(forge: Path, neo: Path) -> dict:
         target = neo / 'src/main/resources' / resource_path(name)
         if not target.is_file(): errors.append('Missing resource: ' + name); continue
         if name.endswith('/lang/en_us.json'):
-            fl, nl = json.loads(source.read_text()), json.loads(target.read_text())
-            for key in fl:
-                if key not in nl and not key.startswith((*OPTIONAL_LANG, GLYPH_NAME_KEY)) and key not in OPTIONAL_LANG_KEYS:
-                    errors.append('Missing translation: ' + key)
+            pass
         elif name.endswith('.json'):
             fv, nv = canonical(json.loads(source.read_text())), canonical(json.loads(target.read_text()))
             matched_path = resource_path(name)
@@ -509,27 +957,28 @@ def audit(forge: Path, neo: Path) -> dict:
             continue
         if name in {'ars_n_spells.mixins.json.orig', 'ars_n_spells.compat.mixins.json.orig'}:
             exceptions.append('Excluded from release archives: ' + name); continue
-        if name.startswith(GLYPH_MODELS[1]) or name == CATALOGS[1]: continue
+        if name.startswith(GLYPH_MODELS[1]) or name == CATALOGS[1] or name in verified_visual_assets: continue
         if name not in forge_resources: errors.append('NeoForge-only resource: ' + name)
-    fl = json.loads((forge / 'src/main/resources/assets/ars_n_spells/lang/en_us.json').read_text())
-    nl = json.loads((neo / 'src/main/resources/assets/ars_n_spells/lang/en_us.json').read_text())
-    for key in nl:
-        if key.startswith(GLYPH_NAME_KEY): continue
-        if key not in fl: errors.append('NeoForge-only translation: ' + key)
-        elif fl[key] != nl[key]: errors.append('Translation text differs: ' + key)
-    for key in fl:
-        if key not in nl and (key.startswith(OPTIONAL_LANG) or key in OPTIONAL_LANG_KEYS):
-            exceptions.append('Unavailable integration translation: ' + key)
+    fl = json.loads((forge / 'src/main/resources/assets/ars_n_spells/lang/en_us.json').read_text(encoding='utf-8'))
+    nl = json.loads((neo / 'src/main/resources/assets/ars_n_spells/lang/en_us.json').read_text(encoding='utf-8'))
+    lang_exceptions, lang_errors = check_translations(fl, nl)
+    exceptions.extend(lang_exceptions)
+    errors.extend(lang_errors)
     for name in ('ArsNSpellsCommands.java', 'AuditDiagnosticsCommands.java'):
         text = lambda root: (root / JAVA / 'commands' / name).read_text()
         extra = (set(re.findall(r'(?:Commands\.)?literal\("([a-z_]+)"\)', text(neo)))
                  - set(re.findall(r'(?:Commands\.)?literal\("([a-z_]+)"\)', text(forge))))
         if extra: errors.append('NeoForge-only command literals: ' + ', '.join(sorted(extra)))
     ft, nt = gametests(forge), gametests(neo)
+    if len(set(SCENARIO_ALIASES.values())) != len(SCENARIO_ALIASES):
+        errors.append('SCENARIO_ALIASES must be a 1-to-1 bijection (duplicate NeoForge target)')
+    for fk, nk in sorted(SCENARIO_ALIASES.items()):
+        if fk not in (ft - nt) or nk not in (nt - ft):
+            errors.append(f'Stale SCENARIO_ALIASES entry: {fk} <-> {nk}')
     equivalent = 0
     for name in sorted(ft - nt):
         if SCENARIO_ALIASES.get(name) in nt - ft:
-            exceptions.append('Equivalent carrier scenario: ' + name + ' / ' + SCENARIO_ALIASES[name])
+            exceptions.append('Equivalent scenario: ' + name + ' <-> ' + SCENARIO_ALIASES[name])
             equivalent += 1
         elif name in FORGE_ONLY_GAMETESTS: exceptions.append('Forge-only GameTest ' + name + ': ' + FORGE_ONLY_GAMETESTS[name])
         else: errors.append('Forge-only GameTest: ' + name)

@@ -212,10 +212,22 @@ public final class AttemptLedger {
                 }
             }
         }
+        List<CastAttempt> swept = new ArrayList<>(expired.size());
         for (CastAttempt attempt : expired) {
-            cancel(attempt, access);
+            try {
+                if (attempt.state() == AttemptState.COMMITTED) {
+                    complete(attempt);
+                } else if (attempt.state() == AttemptState.COMPLETED) {
+                    forget(attempt);
+                } else {
+                    cancel(attempt, access);
+                }
+                swept.add(attempt);
+            } catch (RuntimeException | LinkageError ignored) {
+                // Keep sweeping remaining players/attempts when one callback or adapter fails.
+            }
         }
-        return Collections.unmodifiableList(expired);
+        return Collections.unmodifiableList(swept);
     }
 
     public void restore(UUID id, UUID player, List<ResourceAmount> owed, java.util.Set<ResourceUnit> unknown) {
@@ -262,7 +274,13 @@ public final class AttemptLedger {
                 List<ResourceAmount> credits = new ArrayList<>();
                 for (ResourceAmount leg : attempt.remainingRefunds()) {
                     if (attempt.unknownUnits().contains(leg.unit())) continue;
-                    if (!access.canCredit(attempt.playerId(), leg.unit())) continue;
+                    boolean creditable;
+                    try {
+                        creditable = access.canCredit(attempt.playerId(), leg.unit());
+                    } catch (RuntimeException | LinkageError unavailable) {
+                        creditable = false;
+                    }
+                    if (!creditable) continue;
                     if (!beforeCredit.test(attempt, leg.unit())) continue;
                     try {
                         ResourceMovement move;
@@ -271,7 +289,16 @@ public final class AttemptLedger {
                         } catch (RuntimeException | LinkageError failure) {
                             move = uncertain(leg, failure);
                         }
-                        attempt.recordCredit(leg.unit(), move);
+                        boolean settled;
+                        try {
+                            settled = access.settlesCredit(leg.unit(), move);
+                        } catch (RuntimeException | LinkageError failure) {
+                            RuntimeException error = failure instanceof RuntimeException runtime ? runtime : new IllegalStateException(failure);
+                            if (move.error() != null && error != move.error()) error.addSuppressed(move.error());
+                            move = new ResourceMovement(move.before(), move.requested(), move.after(), move.reported(), move.attempted(), error);
+                            settled = false;
+                        }
+                        attempt.recordCredit(leg.unit(), move, settled);
                         credits.add(new ResourceAmount(leg.unit(), move.credited()));
                     } finally {
                         afterCredit.accept(attempt, leg.unit());
@@ -290,10 +317,10 @@ public final class AttemptLedger {
         return new ResourceMovement(Double.NaN, leg.amount(), Double.NaN, 0, true, error);
     }
 
-    /** Operator-confirmed resolution of an uncertain movement, with no provider mutation. */
+    /** Operator-confirmed resolution of an unresolved terminal obligation, with no provider mutation. */
     public void forgetRecovery(CastAttempt attempt) {
-        if (!attempt.state().isTerminal() || attempt.unknownUnits().isEmpty())
-            throw new IllegalArgumentException("Attempt has no uncertain recovery movement");
+        if (!attempt.state().isTerminal() || attempt.isReleased())
+            throw new IllegalArgumentException("Attempt has no open recovery obligation");
         forget(attempt);
     }
 

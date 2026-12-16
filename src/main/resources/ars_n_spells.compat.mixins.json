@@ -24,8 +24,10 @@
     "sanctified.MixinCovenantSpellEvents",
     "sanctified.MixinCovenantAuraReceipt",
     "gametest.MixinCastProbe",
+    "ars.MixinCurioSpellbookActionPacket",
     "gametest.MixinIllageSpillageDevDist",
-    "gametest.MixinDarkerMagicArmorDevDist"
+    "gametest.MixinDarkerMagicArmorDevDist",
+    "gametest.MixinCurioBookSyncPacketDevDist"
   ],
   "client": [
     "ars.MixinItemButtonIngredientTooltip",

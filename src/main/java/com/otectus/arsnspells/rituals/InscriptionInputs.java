@@ -84,7 +84,11 @@ public final class InscriptionInputs {
     }
 
     public static boolean isInscribed(ItemStack stack) {
-        if (stack.hasTag() && CrossCastNbt.hasCrossModSpells(stack.getTag())) return true;
+        if (stack.hasTag()
+            && (CrossCastNbt.hasCrossModSpells(stack.getTag())
+                || CrossCastNbt.hasUnsupportedFormat(stack.getTag()))) {
+            return true;
+        }
         // 3.4.1 review UNBIND-01: a book left holding an ANS proxy whose sidecar entry was lost is
         // still ANS-inscribed, so Spell Uninscription can repair it. Gated + FQN: Iron's only.
         return com.otectus.arsnspells.compat.IronsCompat.isLoaded() && stack.hasTag()

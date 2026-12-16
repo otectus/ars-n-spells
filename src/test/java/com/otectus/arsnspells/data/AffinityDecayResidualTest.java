@@ -118,4 +118,40 @@ class AffinityDecayResidualTest {
         assertEquals(1, decay.accrue(TYPE, 0.1),
             "the first school's 0.9 remainder must be unaffected by the other school");
     }
+
+    @Test
+    void multipleShortSessionsAccumulateToSameOnlineIntervalAndProrateConfigChanges() {
+        DecayAccumulator session1 = new DecayAccumulator();
+        for (int t = 0; t < 40; t++) {
+            assertEquals(0, session1.advanceDecayTicks(120));
+        }
+        assertEquals(40, session1.getDecayTicks());
+
+        // Simulated relog: persisted decayTicks restores cleanly and offline time does not advance it.
+        DecayAccumulator session2 = new DecayAccumulator();
+        session2.setDecayTicks(session1.getDecayTicks());
+        for (int t = 0; t < 40; t++) {
+            assertEquals(0, session2.advanceDecayTicks(120));
+        }
+        assertEquals(80, session2.getDecayTicks());
+
+        // Third short session completes the 120-tick online interval.
+        DecayAccumulator session3 = new DecayAccumulator();
+        session3.setDecayTicks(session2.getDecayTicks());
+        for (int t = 0; t < 39; t++) {
+            assertEquals(0, session3.advanceDecayTicks(120));
+        }
+        assertEquals(120, session3.advanceDecayTicks(120));
+        assertEquals(0, session3.getDecayTicks());
+
+        // Interval shortened mid-progress: fires on next tick and reports actual accumulated ticks.
+        session3.setDecayTicks(90);
+        assertEquals(91, session3.advanceDecayTicks(60));
+        assertEquals(0, session3.getDecayTicks());
+
+        // Disabled interval leaves accumulated ticks untouched.
+        session3.setDecayTicks(25);
+        assertEquals(0, session3.advanceDecayTicks(0));
+        assertEquals(25, session3.getDecayTicks());
+    }
 }

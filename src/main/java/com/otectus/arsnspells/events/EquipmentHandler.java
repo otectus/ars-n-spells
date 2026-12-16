@@ -173,29 +173,21 @@ public class EquipmentHandler {
             // attribute is not a bonus but the ceiling every mana write is clamped to, so
             // leaving it below Ars's real max does not withhold a bonus — it deletes mana
             // the player already has. See EquipmentIntegration.syncIronsMaxToArs.
-            if (!AnsConfig.respectArmorBonuses.get() && !mode.isHybrid()) {
+            if (!AnsConfig.respectArmorBonuses.get() && !mode.isHybrid() && !mode.isArsPrimary()) {
                 EquipmentIntegration.clearArsBonusesFromIrons(player);
                 return;
             }
 
             if (mode.isArsPrimary() || mode.isHybrid()) {
-                // One ceiling for the shared pool: drive Iron's MAX_MANA to cover Ars's real
-                // max (base + glyph bonus + book tier + perks), which is what the Ars side
-                // reports and what the player sees. HYBRID previously received only the
-                // gear-derived slice, so a spell book or glyph bonus raised the displayed
-                // pool without raising the ceiling that governs writes — and Iron's clamps
-                // every write down to that ceiling, so the surplus vanished on the next cast.
                 float arsMax = EquipmentIntegration.arsRealMaxMana(player);
                 EquipmentIntegration.syncIronsMaxToArs(player, arsMax);
-                if (mode.isHybrid()) {
-                    if (AnsConfig.respectArmorBonuses.get()) {
-                        // Ars's real max already includes its gear bonuses, so only the regen
-                        // half of applyArsBonusesToIrons is still wanted here.
-                        EquipmentIntegration.applyArsRegenBonusToIrons(
-                            player, AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get());
-                    } else {
-                        EquipmentIntegration.clearArsRegenBonusFromIrons(player);
-                    }
+                if (mode.isHybrid() && AnsConfig.respectArmorBonuses.get()) {
+                    // Ars's real max already includes its gear bonuses, so only the regen
+                    // half of applyArsBonusesToIrons is still wanted here.
+                    EquipmentIntegration.applyArsRegenBonusToIrons(
+                        player, AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get());
+                } else {
+                    EquipmentIntegration.clearArsRegenBonusFromIrons(player);
                 }
                 logDebug("Synced Iron's max mana to Ars max for {} (mode {}): arsMax={}",
                     player.getName().getString(), mode, arsMax);

@@ -41,4 +41,40 @@ class SettingsReloadQueueTest {
         queue.stop(first);
         assertTrue(queue.poll(next));
     }
+
+    @Test
+    void failedRefreshRetriesBoundlyAndRecoversOnSubsequentEditOrConcurrentEdit() {
+        SettingsReloadQueue<Object> queue = new SettingsReloadQueue<>();
+        Object server = new Object();
+        queue.start(server);
+
+        queue.request(server);
+        for (int i = 0; i < SettingsReloadQueue.MAX_RETRIES; i++) {
+            long token = queue.claim(server);
+            assertTrue(token > 0L, "failed generation remains claimable up to retry limit");
+            queue.fail(server, token);
+        }
+        assertEquals(0L, queue.claim(server), "retries stop once MAX_RETRIES exhausted on failing generation");
+
+        // A valid subsequent edit advances generation and clears the failure lockout.
+        queue.request(server);
+        long recovered = queue.claim(server);
+        assertTrue(recovered > 0L, "new edit must recover cleanly");
+        // Another edit arriving while refresh is in flight must not be lost on completion.
+        queue.request(server);
+        queue.complete(server, recovered);
+        long concurrentToken = queue.claim(server);
+        assertTrue(concurrentToken > recovered, "concurrent edit during refresh stays pending");
+        queue.complete(server, concurrentToken);
+        assertEquals(0L, queue.claim(server));
+
+        // Stopping mid-flight ignores late fail/complete calls.
+        queue.request(server);
+        long inFlight = queue.claim(server);
+        assertTrue(inFlight > 0L);
+        queue.stop(server);
+        queue.complete(server, inFlight);
+        queue.fail(server, inFlight);
+        assertEquals(0L, queue.claim(server));
+    }
 }

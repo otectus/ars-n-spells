@@ -57,7 +57,9 @@ public final class InscriptionClassifier {
         }
 
         boolean ironsScroll = IronsBookBindingUtil.isIronsScroll(stack);
-        boolean carriesAns = CrossCastNbt.hasCrossModSpells(stack.getTag());
+        boolean carriesAns = stack.hasTag()
+            && (CrossCastNbt.hasCrossModSpells(stack.getTag())
+                || CrossCastNbt.hasUnsupportedFormat(stack.getTag()));
 
         if (ironsScroll) {
             // The carrier the loom itself produces is a scroll with an ANS payload and an

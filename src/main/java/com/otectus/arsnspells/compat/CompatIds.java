@@ -29,5 +29,8 @@ public final class CompatIds {
      */
     public static final String ARS_ELEMANCY = "ars_elemancy";
 
+    /** Ars Curio Spellbook mod id (Forge 1.20.1 and NeoForge 1.21.1). */
+    public static final String ARS_CURIO_SPELLBOOK = "ars_curio_spellbook";
+
     private CompatIds() {}
 }

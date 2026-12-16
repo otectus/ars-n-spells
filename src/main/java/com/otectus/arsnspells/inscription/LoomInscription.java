@@ -113,7 +113,7 @@ public final class LoomInscription {
             failure = REASON_OUTPUT_OCCUPIED;
         } else if (!IronsCompat.isLoaded()) {
             failure = REASON_IRONS_MISSING;
-        } else if (!isTarget(target)) {
+        } else if (!isSupportedLoomTarget(target)) {
             failure = REASON_INVALID_TARGET;
         } else if (!isSource(source)) {
             failure = REASON_NO_ARS_SPELL;
@@ -128,7 +128,51 @@ public final class LoomInscription {
                 InscriptionClassifier.classify(target), 0, 0, "blacklisted glyphs");
         }
         ItemStack planned = convert ? InscriptionClassifier.blankedSingleCopy(target) : target;
+        if (convert && (planned.isEmpty() || !InscriptionClassifier.isNativelyEmpty(planned)
+                || CrossCastNbt.hasCrossModSpells(planned.getTag()))) {
+            return new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, REASON_INVALID_TARGET);
+        }
         return InscriptionPlanner.plan(new StackInscriptionView(source, planned));
+    }
+
+    private static boolean isSupportedLoomTarget(ItemStack target) {
+        if (!isTarget(target)) {
+            return false;
+        }
+        CompoundTag tag = target.getTag();
+        if (CrossCastNbt.hasUnsupportedFormat(tag)) {
+            return false;
+        }
+        ScrollKind kind = ScrollKind.classify(target);
+        if (kind == ScrollKind.ANS_BLANK) {
+            boolean hasAns = tag != null && CrossCastNbt.hasCrossModSpells(tag);
+            boolean hasNative = IronsCompat.isLoaded()
+                && com.otectus.arsnspells.spell.irons.IronsScrollFactory.hasNativeContainer(target);
+            return !hasAns && !hasNative;
+        }
+        if (!IronsBookBindingUtil.isIronsScroll(target)) {
+            return false;
+        }
+        boolean hasAns = tag != null && CrossCastNbt.hasCrossModSpells(tag);
+        boolean hasNative = IronsCompat.isLoaded()
+            && com.otectus.arsnspells.spell.irons.IronsScrollFactory.hasNativeContainer(target);
+        boolean readableNative = hasNative
+            && com.otectus.arsnspells.spell.irons.IronsScrollFactory.hasReadableContainer(target);
+        if (hasNative && !readableNative) {
+            return false;
+        }
+        if (hasAns) {
+            if (!com.otectus.arsnspells.spell.irons.IronsScrollFactory.isNativeContainerEmpty(target)) {
+                return false;
+            }
+            return kind == ScrollKind.ANS_CARRIER;
+        }
+        if (hasNative) {
+            return kind != ScrollKind.INVALID;
+        }
+        // Bare irons_spellbooks:scroll with no native container and no ANS sidecar/schema.
+        return CrossCastNbt.schemaVersion(tag) == 0;
     }
 
     /** Shared menu/automation/server predicates. Filled targets require explicit conversion. */
@@ -288,7 +332,7 @@ public final class LoomInscription {
         }
         ItemStack carrier = ArsSpellExportUtil.createIronsScrollCarrier(
             spell.get(), name, nature, iconSymbol, SpellSchoolChoice.normalize(school));
-        if (carrier.isEmpty()) {
+        if (carrier.isEmpty() || ScrollKind.classify(carrier) != ScrollKind.ANS_CARRIER) {
             return REASON_CARRIER_FAILED;
         }
         carrier.setCount(outcome.transformedTargets());

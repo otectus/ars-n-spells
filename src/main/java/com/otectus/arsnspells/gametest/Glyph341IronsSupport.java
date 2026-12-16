@@ -187,4 +187,101 @@ final class Glyph341IronsSupport {
     static void clearCooldowns(ServerPlayer player) {
         IronsGlyphTestSupport.clearCooldowns(player);
     }
+
+    /** A fresh, uninitialized Iron's UniqueSpellBook carrying at least one locked innate spell. */
+    static ItemStack uniqueSpellBook() {
+        for (var item : net.minecraftforge.registries.ForgeRegistries.ITEMS) {
+            if (item instanceof io.redspace.ironsspellbooks.item.UniqueSpellBook unique) {
+                ItemStack probe = new ItemStack(unique);
+                unique.initializeSpellContainer(probe);
+                if (!lockedNativeSpells(probe).isEmpty()) {
+                    return new ItemStack(unique);
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** A fresh Iron's non-unique SpellBook initialized with its default capacity and zero spells. */
+    static ItemStack freshEmptySpellBook() {
+        var preferred = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+            new ResourceLocation("irons_spellbooks", "netherite_spell_book"));
+        if (preferred instanceof io.redspace.ironsspellbooks.item.SpellBook sb
+                && !(sb instanceof io.redspace.ironsspellbooks.item.UniqueSpellBook)) {
+            ItemStack stack = new ItemStack(sb);
+            sb.initializeSpellContainer(stack);
+            return stack;
+        }
+        for (var item : net.minecraftforge.registries.ForgeRegistries.ITEMS) {
+            if (item instanceof io.redspace.ironsspellbooks.item.SpellBook sb
+                    && !(sb instanceof io.redspace.ironsspellbooks.item.UniqueSpellBook)
+                    && sb.getMaxSpellSlots() > 0) {
+                ItemStack stack = new ItemStack(sb);
+                sb.initializeSpellContainer(stack);
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Non-proxy locked spells in slot order as "id@level#locked". */
+    static List<String> lockedNativeSpells(ItemStack book) {
+        List<String> out = new ArrayList<>();
+        if (!ISpellContainer.isSpellContainer(book)) return out;
+        for (SpellSlot slot : ISpellContainer.get(book).getActiveSpells()) {
+            String id = slot.getSpell().getSpellId();
+            if (!com.otectus.arsnspells.spell.CrossCastNbt.isArsCrossProxyId(id) && slot.isLocked()) {
+                out.add(id + "@" + slot.getLevel() + "#locked");
+            }
+        }
+        return out;
+    }
+
+    /** Marks the native proxy slot for {@code poolId} as locked ({@code canRemove() == false}). */
+    static boolean lockProxySlot(ItemStack book, int poolId) {
+        AbstractSpell proxy = com.otectus.arsnspells.spell.irons.ArsCrossProxyRegistry.get(poolId);
+        if (proxy == null || !ISpellContainer.isSpellContainer(book)) return false;
+        ISpellContainer container = ISpellContainer.get(book);
+        int index = container.getIndexForSpell(proxy);
+        if (index < 0) return false;
+        int level = container.getSpellAtIndex(index).getLevel();
+        ISpellContainerMutable mutable = container.mutableCopy();
+        mutable.removeSpellAtIndex(index);
+        boolean ok = mutable.addSpellAtIndex(proxy, level, index, true);
+        if (ok) ISpellContainer.set(book, mutable.toImmutable());
+        return ok;
+    }
+
+    /** Adds a duplicate native proxy slot for {@code poolId} into grown capacity (corrupted container fixture). */
+    static boolean addDuplicateProxySlot(ItemStack book, int poolId) {
+        AbstractSpell proxy = com.otectus.arsnspells.spell.irons.ArsCrossProxyRegistry.get(poolId);
+        if (proxy == null || !ISpellContainer.isSpellContainer(book)) return false;
+        ISpellContainer existing = ISpellContainer.get(book);
+        SpellSlot[] before = existing.getAllSpells();
+        SpellSlot[] grown = java.util.Arrays.copyOf(before, before.length + 1);
+        grown[before.length] = SpellSlot.of(new io.redspace.ironsspellbooks.api.spells.SpellData(proxy, 1, false), before.length);
+        ISpellContainer.set(book, new io.redspace.ironsspellbooks.capabilities.magic.SpellContainer(
+            grown.length, existing.isSpellWheel(), existing.mustEquip(), existing.isImproved(), grown));
+        return true;
+    }
+
+    /** Index in {@code getActiveSpells()} (Iron's SpellSelection wheel index) for {@code poolId}, or -1. */
+    static int wheelIndex(ItemStack book, int poolId) {
+        if (!ISpellContainer.isSpellContainer(book)) return -1;
+        String wanted = com.otectus.arsnspells.spell.irons.ArsCrossProxyRegistry.spellId(poolId).toString();
+        List<SpellSlot> active = ISpellContainer.get(book).getActiveSpells();
+        for (int i = 0; i < active.size(); i++) {
+            SpellSlot slot = active.get(i);
+            if (slot.getSpell() != null && wanted.equals(slot.getSpell().getSpellId())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Returns the refusal translation key from selective Inscription Table extraction preview, or null. */
+    static String tableExtractionPreviewKey(ItemStack book, int index) {
+        var preview = com.otectus.arsnspells.spell.irons.IronsTableExtraction.preview(book, index);
+        return preview == null ? null : preview.refusalKey();
+    }
 }

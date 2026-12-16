@@ -92,6 +92,12 @@ public final class CrossCastNbt {
     /** Current schema version written by this build. */
     public static final int SCHEMA_VERSION = 1;
     public static final String TAG_NATIVE_BASE_CAPACITY = "arsnspells:native_base_capacity";
+    public static final String TAG_ANS_ADDED_CAPACITY = "arsnspells:ans_added_capacity";
+
+    /** True when {@code stackTag} carries a future ANS schema or malformed cross-spell data. */
+    public static boolean hasUnsupportedFormat(CompoundTag stackTag) {
+        return schemaVersion(stackTag) > SCHEMA_VERSION || hasUndecodableCrossSpells(stackTag);
+    }
 
     /** Schema version of {@code stackTag}; 0 for items written before stamping existed. */
     public static int schemaVersion(CompoundTag stackTag) {
@@ -143,13 +149,23 @@ public final class CrossCastNbt {
     /**
      * Append an inscription entry to {@code stackTag}'s cross-spell list,
      * creating the list if necessary. Mutates {@code stackTag} in place.
+     *
+     * @return {@code true} only when the entry was validated and written
      */
-    public static void addCrossModSpellToTag(CompoundTag stackTag,
-                                             ResourceLocation spellId,
-                                             int spellLevel,
-                                             CrossSpellType type,
-                                             CompoundTag arsSpellTag) {
-        if (schemaVersion(stackTag) > SCHEMA_VERSION) return;
+    public static boolean addCrossModSpellToTag(CompoundTag stackTag,
+                                                ResourceLocation spellId,
+                                                int spellLevel,
+                                                CrossSpellType type,
+                                                CompoundTag arsSpellTag) {
+        if (stackTag == null || type == null || hasUnsupportedFormat(stackTag)) {
+            return false;
+        }
+        if (type == CrossSpellType.ARS_NOUVEAU && (arsSpellTag == null || arsSpellTag.isEmpty())) {
+            return false;
+        }
+        if (type == CrossSpellType.IRONS_SPELLBOOKS && (spellId == null || spellLevel <= 0)) {
+            return false;
+        }
         ListTag spellList;
         if (stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) {
             spellList = stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND);
@@ -162,9 +178,7 @@ public final class CrossCastNbt {
             spellData.putString(TAG_SPELL_ID, spellId.toString());
         }
         spellData.putInt(TAG_SPELL_LEVEL, spellLevel);
-        if (type != null) {
-            spellData.putString(TAG_SPELL_TYPE, type.name());
-        }
+        spellData.putString(TAG_SPELL_TYPE, type.name());
         if (arsSpellTag != null) {
             spellData.put(TAG_ARS_SPELL, arsSpellTag.copy());
         }
@@ -172,6 +186,7 @@ public final class CrossCastNbt {
         spellList.add(spellData);
         stackTag.put(TAG_CROSS_MOD_SPELLS, spellList);
         stampSchemaVersion(stackTag);
+        return true;
     }
 
     /**
@@ -300,7 +315,14 @@ public final class CrossCastNbt {
      * distinct id.
      */
     public static int allocateProxyPoolId(CompoundTag stackTag, int maxPool) {
+        return allocateProxyPoolId(stackTag, maxPool, java.util.Set.of());
+    }
+
+    public static int allocateProxyPoolId(CompoundTag stackTag, int maxPool, Set<Integer> additionalUsed) {
         Set<Integer> used = usedProxyPoolIds(stackTag);
+        if (additionalUsed != null) {
+            used.addAll(additionalUsed);
+        }
         for (int k = 1; k <= maxPool; k++) {
             if (!used.contains(k)) {
                 return k;
@@ -414,5 +436,17 @@ public final class CrossCastNbt {
         if (stackTag == null) return false;
         if (!stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) return false;
         return !stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND).isEmpty();
+    }
+
+    /**
+     * True when {@code stackTag} carries {@link #TAG_CROSS_MOD_SPELLS} in an unsupported NBT shape
+     * (anything other than a list of compounds). Used so uninscription refuses unreadable sidecars
+     * rather than discarding data it cannot parse.
+     */
+    public static boolean hasUndecodableCrossSpells(CompoundTag stackTag) {
+        if (stackTag == null || !stackTag.contains(TAG_CROSS_MOD_SPELLS)) return false;
+        Tag raw = stackTag.get(TAG_CROSS_MOD_SPELLS);
+        if (!(raw instanceof ListTag list)) return true;
+        return !list.isEmpty() && list.getElementType() != Tag.TAG_COMPOUND;
     }
 }

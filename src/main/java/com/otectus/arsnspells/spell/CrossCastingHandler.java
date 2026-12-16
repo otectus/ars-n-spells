@@ -214,17 +214,17 @@ public class CrossCastingHandler {
                 // A generic carrier is held, so it is both the sidecar owner and the casting tool.
                 castOk = castArsSpell(player, item, item, hand, spellData, attemptId,
                     InteractionOrigin.ITEM_USE, hint).resolved();
-                break;
+                if (castOk) {
+                    com.otectus.arsnspells.util.AdvancementUtil.grant(player, "first_cross_cast");
+                }
+                return castOk;
             case IRONS_SPELLBOOKS:
-                castOk = castIronsSpell(player, item, spellData, attemptId);
-                break;
+                // Iron's cross-casts grant first_cross_cast in IronsCastLifecycle.startEffect
+                // once a cast (instant, charged, or channelled) actually reaches its effect.
+                return castIronsSpell(player, item, spellData, attemptId);
             default:
                 return false;
         }
-        if (castOk) {
-            com.otectus.arsnspells.util.AdvancementUtil.grant(player, "first_cross_cast");
-        }
-        return castOk;
     }
 
     private static int peekSelectedIndex(ItemStack stack) {
@@ -409,7 +409,8 @@ public class CrossCastingHandler {
         boolean accepted = false;
         try {
             accepted = spell.attemptInitiateCast(item, castLevel, player.level(), player, source, true, CROSS_CAST_SLOT);
-            return accepted;
+            return accepted && !(player instanceof ServerPlayer sp
+                && com.otectus.arsnspells.casting.IronsCastLifecycle.aborted(sp));
         } finally {
             CrossCastContext.clear(player);
         }
@@ -502,20 +503,24 @@ public class CrossCastingHandler {
     /**
      * Add a cross-mod spell to an item
      */
-    public static void addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
+    public static boolean addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
         CrossSpellType type) {
-        addCrossModSpell(stack, spellId, spellLevel, type, null);
+        return addCrossModSpell(stack, spellId, spellLevel, type, null);
     }
 
     /**
      * Add a cross-mod Ars spell to an item using serialized spell NBT
      */
-    public static void addCrossModSpell(ItemStack stack, Spell spell) {
-        if (spell == null) {
-            return;
+    public static boolean addCrossModSpell(ItemStack stack, Spell spell) {
+        if (spell == null || stack == null || stack.isEmpty()) {
+            return false;
         }
-        addCrossModSpell(stack, new ResourceLocation("ars_nouveau", "spell"), 1,
-            CrossSpellType.ARS_NOUVEAU, spell.serialize());
+        CompoundTag serialized = spell.serialize();
+        if (serialized == null || serialized.isEmpty()) {
+            return false;
+        }
+        return addCrossModSpell(stack, new ResourceLocation("ars_nouveau", "spell"), 1,
+            CrossSpellType.ARS_NOUVEAU, serialized);
     }
 
     /**
@@ -523,9 +528,21 @@ public class CrossCastingHandler {
      * Delegates to {@link CrossCastNbt} so the on-disk shape stays in sync
      * with the uninscribe path and the round-trip test.
      */
-    public static void addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
+    public static boolean addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
         CrossSpellType type, CompoundTag arsSpellTag) {
-        CrossCastNbt.addCrossModSpellToTag(stack.getOrCreateTag(), spellId, spellLevel, type, arsSpellTag);
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        CompoundTag existingTag = stack.getTag();
+        if (CrossCastNbt.hasUnsupportedFormat(existingTag)) {
+            return false;
+        }
+        CompoundTag copy = existingTag == null ? new CompoundTag() : existingTag.copy();
+        if (!CrossCastNbt.addCrossModSpellToTag(copy, spellId, spellLevel, type, arsSpellTag)) {
+            return false;
+        }
+        stack.setTag(copy);
+        return true;
     }
 
     /**

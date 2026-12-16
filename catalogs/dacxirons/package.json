@@ -1,0 +1,17 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Dungeons And Combat x Iron's Spells (dacxirons) v1.5.4: 13 supported, 0 dormant, 0 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_dacxirons",
+ "mod_version": "3.4.9",
+ "name": "dacxirons",
+ "namespaces": [
+  "dacxirons"
+ ],
+ "strict": true,
+ "verified_mod_versions": [
+  "1.5.4"
+ ],
+ "when_mod_loaded": "dacxirons"
+}

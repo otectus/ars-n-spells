@@ -286,9 +286,12 @@ public final class IronsBookBindingUtil {
         if (containsEquivalentArsSpell(book, arsTag, storedSchool)) {
             return AppendResult.DUPLICATE;
         }
+        java.util.Set<Integer> reservedPoolIds = (IronsCompat.isLoaded() && isIronsSpellBook(book))
+            ? com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(book)
+            : java.util.Set.of();
         CompoundTag bookTag = book.getOrCreateTag();
         int ceiling = effectiveProxyCeiling(maxCap);
-        int poolId = CrossCastNbt.allocateProxyPoolId(bookTag, ceiling);
+        int poolId = CrossCastNbt.allocateProxyPoolId(bookTag, ceiling, reservedPoolIds);
         if (poolId == CrossCastNbt.NO_PROXY_POOL_ID) {
             return AppendResult.BOOK_FULL;
         }
@@ -358,40 +361,103 @@ public final class IronsBookBindingUtil {
      *
      * @return the number of native proxy slots removed
      */
-    public static int removeAllArsEntries(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.hasTag()) {
-            return 0;
+    /** Outcome of a full ANS teardown against an inscribed stack. */
+    public enum TeardownStatus {
+        REMOVED,
+        NOTHING_TO_REMOVE,
+        FUTURE_SCHEMA,
+        UNREADABLE_DATA,
+        UNREADABLE_CONTAINER,
+        LOCKED_PROXY,
+        FAILED
+    }
+
+    /** Result of {@link #teardownArsEntries(ItemStack)} indicating status and removed proxy slots. */
+    public record TeardownResult(TeardownStatus status, int proxiesRemoved) {
+        public boolean ok() {
+            return status == TeardownStatus.REMOVED || status == TeardownStatus.NOTHING_TO_REMOVE;
+        }
+    }
+
+    /**
+     * Atomically remove every ANS-owned artifact (duplicate/orphan proxy slots, sidecar entries,
+     * export marker, schema stamp, and ANS-added capacity) on a copy, refusing and preserving the
+     * original item whenever any part cannot be verified or removed cleanly.
+     */
+    public static TeardownResult teardownArsEntries(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return new TeardownResult(TeardownStatus.NOTHING_TO_REMOVE, 0);
         }
         CompoundTag tag = stack.getTag();
-        if (tag == null) {
-            return 0;
+        boolean hasTagData = tag != null && (CrossCastNbt.hasCrossModSpells(tag)
+            || CrossCastNbt.hasUnsupportedFormat(tag)
+            || tag.contains(CrossCastNbt.TAG_SCHEMA_VERSION)
+            || tag.contains(ArsSpellExportUtil.TAG_EXPORT_MODE)
+            || tag.contains(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY)
+            || tag.contains(CrossCastNbt.TAG_ANS_ADDED_CAPACITY));
+        ResourceLocation itemKey = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        boolean ironsOwnedItem = itemKey != null && IronsCompat.MODID.equals(itemKey.getNamespace());
+        boolean isScrollCarrier = tag != null
+            && ArsSpellExportUtil.EXPORT_MODE_SCROLL_CARRIER.equals(tag.getString(ArsSpellExportUtil.TAG_EXPORT_MODE));
+        boolean managesNativeContainer = IronsCompat.isLoaded() && (isIronsSpellBook(stack)
+            || ironsOwnedItem
+            || isScrollCarrier
+            || (tag != null && !CrossCastNbt.usedProxyPoolIds(tag).isEmpty()));
+        if (managesNativeContainer
+                && com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.hasUnreadableContainer(stack)) {
+            return new TeardownResult(TeardownStatus.UNREADABLE_CONTAINER, 0);
         }
+        boolean hasProxyInContainer = managesNativeContainer
+            && !com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(stack).isEmpty();
+        if (!hasTagData && !hasProxyInContainer) {
+            return new TeardownResult(TeardownStatus.NOTHING_TO_REMOVE, 0);
+        }
+        if (tag != null && CrossCastNbt.schemaVersion(tag) > CrossCastNbt.SCHEMA_VERSION) {
+            return new TeardownResult(TeardownStatus.FUTURE_SCHEMA, 0);
+        }
+        if (tag != null && CrossCastNbt.hasUndecodableCrossSpells(tag)) {
+            return new TeardownResult(TeardownStatus.UNREADABLE_DATA, 0);
+        }
+        if (managesNativeContainer
+                && com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.hasLockedProxySlot(stack)) {
+            return new TeardownResult(TeardownStatus.LOCKED_PROXY, 0);
+        }
+
+        ItemStack working = stack.copy();
         int removed = 0;
-        if (IronsCompat.isLoaded()) {
-            // 3.4.1 review UNBIND-01: the sidecar's ids, and any orphan ANS proxy whose entry was lost.
-            java.util.Set<Integer> poolIds = new java.util.TreeSet<>(CrossCastNbt.usedProxyPoolIds(tag));
-            poolIds.addAll(com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(stack));
-            for (int poolId : poolIds) {
-                if (com.otectus.arsnspells.spell.irons.IronsProxySlotWriter
-                        .removeProxySlot(stack, poolId)) {
-                    removed++;
-                }
+        if (managesNativeContainer) {
+            int result = com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.removeAllArsProxySlots(working);
+            if (result < 0 || !com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(working).isEmpty()) {
+                return new TeardownResult(TeardownStatus.FAILED, 0);
+            }
+            removed = result;
+            if (removed > 0 || (working.hasTag() && (working.getTag().contains(CrossCastNbt.TAG_ANS_ADDED_CAPACITY)
+                    || working.getTag().contains(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY)))) {
+                int reclaim = (working.hasTag() && working.getTag().contains(CrossCastNbt.TAG_ANS_ADDED_CAPACITY))
+                    ? Integer.MAX_VALUE
+                    : Math.max(0, removed);
+                com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.restoreBaseCapacity(working, reclaim);
             }
         }
-        if (IronsCompat.isLoaded()) {
-            com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.restoreBaseCapacity(stack);
-        }
-        CrossCastNbt.clearCrossModSpells(stack);
-        // clearCrossModSpells may have dropped the root tag entirely; re-read before
-        // touching the marker so this cannot resurrect an empty compound.
-        if (stack.hasTag() && stack.getTag() != null) {
-            stack.getTag().remove(ArsSpellExportUtil.TAG_EXPORT_MODE);
-            stack.getTag().remove(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY);
-            if (stack.getTag().isEmpty()) {
-                stack.setTag(null);
+        CrossCastNbt.clearCrossModSpells(working);
+        if (working.hasTag() && working.getTag() != null) {
+            working.getTag().remove(ArsSpellExportUtil.TAG_EXPORT_MODE);
+            working.getTag().remove(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY);
+            working.getTag().remove(CrossCastNbt.TAG_ANS_ADDED_CAPACITY);
+            if (working.getTag().isEmpty()) {
+                working.setTag(null);
             }
         }
-        return removed;
+        if (managesNativeContainer
+                && !com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(working).isEmpty()) {
+            return new TeardownResult(TeardownStatus.FAILED, 0);
+        }
+        stack.setTag(working.getTag() == null ? null : working.getTag().copy());
+        return new TeardownResult(TeardownStatus.REMOVED, removed);
+    }
+
+    public static int removeAllArsEntries(ItemStack stack) {
+        return teardownArsEntries(stack).proxiesRemoved();
     }
 
     /**

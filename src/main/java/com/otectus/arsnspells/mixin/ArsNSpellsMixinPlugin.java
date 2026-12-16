@@ -24,6 +24,7 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
     private boolean illageAndSpillagePresent;
     /** GameTest dedicated-server workaround target for Deeper and Darker: Spellbooks 1.4.0. */
     private boolean darkerMagicArmorPresent;
+    private boolean arsCurioSpellbookPresent;
 
     @Override
     public void onLoad(String mixinPackage) {
@@ -51,6 +52,7 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
             && resourceExists("mezz/jei/api/IModPlugin.class");
         illageAndSpillagePresent = resourceExists("com/yellowbrossproductions/illageandspillage/IllageAndSpillage.class");
         darkerMagicArmorPresent = resourceExists("net/rev/darkermagic/item/WardenMageArmorItem.class");
+        arsCurioSpellbookPresent = resourceExists("com/codex/arscuriospellbook/network/CurioSpellbookActionPacket.class");
     }
 
     @Override
@@ -70,6 +72,12 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
         }
         if (mixinClassName.endsWith("MixinDarkerMagicArmorDevDist")) {
             return darkerMagicArmorPresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
+        }
+        if (mixinClassName.endsWith("MixinCurioSpellbookActionPacket")) {
+            return arsCurioSpellbookPresent;
+        }
+        if (mixinClassName.endsWith("MixinCurioBookSyncPacketDevDist")) {
+            return arsCurioSpellbookPresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
         }
         // ANS-HIGH-009: MixinSanctifiedAbstractSpell needs BOTH Iron's (to load AbstractSpell)
         // AND Sanctified Legacy (which adds the canBeCraftedBy method). Without Sanctified,

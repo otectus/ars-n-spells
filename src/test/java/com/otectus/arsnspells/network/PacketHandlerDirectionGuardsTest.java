@@ -64,6 +64,14 @@ class PacketHandlerDirectionGuardsTest {
             "sendToClient must null-check player.connection before dispatch (ANS-LOW-015)");
     }
 
+    @Test
+    void protocolVersionIsPinnedToCurrentWireContract() throws IOException {
+        String src = Files.readString(Paths.get(
+            "src/main/java/com/otectus/arsnspells/network/PacketHandler.java"));
+        assertTrue(src.contains("PROTOCOL_VERSION = \"13\""),
+            "PacketHandler must declare PROTOCOL_VERSION = \"13\" for 3.5.0 wire sync");
+    }
+
     private static long countOccurrences(String haystack, String needle) {
         long count = 0;
         int idx = 0;

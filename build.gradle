@@ -147,6 +147,9 @@ repositories {
     if (project.hasProperty('withArsZero')) {
         flatDir { dirs 'libs' }
     }
+    if (project.hasProperty('withArsCurioSpellbook')) {
+        flatDir { dirs '.', 'libs' }
+    }
 }
 
 jarJar.enable()
@@ -263,6 +266,9 @@ dependencies {
     if (project.hasProperty('withArsZero')) {
         runtimeOnly fg.deobf("blank:ars_zero-1.20.1:2.0.2HOTFIX")
         runtimeOnly fg.deobf("com.github.glitchfiend:TerraBlender-forge:${terrablender_version}")
+    }
+    if (project.hasProperty('withArsCurioSpellbook')) {
+        runtimeOnly fg.deobf("blank:arscuriospellbook:1.1.0")
     }
     // The explicit Covenant profile accepts only the bounded, inspected hash lock.
     // Keep these artifacts out of every ordinary run and all published dependency metadata.

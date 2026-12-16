@@ -202,8 +202,11 @@ public class EquipmentIntegration {
             return;
         }
         AttributeModifier existing = instance.getModifier(ARS_TO_IRON_MAX_MANA_ID);
+        java.util.Set<java.util.UUID> owned = ownedModifierIds();
         java.util.List<AttributeModifier> nativeModifiers = instance.getModifiers().stream()
-            .filter(modifier -> !modifier.getId().equals(ARS_TO_IRON_MAX_MANA_ID)).toList();
+            .filter(modifier -> !ARS_TO_IRON_MAX_MANA_ID.equals(modifier.getId())
+                && !owned.contains(modifier.getId()))
+            .toList();
         double ironsOwnMax = instance.getAttribute().sanitizeValue(
             AttributeContribution.evaluate(instance.getBaseValue(), nativeModifiers));
         double amplification = AttributeContribution.additiveAmplification(nativeModifiers);
@@ -212,6 +215,13 @@ public class EquipmentIntegration {
         if (existing != null) instance.removeModifier(ARS_TO_IRON_MAX_MANA_ID);
         if (needed != 0) instance.addTransientModifier(new AttributeModifier(
             ARS_TO_IRON_MAX_MANA_ID, "Ars Max Mana Sync", needed, AttributeModifier.Operation.ADDITION));
+    }
+
+    private static final java.util.Set<java.util.UUID> OWNED_MODIFIER_IDS =
+        java.util.Set.copyOf(com.otectus.arsnspells.bridge.AnsModifierIdentities.allIdentities());
+
+    public static java.util.Set<java.util.UUID> ownedModifierIds() {
+        return OWNED_MODIFIER_IDS;
     }
     /**
      * Ars's own computed max mana: config base + glyph bonus + book tier + Ars perk

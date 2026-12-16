@@ -107,4 +107,15 @@ class CrossCastProxyAllocationTest {
         assertEquals(CrossCastNbt.PROXY_POOL_SIZE,
             IronsBookBindingUtil.effectiveProxyCeiling(CrossCastNbt.PROXY_POOL_SIZE + 50));
     }
+
+    @Test
+    void allocateWithAdditionalUsed_skipsOrphanOrLockedNativePoolIds() {
+        CompoundTag book = new CompoundTag();
+        CrossCastNbt.addArsEntryWithMetaToTag(book, null, 1, ars("first"), 1, null, null, null);
+        // Pool 2 is missing from the sidecar but occupied by an orphan/locked native proxy.
+        assertEquals(3, CrossCastNbt.allocateProxyPoolId(book, CrossCastNbt.PROXY_POOL_SIZE, Set.of(2)));
+        // When all remaining slots up to cap are reserved natively, allocation reports full.
+        assertEquals(CrossCastNbt.NO_PROXY_POOL_ID,
+            CrossCastNbt.allocateProxyPoolId(book, 2, Set.of(2)));
+    }
 }

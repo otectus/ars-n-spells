@@ -19,7 +19,7 @@ public class AffinityData {
      */
     private final Map<String, Integer> levels = new HashMap<>();
 
-    /** Fractional decay carried between decay intervals; see {@link DecayAccumulator}. */
+    /** Fractional decay and online-tick progress carried between decay intervals; see {@link DecayAccumulator}. */
     private final DecayAccumulator decayRemainders = new DecayAccumulator();
 
     public int getLevel(AffinityType type) {
@@ -44,10 +44,25 @@ public class AffinityData {
     }
     public void addLevel(String school, int amount) {
         setLevel(school, (int) Math.max(0, Math.min(100L, (long) getLevel(school) + amount)));
+        if (amount > 0) {
+            clearDecayRemainder(school);
+        }
     }
 
     public void addLevel(AffinityType type, int amount) {
         addLevel(type.name(), amount);
+    }
+
+    public int getDecayTicks() {
+        return decayRemainders.getDecayTicks();
+    }
+
+    public void setDecayTicks(int ticks) {
+        decayRemainders.setDecayTicks(ticks);
+    }
+
+    public int advanceDecayTicks(int interval) {
+        return decayRemainders.advanceDecayTicks(interval);
     }
 
     /**
@@ -60,7 +75,7 @@ public class AffinityData {
     }
     public int accrueDecay(String school, double amount) { return decayRemainders.accrue(school, amount); }
 
-    /** Drops any carried fractional decay, e.g. once a school reaches level 0. */
+    /** Drops any carried fractional decay, e.g. once a school reaches level 0 or is cast. */
     public void clearDecayRemainder(AffinityType type) {
         decayRemainders.clear(type);
     }
@@ -71,6 +86,7 @@ public class AffinityData {
         levels.forEach(tag::putInt);
         nbt.put("AffinityLevels", tag);
         decayRemainders.saveToNBT(nbt, "AffinityDecayRemainders");
+        nbt.putInt("AffinityDecayTicks", getDecayTicks());
     }
 
     public void loadFromNBT(CompoundTag nbt) {
@@ -83,5 +99,6 @@ public class AffinityData {
             }
         }
         decayRemainders.loadFromNBT(nbt, "AffinityDecayRemainders");
+        setDecayTicks(nbt.contains("AffinityDecayTicks") ? nbt.getInt("AffinityDecayTicks") : 0);
     }
 }

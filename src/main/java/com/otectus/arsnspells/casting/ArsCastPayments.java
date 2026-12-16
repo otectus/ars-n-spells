@@ -34,9 +34,14 @@ public final class ArsCastPayments {
         boolean deathPenalty;
         List<ResourceAmount> reserved = List.of();
         final boolean deathOnInsufficientLP;
+        final boolean quoteInvalid;
         Plan(Player player, CostQuote quote, ResourceAmount alternative) {
+            this(player, quote, alternative, false);
+        }
+        Plan(Player player, CostQuote quote, ResourceAmount alternative, boolean quoteInvalid) {
             this.quote = quote;
             this.alternative = alternative;
+            this.quoteInvalid = quoteInvalid;
             this.policy = AnsConfig.getPaymentOpenFailurePolicy();
             this.deathOnInsufficientLP = AnsConfig.DEATH_ON_INSUFFICIENT_LP.get();
             this.access = alternative == null ? null : access(player, alternative.unit());
@@ -60,11 +65,16 @@ public final class ArsCastPayments {
         Plan plan = PLANS.get(event.context);
         if (plan == null) {
             var carrier = cross ? CarrierPolicy.REUSABLE_BOOK_SEMANTICS : CarrierPolicy.NATIVE_ONLY;
-            CostQuote quote = QuoteService.quote(player, ResourceUnit.ARS_MANA, Math.max(0, event.currentCost),
-                QuoteService.currentRules(), carrier);
-            plan = new Plan(player, quote, ALTERNATIVES.get(event.context));
+            try {
+                CostQuote quote = QuoteService.quote(player, ResourceUnit.ARS_MANA, Math.max(0, event.currentCost),
+                    QuoteService.currentRules(), carrier);
+                plan = new Plan(player, quote, ALTERNATIVES.get(event.context), false);
+            } catch (IllegalArgumentException invalid) {
+                plan = new Plan(player, null, ALTERNATIVES.get(event.context), true);
+            }
             PLANS.put(event.context, plan);
         }
+        if (plan.quoteInvalid || plan.quote == null) return;
         // Ars's integer event remains in Ars spell units. The authoritative split lives
         // in the typed quote; enoughMana and spend read it directly instead of re-converting.
         if (plan.alternative != null) {
@@ -89,22 +99,37 @@ public final class ArsCastPayments {
         if (player.isCreative()) return true;
         if (plan == null) return BridgeManager.getNativeArsBridge().getMana(player) >= nativeCost;
         if (plan.prepared) return true;
+        if (plan.quoteInvalid || plan.quote == null) return false;
         if (plan.alternative == null) return BridgeManager.canAffordQuote(player, plan.quote);
         ResourceAccess access = plan.access;
-        return plan.policy == PaymentOpenFailurePolicy.LEGACY_OPEN
-            || (plan.compatibility.isUsable() && access != null
-                && (access.current(player.getUUID(), plan.alternative.unit()) >= plan.alternative.amount()
-                    || (plan.deathOnInsufficientLP && plan.alternative.unit() == ResourceUnit.LP)))
-            || (plan.policy == PaymentOpenFailurePolicy.NATIVE_FALLBACK && BridgeManager.canAffordQuote(player, plan.quote));
+        if (plan.policy == PaymentOpenFailurePolicy.LEGACY_OPEN) return true;
+        if (plan.compatibility.isUsable() && access != null) {
+            try {
+                double available = access.current(player.getUUID(), plan.alternative.unit());
+                if (Double.isFinite(available)
+                        && (available >= plan.alternative.amount()
+                            || (plan.deathOnInsufficientLP && plan.alternative.unit() == ResourceUnit.LP))) {
+                    return true;
+                }
+            } catch (RuntimeException unavailable) {
+                // Provider read failure is not a proven LP shortfall.
+            }
+        }
+        return plan.policy == PaymentOpenFailurePolicy.NATIVE_FALLBACK
+            && BridgeManager.canAffordQuote(player, plan.quote);
     }
 
     public static boolean prepare(Player player, SpellContext context) {
-        if (!PaymentRecovery.available() || AlternativePayment.pending(player.getUUID()) || CastLedger.blocksPayment(player)) return false;
+        if (!PaymentRecovery.available() || AlternativePayment.pending(player.getUUID()) || CastLedger.blocksPayment(player)) {
+            notifyPrepareRefused(player, "blocked", net.minecraft.network.chat.Component.translatable("message.ars_n_spells.cast.payment_failed"));
+            return false;
+        }
         Plan plan = PLANS.get(context);
         if (plan == null || player.isCreative() || plan.prepared) {
             // 3.4.0: imported glyphs are admitted and funded even when the Ars leg is not ANS's to take.
             return plan != null && plan.prepared || com.otectus.arsnspells.glyph.GlyphAdmission.admit(player, context);
         }
+        if (plan.quoteInvalid || plan.quote == null) return false;
         if (plan.alternative != null) {
             CompatibilityStatus status = plan.compatibility;
             var result = AlternativePayment.reserve(plan.id, player.getUUID(), plan.alternative.unit(),
@@ -121,15 +146,21 @@ public final class ArsCastPayments {
                 RESERVED.put(context, player);
                 return true;
             }
-            if (result.leg() != null) return false; // Incomplete alternative compensation cannot authorize a fallback.
-            if (status.isUsable() && plan.deathOnInsufficientLP && plan.alternative.unit() == ResourceUnit.LP) {
+            if (result.leg() != null) {
+                notifyPrepareRefused(player, "alternative_failed", net.minecraft.network.chat.Component.translatable("message.ars_n_spells.cast.payment_failed"));
+                return false; // Incomplete alternative compensation cannot authorize a fallback.
+            }
+            if (result.insufficientResource() && status.isUsable() && plan.deathOnInsufficientLP && plan.alternative.unit() == ResourceUnit.LP) {
                 if (!com.otectus.arsnspells.glyph.GlyphAdmission.admit(player, context)) return false;
                 plan.prepared = true;
                 plan.deathPenalty = true;
                 RESERVED.put(context, player);
                 return true;
             }
-            if (plan.policy != PaymentOpenFailurePolicy.NATIVE_FALLBACK) return false;
+            if (plan.policy != PaymentOpenFailurePolicy.NATIVE_FALLBACK || !result.allowsNativeFallback()) {
+                notifyPrepareRefused(player, "alternative_failed", net.minecraft.network.chat.Component.translatable("message.ars_n_spells.cast.payment_failed"));
+                return false;
+            }
         }
         if (!BridgeManager.canAffordQuote(player, plan.quote)) return false;
         plan.access = CastLedger.forPlayer(player);
@@ -138,6 +169,7 @@ public final class ArsCastPayments {
         List<ResourceAmount> reserved = CastLedger.reserve(plan.attempt, plan.access);
         if (!plan.attempt.paymentAccepted()) {
             CastLedger.fail(plan.attempt, plan.access);
+            notifyPrepareRefused(player, "reserve_failed", net.minecraft.network.chat.Component.translatable("message.ars_n_spells.cast.payment_failed"));
             return false;
         }
         // 3.4.0: the imported glyphs' first executions are reserved with the Ars leg, or the
@@ -155,6 +187,7 @@ public final class ArsCastPayments {
     /** True means ANS owns this exact expenditure, so only this native subtraction is suppressed. */
     public static boolean commit(Player player, SpellContext context) {
         com.otectus.arsnspells.glyph.GlyphSessions.rootCommitted(context);
+        if (player != null) DenialFeedbackThrottle.clear(player.getUUID());
         Plan plan = PLANS.get(context);
         if (plan == null) return false;
         if (player.isCreative() || plan.committed) return true;
@@ -185,7 +218,7 @@ public final class ArsCastPayments {
     }
 
     private static ResourceAccess access(Player player, ResourceUnit unit) {
-        java.util.function.Function<UUID, Player> resolver = id -> id.equals(player.getUUID()) ? player : null;
+        java.util.function.Function<UUID, Player> resolver = CastLedger.livePlayerResolver(player);
         return unit == ResourceUnit.LP ? AlternativeResourceAccess.lp(resolver) : AlternativeResourceAccess.aura(resolver);
     }
 
@@ -206,8 +239,16 @@ public final class ArsCastPayments {
             for (SpellContext context : List.copyOf(RESERVED.keySet())) finish(context);
         }
     }
+    private static void notifyPrepareRefused(Player player, String reason, net.minecraft.network.chat.Component message) {
+        if (player != null && !player.level().isClientSide()
+                && DenialFeedbackThrottle.allow(player.getUUID(), "ars_prepare", reason)) {
+            player.displayClientMessage(message.copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+        }
+    }
+
     @net.minecraftforge.eventbus.api.SubscribeEvent
     public static void logout(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        DenialFeedbackThrottle.clear(event.getEntity().getUUID());
         for (var entry : List.copyOf(RESERVED.entrySet())) {
             if (entry.getValue().getUUID().equals(event.getEntity().getUUID())) finish(entry.getKey());
         }
@@ -217,5 +258,6 @@ public final class ArsCastPayments {
         for (SpellContext context : List.copyOf(RESERVED.keySet())) finish(context);
         PLANS.clear();
         ALTERNATIVES.clear();
+        DenialFeedbackThrottle.clearAll();
     }
 }

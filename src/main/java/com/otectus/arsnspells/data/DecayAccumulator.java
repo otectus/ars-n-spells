@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * Fractional decay carried between affinity decay intervals, always in [0, 1)
- * per school. With default decay settings a level loses well under one point
+ * per school, plus elapsed online ticks toward the next decay interval.
+ * With default decay settings a level loses well under one point
  * per interval; without this residual the handler's integer floor forced a
  * flat 1 point/interval (~20x the documented proportional rate — audit D1).
  *
@@ -22,6 +23,33 @@ import java.util.Map;
 public final class DecayAccumulator {
 
     private final Map<String, Double> remainders = new HashMap<>();
+    private int decayTicks;
+
+    public int getDecayTicks() {
+        return decayTicks;
+    }
+
+    public void setDecayTicks(int ticks) {
+        this.decayTicks = Math.max(0, ticks);
+    }
+
+    /**
+     * Advances online decay time by one tick. Returns the accumulated tick span (which may
+     * exceed {@code interval} if the config interval was shortened mid-progress) once
+     * {@code interval} online ticks have elapsed, resetting the counter to 0; otherwise 0.
+     */
+    public int advanceDecayTicks(int interval) {
+        if (interval <= 0) {
+            return 0;
+        }
+        decayTicks++;
+        if (decayTicks < interval) {
+            return 0;
+        }
+        int elapsed = decayTicks;
+        decayTicks = 0;
+        return elapsed;
+    }
 
     /**
      * Accumulates fractional decay for a school and returns the whole number of
@@ -47,7 +75,7 @@ public final class DecayAccumulator {
         return whole;
     }
 
-    /** Drops any carried fractional decay, e.g. once a school reaches level 0. */
+    /** Drops any carried fractional decay, e.g. once a school reaches level 0 or gains affinity. */
     public void clear(AffinityType type) {
         clear(type.name());
     }

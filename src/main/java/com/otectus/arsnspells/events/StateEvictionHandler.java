@@ -58,6 +58,7 @@ public final class StateEvictionHandler {
         ResonanceManager.clear(player);
         CrossCastContext.clear(player);
         CombatDebugState.clear(player.getUUID());
+        com.otectus.arsnspells.casting.AlternativePayment.forgetPlayer(player.getUUID());
         // Audit ANS-003: the server-side ring cache entry; the integrated client clears its own.
         com.otectus.arsnspells.compat.SanctifiedLegacyCompat.clearServerEntry(player.getUUID());
     }
@@ -114,6 +115,7 @@ public final class StateEvictionHandler {
         CrossCastContext.clearAll();
         CombatDebugState.clearAll();
         LogThrottle.clearAll();
+        com.otectus.arsnspells.casting.DenialFeedbackThrottle.clearAll();
         com.otectus.arsnspells.bridge.ManaTrace.clearAll();
         com.otectus.arsnspells.compat.SanctifiedLegacyCompat.clearServerCache();
     }

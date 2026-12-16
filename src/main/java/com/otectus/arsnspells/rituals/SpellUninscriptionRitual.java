@@ -1,5 +1,7 @@
 package com.otectus.arsnspells.rituals;
 
+import com.otectus.arsnspells.compat.IronsCompat;
+import com.otectus.arsnspells.spell.CrossCastNbt;
 import com.otectus.arsnspells.spell.IronsBookBindingUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -64,9 +66,41 @@ public class SpellUninscriptionRitual extends AnsRitual {
         // transcription source used to make the ritual refuse it (issue #14).
         InscriptionInputs inputs = InscriptionInputs.classify(entities, InscriptionInputs.Operation.UNINSCRIPTION);
 
-        // Sources or blanks in range mean the player likely meant transcribe;
-        // refuse early so we never accidentally strip an item the player
-        // intended to keep inscribed.
+        // No ANS-inscribed item at all: identify what is actually on the ground (future-schema
+        // items, unreadable ANS data, native-only spell containers, or blank items) rather than
+        // claiming the player meant transcription when there is no inscribed target either.
+        if (inputs.inscribed.isEmpty()) {
+            for (ItemEntity entity : entities) {
+                ItemStack candidate = entity.getItem();
+                if (candidate.hasTag() && CrossCastNbt.schemaVersion(candidate.getTag()) > CrossCastNbt.SCHEMA_VERSION) {
+                    error(LANG_PREFIX + "error.future_format", candidate.getHoverName().getString(),
+                        CrossCastNbt.schemaVersion(candidate.getTag()));
+                    return;
+                }
+            }
+            for (ItemEntity entity : entities) {
+                ItemStack candidate = entity.getItem();
+                if (candidate.hasTag() && CrossCastNbt.hasUndecodableCrossSpells(candidate.getTag())) {
+                    error(LANG_PREFIX + "error.unreadable_data", candidate.getHoverName().getString());
+                    return;
+                }
+            }
+            if (!inputs.sources.isEmpty() && inputs.blankTargets.isEmpty()) {
+                error(LANG_PREFIX + "error.no_inscribed_only_sources",
+                    InscriptionInputs.joinNames(inputs.sources));
+                return;
+            }
+            if (!inputs.blankTargets.isEmpty() && inputs.sources.isEmpty()) {
+                error(LANG_PREFIX + "error.no_inscribed_only_blanks",
+                    InscriptionInputs.joinNames(inputs.blankTargets));
+                return;
+            }
+            error(LANG_PREFIX + "error.no_inscribed");
+            return;
+        }
+
+        // Sources or blanks alongside an inscribed item mean the player likely meant transcribe
+        // or dropped extra items; refuse strictly without mutating anything.
         if (!inputs.sources.isEmpty()) {
             error(LANG_PREFIX + "error.unexpected_source",
                 InscriptionInputs.joinNames(inputs.sources));
@@ -75,11 +109,6 @@ public class SpellUninscriptionRitual extends AnsRitual {
         if (!inputs.blankTargets.isEmpty()) {
             error(LANG_PREFIX + "error.unexpected_blank",
                 InscriptionInputs.joinNames(inputs.blankTargets));
-            return;
-        }
-
-        if (inputs.inscribed.isEmpty()) {
-            error(LANG_PREFIX + "error.no_inscribed");
             return;
         }
         if (inputs.inscribed.size() > 1) {
@@ -94,10 +123,18 @@ public class SpellUninscriptionRitual extends AnsRitual {
 
         // Written by a newer ANS: its layout may hold data this build cannot tell apart from
         // ours, so nothing is removed rather than risking a partial, destructive rewrite.
-        if (stack.hasTag() && com.otectus.arsnspells.spell.CrossCastNbt.schemaVersion(stack.getTag())
-                > com.otectus.arsnspells.spell.CrossCastNbt.SCHEMA_VERSION) {
+        if (stack.hasTag() && CrossCastNbt.schemaVersion(stack.getTag()) > CrossCastNbt.SCHEMA_VERSION) {
             error(LANG_PREFIX + "error.future_format", displayName,
-                com.otectus.arsnspells.spell.CrossCastNbt.schemaVersion(stack.getTag()));
+                CrossCastNbt.schemaVersion(stack.getTag()));
+            return;
+        }
+        if (stack.hasTag() && CrossCastNbt.hasUndecodableCrossSpells(stack.getTag())) {
+            error(LANG_PREFIX + "error.unreadable_data", displayName);
+            return;
+        }
+        if (IronsCompat.isLoaded()
+                && com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.hasLockedProxySlot(stack)) {
+            error(LANG_PREFIX + "error.locked_proxy", displayName);
             return;
         }
 
@@ -106,12 +143,33 @@ public class SpellUninscriptionRitual extends AnsRitual {
         // Iron's native wheel slots pointing at pool ids that no longer resolved —
         // a selectable entry that did nothing. The pool ids only exist in the sidecar,
         // so they have to be read (and the slots removed) before it is cleared.
-        int proxiesRemoved = IronsBookBindingUtil.removeAllArsEntries(stack);
-        if (proxiesRemoved > 0) {
-            LOGGER.debug("Uninscribe removed {} native proxy slot(s) from {}",
-                proxiesRemoved, displayName);
+        ItemStack updated = stack.copy();
+        IronsBookBindingUtil.TeardownResult teardown = IronsBookBindingUtil.teardownArsEntries(updated);
+        switch (teardown.status()) {
+            case FUTURE_SCHEMA -> {
+                error(LANG_PREFIX + "error.future_format", displayName, CrossCastNbt.schemaVersion(stack.getTag()));
+                return;
+            }
+            case LOCKED_PROXY -> {
+                error(LANG_PREFIX + "error.locked_proxy", displayName);
+                return;
+            }
+            case UNREADABLE_DATA, UNREADABLE_CONTAINER, FAILED -> {
+                error(LANG_PREFIX + "error.unreadable_data", displayName);
+                return;
+            }
+            case NOTHING_TO_REMOVE -> {
+                error(LANG_PREFIX + "error.no_inscribed_only_blanks", displayName);
+                return;
+            }
+            case REMOVED -> {
+            }
         }
-        inscribedEntity.setItem(stack);
+        if (teardown.proxiesRemoved() > 0) {
+            LOGGER.debug("Uninscribe removed {} native proxy slot(s) from {}",
+                teardown.proxiesRemoved(), displayName);
+        }
+        inscribedEntity.setItem(updated);
 
         playUninscribeEffects(level, pos);
         success(LANG_PREFIX + "success", displayName);

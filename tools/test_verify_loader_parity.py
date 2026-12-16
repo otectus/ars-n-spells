@@ -2,8 +2,24 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from verify_loader_parity import (PRESS_RECIPE, canonical, glyph_identity_exceptions, identities,
-                                  ledger, press_resource, resource_path)
+from verify_loader_parity import (
+    BLOCKS_ATLAS,
+    FORGE_EXPECTED_BLOCKS_ATLAS,
+    FORGE_IMPORTED_GLYPH_TEXTURES,
+    NEO_DORMANT_MODELS,
+    NEO_EXPECTED_BLOCKS_ATLAS,
+    NEO_IRON_GLYPH_TEXTURES,
+    PRESS_RECIPE,
+    canonical,
+    check_translations,
+    glyph_identity_exceptions,
+    glyph_visual_scheme_exceptions,
+    identities,
+    ledger,
+    press_resource,
+    resource_path,
+)
+
 
 class LoaderParityNormalizationTest(unittest.TestCase):
     def test_registry_rename_preserves_nested_advancement_recipe_path(self):
@@ -46,6 +62,7 @@ class LoaderParityNormalizationTest(unittest.TestCase):
         self.assertEqual(expected, press_resource(PRESS_RECIPE, neo, neo=True))
         self.assertNotEqual(expected, press_resource(PRESS_RECIPE, invalid, neo=True))
 
+
 class GlyphIdentityParityTest(unittest.TestCase):
     def write(self, path: Path, data) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,4 +98,34 @@ class GlyphIdentityParityTest(unittest.TestCase):
             self.assertEqual(2, len(errors), errors)
             self.assertIn('1 missing', errors[0])
 
-if __name__ == '__main__': unittest.main()
+    def test_visual_scheme_and_block_atlas_checks_catch_missing_or_drifted_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            forge, neo = Path(tmp) / 'forge', Path(tmp) / 'neo'
+            for rel in FORGE_IMPORTED_GLYPH_TEXTURES:
+                self.write(forge / 'src/main/resources' / rel, 'png')
+            for rel in NEO_DORMANT_MODELS | NEO_IRON_GLYPH_TEXTURES:
+                self.write(neo / 'src/main/resources' / rel, '{}')
+            self.write(forge / 'src/main/resources' / BLOCKS_ATLAS, FORGE_EXPECTED_BLOCKS_ATLAS)
+            self.write(neo / 'src/main/resources' / BLOCKS_ATLAS, NEO_EXPECTED_BLOCKS_ATLAS)
+            exceptions, errors = glyph_visual_scheme_exceptions(forge, neo)
+            self.assertEqual([], errors, errors)
+            self.assertEqual(4, len(exceptions))
+
+            # Missing one level texture on Forge must fail closed.
+            (forge / 'src/main/resources/assets/ars_n_spells/textures/item/imported_glyph/level_7.png').unlink()
+            # Drifting blocks.json on NeoForge must fail closed.
+            self.write(neo / 'src/main/resources' / BLOCKS_ATLAS, {'sources': []})
+            _, bad_errors = glyph_visual_scheme_exceptions(forge, neo)
+            self.assertEqual(2, len(bad_errors), bad_errors)
+
+    def test_translation_parity_catches_unclassified_and_differing_keys(self):
+        fl = {'shared.ok': 'Yes', 'shared.diff': 'A', 'f.only': 'F'}
+        nl = {'shared.ok': 'Yes', 'shared.diff': 'B', 'n.only': 'N'}
+        _, errors = check_translations(fl, nl)
+        self.assertIn('Missing translation: f.only', errors)
+        self.assertIn('NeoForge-only translation: n.only', errors)
+        self.assertIn('Translation text differs: shared.diff', errors)
+
+
+if __name__ == '__main__':
+    unittest.main()

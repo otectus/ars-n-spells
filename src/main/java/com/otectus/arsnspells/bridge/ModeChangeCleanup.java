@@ -102,7 +102,7 @@ public final class ModeChangeCleanup {
         IManaBridge bridge = BridgeManager.getBridge();
         float current = bridge.getMana(player);
         float max = bridge.getMaxMana(player);
-        if (Float.isNaN(current) || Float.isNaN(max) || max < 0.0f) {
+        if (Float.isNaN(current) || Float.isNaN(max) || max <= 0.0f) {
             return;
         }
         float clamped = Math.max(0.0f, Math.min(current, max));

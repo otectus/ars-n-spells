@@ -87,4 +87,58 @@ public final class UninscribeTeardownGameTests {
         }
         helper.succeed();
     }
+
+    /** Custom names, enchantments, and third-party NBT survive teardown untouched. */
+    @GameTest(template = "platform")
+    public static void teardown_preservesNameEnchantmentsAndThirdPartyNbt(GameTestHelper helper) {
+        ItemStack stack = inscribed();
+        stack.setHoverName(net.minecraft.network.chat.Component.literal("Preserved Grimoire"));
+        stack.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 3);
+        stack.getOrCreateTag().putString("external_mod_marker", "keep_value");
+
+        IronsBookBindingUtil.removeAllArsEntries(stack);
+
+        CompoundTag tag = stack.getTag();
+        helper.assertTrue(tag != null && "keep_value".equals(tag.getString("external_mod_marker")),
+            "third-party NBT must survive teardown");
+        helper.assertTrue("Preserved Grimoire".equals(stack.getHoverName().getString()),
+            "custom name must survive teardown");
+        helper.assertTrue(stack.getEnchantmentLevel(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING) == 3,
+            "enchantments must survive teardown");
+        helper.assertTrue(!tag.contains(CrossCastNbt.TAG_CROSS_MOD_SPELLS)
+            && !tag.contains(ArsSpellExportUtil.TAG_EXPORT_MODE)
+            && !tag.contains(CrossCastNbt.TAG_SCHEMA_VERSION),
+            "ANS keys must still be removed");
+        helper.succeed();
+    }
+
+    /** Future schema and undecodable sidecars are refused atomically with zero mutation. */
+    @GameTest(template = "platform")
+    public static void teardown_refusesFutureSchemaAndUndecodableWithoutMutation(GameTestHelper helper) {
+        ItemStack future = inscribed();
+        future.getOrCreateTag().putInt(CrossCastNbt.TAG_SCHEMA_VERSION, CrossCastNbt.SCHEMA_VERSION + 1);
+        String futureBefore = future.save(new CompoundTag()).toString();
+        helper.assertTrue(IronsBookBindingUtil.removeAllArsEntries(future) == 0,
+            "future schema returns 0 removed");
+        helper.assertTrue(futureBefore.equals(future.save(new CompoundTag()).toString()),
+            "future schema item must be completely untouched");
+
+        ItemStack corrupt = new ItemStack(Items.BOOK);
+        corrupt.getOrCreateTag().putString(CrossCastNbt.TAG_CROSS_MOD_SPELLS, "unexpected_string_format");
+        String corruptBefore = corrupt.save(new CompoundTag()).toString();
+        helper.assertTrue(IronsBookBindingUtil.removeAllArsEntries(corrupt) == 0,
+            "undecodable sidecar returns 0 removed");
+        helper.assertTrue(corruptBefore.equals(corrupt.save(new CompoundTag()).toString()),
+            "undecodable sidecar must be completely untouched");
+        helper.succeed();
+    }
+
+    /** A2: Mixed native+Ars book teardown clears duplicates and orphans while keeping post-bind capacity upgrades. */
+    @GameTest(template = "platform")
+    public static void teardown_preservesNativeSpellsAndPostBindCapacityWhileClearingDuplicatesAndOrphans(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, com.otectus.arsnspells.compat.IronsCompat.MODID)) {
+            return;
+        }
+        IronsLoomFixtures.assertMixedBookTeardownAndUpgradePreserved(helper);
+    }
 }

@@ -200,6 +200,49 @@ public final class ImportedGlyphGameTests {
     }
 
     @GameTest(template = "platform")
+    public static void ironsLoaded_recastSpell_followsTheNativeStageMachine(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = payingCaster(helper, "glyph_recast");
+        IronsGlyphTestSupport.learn(player, "irons_spellbooks:eldritch_blast");
+        Pig pig = sturdyPig(helper);
+        TouchRegressionGameTests.aimAt(player, pig.getBoundingBox().getCenter());
+        cast(helper, player, new Spell(MethodTouch.INSTANCE, glyph("irons_spellbooks:eldritch_blast", 1)));
+        int afterFirst = IronsGlyphTestSupport.remainingRecasts(player, "irons_spellbooks:eldritch_blast");
+        helper.assertTrue(afterFirst > 0, "the first blast must open Iron's recast window");
+        helper.assertTrue(!IronsGlyphTestSupport.onCooldown(player, "irons_spellbooks:eldritch_blast"),
+            "no cooldown while recasts remain");
+        cast(helper, player, new Spell(MethodTouch.INSTANCE, glyph("irons_spellbooks:eldritch_blast", 1)));
+        helper.assertTrue(
+            IronsGlyphTestSupport.remainingRecasts(player, "irons_spellbooks:eldritch_blast") == afterFirst - 1,
+            "a later use spends one native recast");
+        helper.succeed();
+    }
+
+    @GameTest(template = "platform")
+    public static void ironsLoaded_recastSpell_paysOnlyTheFirstUse(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = payingCaster(helper, "glyph_recast_pay");
+        IronsGlyphTestSupport.learn(player, "irons_spellbooks:eldritch_blast");
+        Pig pig = sturdyPig(helper);
+        TouchRegressionGameTests.aimAt(player, pig.getBoundingBox().getCenter());
+        var quote = com.otectus.arsnspells.glyph.EmissionPayment.quote(player,
+            com.otectus.arsnspells.casting.QuoteService.currentRules(),
+            IronsGlyphTestSupport.manaCost("irons_spellbooks:eldritch_blast", 1));
+        double glyphPrice = quote.total(com.otectus.arsnspells.contract.ResourceUnit.ARS_MANA)
+            + quote.total(com.otectus.arsnspells.contract.ResourceUnit.IRONS_MANA);
+        double start = TouchRegressionGameTests.arsMana(player);
+        cast(helper, player, new Spell(MethodTouch.INSTANCE, glyph("irons_spellbooks:eldritch_blast", 1)));
+        double first = start - TouchRegressionGameTests.arsMana(player);
+        double beforeRecast = TouchRegressionGameTests.arsMana(player);
+        cast(helper, player, new Spell(MethodTouch.INSTANCE, glyph("irons_spellbooks:eldritch_blast", 1)));
+        double recast = beforeRecast - TouchRegressionGameTests.arsMana(player);
+        helper.assertTrue(glyphPrice > 0.0, "eldritch blast has a glyph price");
+        helper.assertTrue(Math.abs((first - recast) - glyphPrice) < 0.01,
+            "first use paid " + first + ", recast " + recast + "; difference must match glyph price " + glyphPrice);
+        helper.succeed();
+    }
+
+    @GameTest(template = "platform")
     public static void ironsLoaded_touchSlow_slowsTheMobItWasAimedAt(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
         ServerPlayer player = TouchRegressionGameTests.aimingPlayer(helper, "glyph_touch_slow");

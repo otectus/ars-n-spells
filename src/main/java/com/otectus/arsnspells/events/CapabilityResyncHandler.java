@@ -36,6 +36,9 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "ars_n_spells")
 public final class CapabilityResyncHandler {
 
+    private static final java.util.concurrent.atomic.AtomicInteger SNAPSHOT_ID =
+        new java.util.concurrent.atomic.AtomicInteger(1);
+
     private CapabilityResyncHandler() {
     }
 
@@ -74,7 +77,9 @@ public final class CapabilityResyncHandler {
         java.util.Map<String, Integer> levels = AnsConfig.ENABLE_AFFINITY_SYSTEM.get()
             ? player.getCapability(AffinityData.AFFINITY_DATA).map(AffinityData::getAllLevels).orElse(java.util.Map.of())
             : java.util.Map.of();
-        PacketHandler.sendToClient(new AffinitySyncPacket(levels, true), player);
+        for (AffinitySyncPacket packet : AffinitySyncPacket.snapshotPackets(SNAPSHOT_ID.getAndIncrement(), levels)) {
+            PacketHandler.sendToClient(packet, player);
+        }
     }
 
     private static void syncCooldowns(ServerPlayer player) {

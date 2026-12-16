@@ -189,6 +189,14 @@ public class SpellLoomMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (blockEntity != null) {
+            var level = blockEntity.getLevel();
+            if (blockEntity.isRemoved() || level == null || player.level() != level
+                || !level.isLoaded(blockEntity.getBlockPos())
+                || level.getBlockEntity(blockEntity.getBlockPos()) != blockEntity) {
+                return false;
+            }
+        }
         return AbstractContainerMenu.stillValid(access, player, ModBlocksRegistry.SPELL_LOOM.get());
     }
 }

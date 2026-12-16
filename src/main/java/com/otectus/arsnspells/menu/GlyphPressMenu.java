@@ -47,7 +47,8 @@ public class GlyphPressMenu extends AbstractContainerMenu {
      */
     public static final int D_PROGRESS = 0, D_DURATION = 1, D_SOURCE_LO = 2, D_SOURCE_HI = 3, D_CAPACITY_LO = 4,
         D_CAPACITY_HI = 5, D_STATE = 6, D_PAUSE = 7, D_REASON = 8, D_TIER = 9, D_SOURCE_COST_LO = 10,
-        D_SOURCE_COST_HI = 11, D_CATALYSTS = 12, D_KNOWN = 13, D_RESERVED_LO = 14, D_RESERVED_HI = 15, D_COUNT = 16;
+        D_SOURCE_COST_HI = 11, D_CATALYSTS = 12, D_KNOWN = 13, D_RESERVED_LO = 14, D_RESERVED_HI = 15,
+        D_JOB_GEN_LO = 16, D_JOB_GEN_HI = 17, D_COUNT = 18;
 
     private final UUID sessionId;
     private final GlyphPressBlockEntity press;
@@ -55,6 +56,8 @@ public class GlyphPressMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private final Player player;
     private int cachedRevision = Integer.MIN_VALUE;
+    private int cachedBehaviorGen = Integer.MIN_VALUE;
+    private boolean cachedLearned;
     private long cachedAt;
     private GlyphPressPlan cachedPlan;
 
@@ -74,7 +77,17 @@ public class GlyphPressMenu extends AbstractContainerMenu {
         this.press = server ? press : null;
         this.access = server ? ContainerLevelAccess.create(press.getLevel(), press.getBlockPos()) : ContainerLevelAccess.NULL;
         this.data = server ? new ServerData() : new SimpleContainerData(D_COUNT);
-        IItemHandler handler = server ? press.getItems() : new ItemStackHandler(GlyphPressBlockEntity.SLOT_COUNT);
+        IItemHandler handler = server ? press.getItems() : new ItemStackHandler(GlyphPressBlockEntity.SLOT_COUNT) {
+            @Override
+            public int getSlotLimit(int slot) {
+                return slot == GlyphPressBlockEntity.SLOT_SCROLL ? 1 : 64;
+            }
+
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return !locked(slot) && GlyphPressBlockEntity.accepts(slot, stack);
+            }
+        };
         addSlot(new PressSlot(handler, GlyphPressBlockEntity.SLOT_SCROLL, SCROLL_X, SCROLL_Y));
         addSlot(new PressSlot(handler, GlyphPressBlockEntity.SLOT_PLATE, PLATE_X, PLATE_Y));
         addSlot(new PressSlot(handler, GlyphPressBlockEntity.SLOT_CATALYST, CATALYST_X, CATALYST_Y));
@@ -108,6 +121,14 @@ public class GlyphPressMenu extends AbstractContainerMenu {
         public boolean mayPickup(Player player) {
             return !locked(pressSlot);
         }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            if (press != null) {
+                press.inventoryChangedInPlace();
+            }
+        }
     }
 
     /** Whether a running job holds {@code slot}: the press itself on the server, the synced state on a client. */
@@ -137,6 +158,8 @@ public class GlyphPressMenu extends AbstractContainerMenu {
                 case D_KNOWN -> knownForPlayer();
                 case D_RESERVED_LO -> low(press.reservedSource());
                 case D_RESERVED_HI -> high(press.reservedSource());
+                case D_JOB_GEN_LO -> low(press.jobGeneration());
+                case D_JOB_GEN_HI -> high(press.jobGeneration());
                 default -> 0;
             };
         }
@@ -149,13 +172,23 @@ public class GlyphPressMenu extends AbstractContainerMenu {
         @Override public int getCount() { return D_COUNT; }
     }
 
-    /** The plan for this menu's player, recomputed when the inventory changes or once a second. */
+    /** The plan for this menu's player, recomputed when inventory, behavior or learning changes or once a second. */
     private GlyphPressPlan plan() {
         long now = press.getLevel() == null ? 0 : press.getLevel().getGameTime();
-        if (cachedPlan == null || cachedRevision != press.revision() || now - cachedAt >= 20) {
+        int behaviorGen = com.otectus.arsnspells.glyph.behavior.GlyphBehavior.generation();
+        boolean learnedNow = cachedPlan == null || cachedPlan.definition() == null
+            ? cachedLearned
+            : com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridges.get()
+                .meetsLearning(player, cachedPlan.definition().spell());
+        if (cachedPlan == null || cachedRevision != press.revision() || cachedBehaviorGen != behaviorGen
+                || learnedNow != cachedLearned || now < cachedAt || now - cachedAt >= 20) {
             cachedPlan = press.plan(player);
             cachedRevision = press.revision();
+            cachedBehaviorGen = behaviorGen;
             cachedAt = now;
+            cachedLearned = cachedPlan.definition() != null
+                && com.otectus.arsnspells.compat.irons.glyph.IronGlyphBridges.get()
+                    .meetsLearning(player, cachedPlan.definition().spell());
         }
         return cachedPlan;
     }
@@ -190,6 +223,7 @@ public class GlyphPressMenu extends AbstractContainerMenu {
     public int reserved() { return joined(D_RESERVED_LO, D_RESERVED_HI); }
     public int catalysts() { return data.get(D_CATALYSTS); }
     public int tier() { return data.get(D_TIER); }
+    public int jobGeneration() { return press != null ? press.jobGeneration() : joined(D_JOB_GEN_LO, D_JOB_GEN_HI); }
     /** 1 known, 0 unknown, 2 no glyph identified. */
     public int known() { return data.get(D_KNOWN); }
     public GlyphPressBlockEntity.State state() {
@@ -231,6 +265,14 @@ public class GlyphPressMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
+        if (press != null) {
+            var level = press.getLevel();
+            if (press.isRemoved() || level == null || player.level() != level
+                || !level.isLoaded(press.getBlockPos())
+                || level.getBlockEntity(press.getBlockPos()) != press) {
+                return false;
+            }
+        }
         return AbstractContainerMenu.stillValid(access, player, ModBlocksRegistry.GLYPH_PRESS.get());
     }
 }

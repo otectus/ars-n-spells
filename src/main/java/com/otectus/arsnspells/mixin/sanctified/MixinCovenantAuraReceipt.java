@@ -27,7 +27,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = {}, targets = "net.llenzzz.covenant_of_the_seven.events.ISSSpellEvents", remap = false, priority = 1500)
 public abstract class MixinCovenantAuraReceipt {
     @Inject(method = "virtueRingCastingEvent",
-        at = @At(value = "INVOKE", target = "Lde/ellpeck/naturesaura/api/aura/chunk/IAuraChunk;drainAura(Lnet/minecraft/core/BlockPos;I)I"),
+        at = @At(value = "INVOKE",
+            target = "Lde/ellpeck/naturesaura/api/aura/chunk/IAuraChunk;drainAura(Lnet/minecraft/core/BlockPos;I)I",
+            shift = At.Shift.AFTER),
         require = 0)
     private static void arsnspells$recordAuraReceipt(SpellPreCastEvent event, CallbackInfo ci) {
         if (event != null) ImportedExecutionScope.recordAuraCharged(event.getEntity());

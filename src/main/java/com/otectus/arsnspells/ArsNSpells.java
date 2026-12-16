@@ -137,9 +137,7 @@ public class ArsNSpells {
 
         if (ModList.get().isLoaded("irons_spellbooks")) {
             // Instance-registered handlers (no @Mod.EventBusSubscriber).
-            // IronsLPHandler used to auto-subscribe but its Iron's-API imports
-            // would crash an Iron's-less server at classload, so it is now
-            // gated and instance-registered here too.
+            // Registration is gated here so absent optional-mod classes are never classloaded.
             MinecraftForge.EVENT_BUS.register(new IronsCooldownHandler());
             MinecraftForge.EVENT_BUS.register(new ProgressionHandler());
             MinecraftForge.EVENT_BUS.register(new IronsProgressionHandler());
@@ -150,7 +148,6 @@ public class ArsNSpells {
             MinecraftForge.EVENT_BUS.register(new ResonanceEvents());
             MinecraftForge.EVENT_BUS.register(new RegenSynergyHandler());
             MinecraftForge.EVENT_BUS.register(new com.otectus.arsnspells.casting.IronsCastPayments());
-            MinecraftForge.EVENT_BUS.register(new IronsLPHandler());
             MinecraftForge.EVENT_BUS.register(new com.otectus.arsnspells.compat.curios.IronsCurioDiscountHandler());
             // 3.4.0: charged and channelled imported glyphs in Iron's native cast slot.
             MinecraftForge.EVENT_BUS.register(new com.otectus.arsnspells.compat.irons.glyph.IronsGlyphChildHooks());
@@ -367,14 +364,6 @@ public class ArsNSpells {
         boolean scrollUsePresent = scrollOverridesUse();
         report.append(" | Scroll.use=").append(scrollUsePresent ? "OK" : "MISSING");
         if (!scrollUsePresent) ok = false;
-
-        // 4. Is IronsLPHandler registered on the EVENT_BUS?
-        // We can't introspect the bus's listener list directly without API access,
-        // so we just verify the classes were loaded (which happens lazily when
-        // ArsNSpells.<init> registered them). IronsAuraHandler was deleted as part of
-        // the aura-subsystem cleanup — Covenant owns Iron's-spell aura now.
-        report.append(" | IronsLPHandler=")
-            .append(canLoad("com.otectus.arsnspells.events.IronsLPHandler") ? "OK" : "MISSING");
 
         if (ok) {
             LOGGER.info(report.toString());

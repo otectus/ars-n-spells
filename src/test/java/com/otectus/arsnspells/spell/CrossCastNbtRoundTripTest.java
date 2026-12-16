@@ -129,4 +129,40 @@ class CrossCastNbtRoundTripTest {
         assertEquals(original, tag);
     }
 
+    @Test
+    void unsupportedFormatAndWrongListTypesAreDetectedAndWritesRefusedWithoutMutation() {
+        CompoundTag future = new CompoundTag();
+        future.putInt(CrossCastNbt.TAG_SCHEMA_VERSION, CrossCastNbt.SCHEMA_VERSION + 2);
+        future.putString("extra", "keep");
+        CompoundTag futureBefore = future.copy();
+        assertTrue(CrossCastNbt.hasUnsupportedFormat(future));
+        assertFalse(CrossCastNbt.addCrossModSpellToTag(future, IRONS_FIREBALL, 2,
+            CrossSpellType.IRONS_SPELLBOOKS, null));
+        assertEquals(futureBefore, future);
+
+        CompoundTag wrongType = new CompoundTag();
+        wrongType.putString(CrossCastNbt.TAG_CROSS_MOD_SPELLS, "not_a_list");
+        CompoundTag wrongTypeBefore = wrongType.copy();
+        assertTrue(CrossCastNbt.hasUnsupportedFormat(wrongType));
+        assertTrue(CrossCastNbt.hasUndecodableCrossSpells(wrongType));
+        assertFalse(CrossCastNbt.addCrossModSpellToTag(wrongType, IRONS_FIREBALL, 2,
+            CrossSpellType.IRONS_SPELLBOOKS, null));
+        assertEquals(wrongTypeBefore, wrongType);
+
+        CompoundTag wrongElementType = new CompoundTag();
+        net.minecraft.nbt.IntArrayTag ints = new net.minecraft.nbt.IntArrayTag(new int[] {1, 2});
+        wrongElementType.put(CrossCastNbt.TAG_CROSS_MOD_SPELLS, new net.minecraft.nbt.ListTag());
+        wrongElementType.getList(CrossCastNbt.TAG_CROSS_MOD_SPELLS, 0);
+        net.minecraft.nbt.ListTag badList = new net.minecraft.nbt.ListTag();
+        badList.add(net.minecraft.nbt.StringTag.valueOf("bad_element"));
+        wrongElementType.put(CrossCastNbt.TAG_CROSS_MOD_SPELLS, badList);
+        CompoundTag badElemBefore = wrongElementType.copy();
+        assertTrue(CrossCastNbt.hasUnsupportedFormat(wrongElementType));
+        assertTrue(CrossCastNbt.hasUndecodableCrossSpells(wrongElementType));
+        assertFalse(CrossCastNbt.addCrossModSpellToTag(wrongElementType, IRONS_FIREBALL, 1,
+            CrossSpellType.IRONS_SPELLBOOKS, null));
+        assertEquals(badElemBefore, wrongElementType);
+        assertEquals(ints.size(), 2);
+    }
+
 }

@@ -1,12 +1,10 @@
-# Testing Guide — Ars 'n' Spells 3.2.2
+# Testing Guide — Ars 'n' Spells 3.5.0 (Forge 1.20.1)
 
-This guide covers manual verification scenarios for the cross-cast pipeline
-(introduced in 2.0.0), the native-wheel/Spell Loom export systems (3.0.0),
-and the 3.0.x / 3.1.x / 3.2.x hardening fixes. It supersedes the pre-1.8 testing notes.
+This guide covers automated and manual verification scenarios for Ars 'n' Spells on Forge 1.20.1.
 
 **Read this first: much of what used to be manual is now automated.** The
-scenarios below are for what a human still has to look at — rendering, feel,
-and multi-mod packs. Before running any of them, run the automated suites; if
+scenarios below cover both automated verification and what a human still inspects —
+rendering, feel, and multi-mod packs. Before running manual passes, run the automated suites; if
 one of those is red, a manual pass will only rediscover the same fault more
 slowly. See [Automated coverage](#automated-coverage).
 
@@ -47,12 +45,15 @@ prefixes to most event paths.
 Run these before any manual pass.
 
 ```bash
-./gradlew test                                                   # JUnit suite; dated counts in docs/3.4.3/testing.md
-./gradlew runGameTestServer                                      # Iron's-absent boot + fallback
-rm -rf run/world && ./gradlew runGameTestServer -PwithIronsRuntimeGameTests
-rm -rf run/world && ./gradlew runGameTestServer -PwithArsElemental
-rm -rf run/world && ./gradlew runGameTestServer -PwithTooManyGlyphs
-rm -rf run/world && ./gradlew runGameTestServer -PwithIronsRuntimeGameTests -PwithArsElemental -PwithTooManyGlyphs
+python3 -m unittest discover -s tools -p 'test_*.py'
+python3 tools/contract_parity.py
+./gradlew test                                                   # JUnit suite; see tools/gametest_profiles.json & CHANGELOG.md for current profile counts
+./gradlew runGameTestServer -PgametestRunDir=run-absent          # Iron's-absent boot + fallback
+./gradlew runGameTestServer -PgametestRunDir=run-loaded -PwithIronsRuntimeGameTests -PwithArsElemental
+./gradlew runGameTestServer -PgametestRunDir=run-addons -PwithRunecraftAddons -PwithCataclysmSpellbooks -PwithMagicFromTheEast -PwithBundledCatalogs=irons_envelope_15
+./gradlew runGameTestServer -PgametestRunDir=run-hazennstuff -PwithIrons316RuntimeGameTests -PwithHazenNStuff
+python3 tools/verify_gametest_log.py run-loaded/logs/latest.log --profiles tools/gametest_profiles.json --profile loaded
+python3 tools/verify_loader_parity.py --neoforge "<path-to-neoforge-checkout>" --report build/loader-parity.json
 ```
 
 Two traps worth knowing:
@@ -744,7 +745,7 @@ Include in the bug report:
    of the Seven, Blood Magic if installed) and Forge version.
 2. The relevant `<world>/serverconfig/ars_n_spells-server.toml` keys.
 3. `logs/latest.log` excerpts. With `debug_mode = true` enabled, look for log
-   lines prefixed `[Cooldown]`, `[CurioDiscount]`, `[Affinity]`, or messages
-   from `MixinScrollItem`, `IronsLPHandler`, `LPDeathPrevention`.
+   lines prefixed `[Cooldown]`, `[CurioDiscount]`, `[Affinity]`, `[CastPayment]`,
+   or messages from `MixinScrollItem` and `AlternativePayment`.
 4. The exact reproduction steps tied to one of the scenarios above where
    possible.

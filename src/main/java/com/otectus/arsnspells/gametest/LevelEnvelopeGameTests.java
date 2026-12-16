@@ -204,7 +204,10 @@ public final class LevelEnvelopeGameTests {
         TouchRegressionGameTests.aimAt(caster, pig.getBoundingBox().getCenter());
         ImportedGlyphGameTests.cast(helper, caster, new Spell(MethodTouch.INSTANCE, glyph(FIREBOLT, 15)));
         helper.runAfterDelay(40, () -> {
-            helper.assertTrue(pig.getHealth() == health, "no Firebolt XV ran");
+            helper.assertTrue(pig.getHealth() == health, "no Firebolt XV ran (pig " + pig.getHealth() + "/" + health
+                + ", last hurt by " + (pig.getLastDamageSource() == null ? "none"
+                    : pig.getLastDamageSource().getMsgId() + "/" + pig.getLastDamageSource().getEntity())
+                + ", timeline=" + PaymentTimeline.entries(caster.getUUID()) + ")");
             CastPolicyGameTests.assertNetImportedDebit(helper, caster, 0.0);
             helper.succeed();
         });

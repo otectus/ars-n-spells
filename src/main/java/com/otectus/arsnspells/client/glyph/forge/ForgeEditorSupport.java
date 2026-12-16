@@ -29,24 +29,86 @@ public final class ForgeEditorSupport {
      * Read the capability afresh instead of reusing an editor's already projected list. Dormant
      * imported identities remain in this collection so the library can explain and archive them.
      */
-    public record BookSession(InteractionHand hand, int selectedSlot, ItemStack identity) {}
+    public static final String ARS_SPELLBOOK_SCREEN_CLASS =
+        "com.hollingsworth.arsnouveau.client.gui.book.GuiSpellBook";
+    public static final String CURIO_SPELLBOOK_SCREEN_CLASS =
+        "com.codex.arscuriospellbook.client.CurioSpellBookScreen";
+
+    public enum BookSource { HAND, CURIO }
+
+    public record BookSession(
+        BookSource source,
+        InteractionHand hand,
+        int selectedSlot,
+        String curioSlotId,
+        int curioSlotIndex,
+        ItemStack identity
+    ) {
+        public BookSession(InteractionHand hand, int selectedSlot, ItemStack identity) {
+            this(BookSource.HAND, hand, selectedSlot, null, -1, identity);
+        }
+    }
+
+    public static boolean isCurioSpellBookEditorClass(String className) {
+        return CURIO_SPELLBOOK_SCREEN_CLASS.equals(className);
+    }
+
+    public static boolean isSupportedStandardEditorClass(String className) {
+        return ARS_SPELLBOOK_SCREEN_CLASS.equals(className)
+            || isCurioSpellBookEditorClass(className);
+    }
 
     public static BookSession capture(InteractionHand hand, ItemStack originalBook) {
         Minecraft minecraft = Minecraft.getInstance();
         int selected = minecraft.player == null ? -1 : minecraft.player.getInventory().selected;
-        return new BookSession(hand, selected, originalBook.copy());
+        ItemStack safeOriginal = originalBook == null ? ItemStack.EMPTY : originalBook.copy();
+        return new BookSession(hand, selected, safeOriginal);
+    }
+
+    public static BookSession captureCurio(ItemStack originalBook) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemStack safeOriginal = originalBook == null ? ItemStack.EMPTY : originalBook.copy();
+        if (minecraft.player == null) {
+            return new BookSession(BookSource.CURIO, InteractionHand.MAIN_HAND, -1, null, -1, safeOriginal);
+        }
+        var matched = com.otectus.arsnspells.compat.curios.CuriosAccess.findMatchingCurio(
+            minecraft.player,
+            stack -> !safeOriginal.isEmpty() && ItemStack.isSameItemSameTags(stack, safeOriginal),
+            com.otectus.arsnspells.compat.curios.CuriosAccess.ARS_SPELLBOOK_SLOTS.toArray(String[]::new)
+        );
+        if (matched.isEmpty()) {
+            matched = com.otectus.arsnspells.compat.curios.CuriosAccess.findEquippedArsSpellBook(minecraft.player);
+        }
+        if (matched.isPresent()) {
+            var slot = matched.get();
+            return new BookSession(
+                BookSource.CURIO,
+                InteractionHand.MAIN_HAND,
+                -1,
+                slot.slotId(),
+                slot.index(),
+                safeOriginal.isEmpty() ? slot.stack().copy() : safeOriginal
+            );
+        }
+        return new BookSession(BookSource.CURIO, InteractionHand.MAIN_HAND, -1, null, -1, safeOriginal);
     }
 
     public static Collection<AbstractSpellPart> knowledge(BookSession session,
                                                            boolean creativeIncludesAllNativeParts) {
+        return knowledge(session, ItemStack.EMPTY, creativeIncludesAllNativeParts);
+    }
+
+    public static Collection<AbstractSpellPart> knowledge(BookSession session,
+                                                           ItemStack currentScreenBook,
+                                                           boolean creativeIncludesAllNativeParts) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) return List.of();
-        ItemStack held = minecraft.player.getItemInHand(session.hand());
+        ItemStack live = liveBook(session, currentScreenBook);
         LinkedHashSet<AbstractSpellPart> parts = new LinkedHashSet<>();
         IPlayerCap cap = CapabilityRegistry.getPlayerDataCap(minecraft.player).orElse(null);
         if (cap != null) parts.addAll(cap.getKnownGlyphs());
         parts.addAll(GlyphRegistry.getDefaultStartingSpells());
-        if (ownsBook(session) && held.getItem() == ItemsRegistry.CREATIVE_SPELLBOOK.get()) {
+        if (ownsBook(session, currentScreenBook) && live.getItem() == ItemsRegistry.CREATIVE_SPELLBOOK.get()) {
             for (AbstractSpellPart part : GlyphRegistry.getSpellpartMap().values()) {
                 if (part instanceof ImportedIronEffect || creativeIncludesAllNativeParts || part.shouldShowInSpellBook()) parts.add(part);
             }
@@ -70,9 +132,70 @@ public final class ForgeEditorSupport {
         return stack.getItem() == ItemsRegistry.CREATIVE_SPELLBOOK.get();
     }
 
-    public static boolean ownsBook(BookSession session) {
+    public static ItemStack liveBook(BookSession session, ItemStack currentScreenBook) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) return false;
+        if (session == null || minecraft.player == null) return ItemStack.EMPTY;
+        if (session.source() == BookSource.HAND) {
+            if (session.hand() == InteractionHand.MAIN_HAND
+                    && minecraft.player.getInventory().selected != session.selectedSlot()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack held = minecraft.player.getItemInHand(session.hand());
+            return ItemStack.isSameItemSameTags(held, session.identity()) ? held : ItemStack.EMPTY;
+        }
+        if (session.curioSlotId() == null || session.curioSlotIndex() < 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack worn = com.otectus.arsnspells.compat.curios.CuriosAccess.getCurioStack(
+            minecraft.player, session.curioSlotId(), session.curioSlotIndex());
+        return matchesLiveCurio(worn, session, currentScreenBook) ? worn : ItemStack.EMPTY;
+    }
+
+    public static boolean matchesLiveCurio(ItemStack worn, BookSession session, ItemStack currentScreenBook) {
+        if (worn == null || worn.isEmpty() || session == null) return false;
+        boolean matchesSession = !session.identity().isEmpty() && ItemStack.isSameItemSameTags(worn, session.identity());
+        boolean matchesScreen = currentScreenBook != null
+            && !currentScreenBook.isEmpty()
+            && ItemStack.isSameItemSameTags(worn, currentScreenBook);
+        return matchesSession || matchesScreen;
+    }
+
+    public static BookSession advanceCurioIdentityIfSynced(BookSession session, ItemStack currentScreenBook) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (session == null || session.source() != BookSource.CURIO || minecraft.player == null) {
+            return session;
+        }
+        if (currentScreenBook == null || currentScreenBook.isEmpty()
+                || ItemStack.isSameItemSameTags(currentScreenBook, session.identity())) {
+            return session;
+        }
+        if (session.curioSlotId() == null || session.curioSlotIndex() < 0) {
+            return session;
+        }
+        ItemStack worn = com.otectus.arsnspells.compat.curios.CuriosAccess.getCurioStack(
+            minecraft.player, session.curioSlotId(), session.curioSlotIndex());
+        if (!worn.isEmpty() && ItemStack.isSameItemSameTags(worn, currentScreenBook)) {
+            return new BookSession(
+                BookSource.CURIO,
+                InteractionHand.MAIN_HAND,
+                -1,
+                session.curioSlotId(),
+                session.curioSlotIndex(),
+                currentScreenBook.copy());
+        }
+        return session;
+    }
+
+    public static boolean ownsBook(BookSession session) {
+        return ownsBook(session, ItemStack.EMPTY);
+    }
+
+    public static boolean ownsBook(BookSession session, ItemStack currentScreenBook) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (session == null || minecraft.player == null) return false;
+        if (session.source() == BookSource.CURIO) {
+            return !liveBook(session, currentScreenBook).isEmpty();
+        }
         if (session.hand() == InteractionHand.MAIN_HAND && minecraft.player.getInventory().selected != session.selectedSlot()) return false;
         ItemStack held = minecraft.player.getItemInHand(session.hand());
         // Accept an inventory packet replacing the object only when the complete item+NBT identity

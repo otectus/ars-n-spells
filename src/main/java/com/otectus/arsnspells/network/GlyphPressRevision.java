@@ -30,7 +30,12 @@ public final class GlyphPressRevision {
                 if (stack.hasTag()) digest.update(stack.getTag().toString().getBytes(StandardCharsets.UTF_8));
                 digest.update((byte) 1);
             }
-            digest.update((byte) (menu.data(GlyphPressMenu.D_STATE) == GlyphPressBlockEntity.State.PROCESSING.ordinal() ? 1 : 0));
+            digest.update((byte) (menu.state() == GlyphPressBlockEntity.State.PROCESSING ? 1 : 0));
+            int jobGeneration = menu.jobGeneration();
+            digest.update((byte) (jobGeneration >>> 24));
+            digest.update((byte) (jobGeneration >>> 16));
+            digest.update((byte) (jobGeneration >>> 8));
+            digest.update((byte) jobGeneration);
             return HexFormat.of().formatHex(digest.digest());
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);

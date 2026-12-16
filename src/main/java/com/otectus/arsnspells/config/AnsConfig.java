@@ -1490,4 +1490,13 @@ public class AnsConfig {
             return true;
         }
     }
+
+    /** {@link #ENABLE_GLYPH_PRESS}, or its default before the server config has loaded. */
+    public static boolean glyphPressEnabled() {
+        try {
+            return ENABLE_GLYPH_PRESS.get();
+        } catch (IllegalStateException unloaded) {
+            return true;
+        }
+    }
 }

@@ -26,6 +26,10 @@ final class IronsGlyphTestSupport {
         return MagicData.getPlayerMagicData(player).getPlayerCooldowns().isOnCooldown(spell);
     }
 
+    static int remainingRecasts(ServerPlayer player, String spellId) {
+        return MagicData.getPlayerMagicData(player).getPlayerRecasts().getRemainingRecastsForSpell(spellId);
+    }
+
     static void clearCooldowns(ServerPlayer player) {
         MagicData.getPlayerMagicData(player).getPlayerCooldowns().clearCooldowns();
     }

@@ -89,7 +89,7 @@ class BundledCatalogsTest {
             null,
             "irons_envelope_15",
             null);
-        assertEquals(9, bundled.size(), "expected all 9 Forge bundled catalogs");
+        assertEquals(11, bundled.size(), "expected all 11 Forge bundled catalogs");
         all.addAll(bundled);
 
         ImportedGlyphCatalog assembled = ImportedGlyphCatalog.assemble(all, ImportedGlyphCatalog.ledger());
@@ -102,5 +102,8 @@ class BundledCatalogsTest {
         assertFalse(assembled.levelsOf(new ResourceLocation("wind_spellbooks", "wind_blade")).isEmpty());
         assertFalse(assembled.levelsOf(new ResourceLocation("cataclysm_spellbooks", "laserbolt")).isEmpty());
         assertFalse(assembled.levelsOf(new ResourceLocation("ias_spellbooks", "handemic")).isEmpty());
+        assertFalse(assembled.levelsOf(new ResourceLocation("dacxirons", "acid_ball_spell")).isEmpty());
+        assertFalse(assembled.levelsOf(new ResourceLocation("legendary_spellbooks", "annihilation_arrow")).isEmpty());
+        assertTrue(assembled.levelsOf(new ResourceLocation("legendary_spellbooks", "annihilation_geyser")).isEmpty());
     }
 }

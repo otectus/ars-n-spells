@@ -82,6 +82,7 @@ public class ArsNSpellsClient {
         net.minecraft.client.Minecraft.getInstance().execute(() -> {
             if (AnsConfig.SPEC.isLoaded() && AnsConfig.DEBUG_MODE.get()) OverlayDiagnostics.enable();
             else OverlayDiagnostics.disable();
+            com.otectus.arsnspells.glyph.behavior.GlyphBehavior.viewerInputsChanged();
         });
     }
     

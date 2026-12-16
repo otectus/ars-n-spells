@@ -3,6 +3,53 @@
 All notable changes to this project will be documented in this file.
 
 
+## [3.5.0] - 2026-12-16
+
+### Added
+- **Full Ars Curio Spellbook (`ars_curio_spellbook`) integration (`CompatIds.ARS_CURIO_SPELLBOOK`):**
+  - **Curios spellbook slot discovery (`CuriosAccess`):** Supports both Forge (`spell_book`) and NeoForge (`ars_spellbook`) slot layouts plus generic Curios fallback with zero hard Curios or Ars Curio Spellbook runtime dependencies.
+  - **Glyph Library & Personal display in Curios spellbook screens (`ForgeEditorSupport` + `MixinGuiSpellBookBrowserHost`):** Detects `CurioSpellBookScreen` (deferring initialization until `init()` `HEAD` after `initFromCurioStack` populates the stack), shows the **Iron's glyphs** bookmark, respects **Organized** / **Individual levels** / **Hidden**, preserves `ReplacementSpellBook` safety, and maintains ownership across `CurioBookSyncPacket` updates.
+  - **HUD & radial spell-bar hiding (`IronsSpellBarVisibility`):** Hides Iron's spell bar over Ars radial menus (`GuiRadialMenu`) triggered for a Curios-equipped Ars spellbook when `hide_irons_spell_bar_in_ars_books` is enabled.
+  - **Server cast fidelity (`MixinCurioSpellbookActionPacket` + `CurioSpellbookCastScope` + `MixinSpellResolverPreCast`):** Reconciles shared-pool book tier and max mana immediately after `refreshArsBookProgress` and restores `SpellContext.casterTool` to the worn Curios Ars spellbook (verified live against `arscuriospellbook-1.1.0.jar`).
+  - **Commands & Compatibility UI (`CompatibilityScreen`, `/ans diagnose`, `/ans inspect`, `/ans glyph inspect`, `/ans export_to_irons_scroll`):** Lists `ars_curio_spellbook` in Compatibility & `/ans diagnose` and falls back to the equipped Curios Ars spellbook when main hand is empty.
+
+### Fixed
+- **A1 (Loom & Transcription Safety):** Validate schema version, container readability, and native/ANS payload compatibility before copying or blanking inputs in `LoomInscription` and `SpellTranscriptionRitual`, refusing invalid or mixed targets without consuming ingredients (`ScrollKind.INVALID` preservation).
+- **A2 & #14 (Spellbook Binding & Uninscription):** Stage Iron's proxy slot removal on a copy and track ANS-added capacity separately (`TAG_ANS_ADDED_CAPACITY`) so Uninscription removes duplicate/all ANS proxies while preserving post-bind Arcane Anvil capacity upgrades, unrelated spells, and order.
+- **A3–A6 (Payment Ledger, LP & Recovery):** Settle float-backed native credits against exact provider representation, return explicit failure reasons for `death_on_insufficient_lp`, isolate provider/location refund receipts (`AlternativeResourceAccess`) across relog/respawn/dimension travel, and support paginated Op 4 `/ans payment_recovery status` and safe `acknowledge` recovery.
+- **B1–B3 (Glyph Press & Menus):** Synchronize 40-slot layout and lock state in `GlyphPressMenu`, reject stale job/action generations (`GlyphPressRevision`), enforce full stack/component compatibility on output checks, verify finite Source extraction, prevent integer overflow in Source addition, and document break vs. cancel Source handling.
+- **C1–C4 (#4–#9, #12):** Enforce positive-cost minimum `1` rounding and lazy cross-pool `EQUAL_PERCENT` ceiling checks in `StandardQuotePolicy`; enforce exact native write verification and idempotent `COMMITTED` settlement; gate bidirectional `first_cross_cast` advancement on resolved cast/effect boundaries; throttle denial feedback (#7) via `DenialFeedbackThrottle`; align `MAX_ID_LENGTH = 256` across affinity and Loom; preserve online fractional `decayTicks`; harden `SettingsReloadQueue` recovery; verify MixinExtras `@WrapMethod` compatibility in `MixinIronsCastValidation` (#12).
+- **D2 (CI & GameTest Hardening):** Harden `verify_gametest_log.py` scenario accounting and ANS error detection, isolate timing-sensitive Forge GameTests, add Forge recast GameTests (`ironsLoaded_recastSpell_followsTheNativeStageMachine`, `ironsLoaded_recastSpell_paysOnlyTheFirstUse`), and upgrade Forge `gametest-removal` to multi-stage reopen and SAVE-01 checks.
+
+### Changed
+- Bumped mod version to `3.5.0` and Forge network protocol to `"13"` (paired NeoForge protocol `"15"`).
+- Reconciled docs (`SPELL_LOOM_AND_CROSS_CASTING.md`, `GLYPH_PRESS_AND_IRON_GLYPHS.md`, `COMMANDS.md`, `COMPATIBILITY.md`, `README.md`, `TESTING_GUIDE.md`, `MODMAP.md`), translations, `verify_loader_parity.py`, and CI paired `loader-parity` checks (`D1`, `D3`).
+
+
+## [3.4.9] - 2026-12-15
+
+3.4.6, 3.4.7, and 3.4.8 were never published separately; 3.4.9 ships everything listed under them below.
+
+### Added
+
+- **Built-in optional catalogs for Dungeons And Combat x Iron's Spells (`dacxirons` `1.5.4`) and Legendary Spellbooks (`legendary_spellbooks` `0.4.1`) on Forge `1.20.1`.**
+  - `dacxirons` adds `13` supported imported Iron's glyphs (`ars_n_spells:projectile`, `ars_n_spells:aimed`, `ars_n_spells:summon`, and `ars_n_spells:caster`), auto-activated when `dacxirons` is loaded.
+  - `legendary_spellbooks` adds `29` supported imported Iron's glyphs (including `legendary_spellbooks:annihilation` and `wind_spellbooks:wind` school mappings), while keeping `legendary_spellbooks:annihilation_geyser` strictly restricted (requires `legendary_spellbooks:annihilators_protocol` equipped in Curios).
+  - Updated `BundledCatalogsTest` to verify all `11` Forge bundled catalogs (`10` Iron's addons + opt-in `irons_envelope_15`) and updated compatibility/getting-started documentation. Network protocol `12` unchanged.
+
+
+## [3.4.8] - Unreleased
+
+### Fixed
+
+- **Unique and uninitialized Iron's spellbooks preserve innate locked spells and capacity when binding.** `IronsProxySlotWriter.addProxySlot` now calls `IPresetSpellContainer.initializeSpellContainer` before `ISpellContainer.getOrCreate`, preventing Iron's from overwriting an uninitialized `UniqueSpellBook` or tiered `SpellBook` with a generic 1-slot container.
+- **Hardened Spell Uninscription atomicity and obstruction messages.** `SpellUninscriptionRitual` now reports native-only items (`error.no_inscribed_only_sources`), blank-only items (`error.no_inscribed_only_blanks`), future-schema items even without a v1 sidecar (`error.future_format`), undecodable `arsnspells:cross_spells` data (`error.unreadable_data`), and locked ANS proxy slots (`error.locked_proxy`). `IronsBookBindingUtil.removeAllArsEntries` now runs atomically on a copy and refuses future schema, undecodable sidecars, and locked proxy slots without partial edits. `IronsProxySlotWriter.removeProxySlots` removes all duplicate proxy slot occurrences safely, and `IronsTableExtraction.preview` refuses duplicate native proxy slots.
+- **JEI Glyph Press conversions respect `enable_glyph_press`.** On Forge 1.20.1, `GlyphPressJeiRecipe.build()` now omits Press conversion recipes when `enable_glyph_press` or `enable_iron_glyphs` is false, and server config reloads refresh the client recipe viewer cache.
+
+### Added
+
+- Regression coverage for single-Ars-spell / zero-native uninscription across all binding routes, `UniqueSpellBook` locked-innate preservation, obstruction feedback and safety refusal cases, recipe resolution and survival pickaxe recovery, creative tab / search visibility, and Forge Glyph Press parity tests.
+
 ## [3.4.7] - Unreleased
 
 - Applies live settings on the server tick and discards updates for a stopping world.

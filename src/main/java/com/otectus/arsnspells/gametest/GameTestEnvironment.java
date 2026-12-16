@@ -1,8 +1,11 @@
 package com.otectus.arsnspells.gametest;
 
 import com.otectus.arsnspells.compat.IronsCompat;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.OnDatapackSyncEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -29,5 +32,14 @@ public final class GameTestEnvironment {
     public static void onServerStarted(ServerStartedEvent event) {
         if (!Boolean.getBoolean("ans.gametest.castProbe") || !IronsCompat.isLoaded()) return;
         MinecraftForge.EVENT_BUS.post(new OnDatapackSyncEvent(event.getServer().getPlayerList(), null));
+    }
+
+    /** Suppresses vanilla GameTest harness trigger buttons that pop off structure markers onto nearby ritual scans. */
+    @SubscribeEvent
+    public static void onEntityJoin(EntityJoinLevelEvent event) {
+        if (!Boolean.getBoolean("ans.gametest.castProbe")) return;
+        if (event.getEntity() instanceof ItemEntity item && item.getItem().is(Items.STONE_BUTTON)) {
+            event.setCanceled(true);
+        }
     }
 }

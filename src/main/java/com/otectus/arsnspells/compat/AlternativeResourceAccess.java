@@ -2,10 +2,18 @@ package com.otectus.arsnspells.compat;
 
 import com.otectus.arsnspells.contract.CompatibilityStatus;
 import com.otectus.arsnspells.contract.ResourceAccess;
+import com.otectus.arsnspells.contract.ResourceMovement;
 import com.otectus.arsnspells.contract.ResourceUnit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.fml.ModList;
 
+import java.lang.ref.WeakReference;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -126,77 +134,128 @@ public final class AlternativeResourceAccess {
      */
     public static final class LpAccess extends PlayerBoundAccess {
         private final SanctifiedLegacyCompat.LPSourceMode sourceMode;
+        private boolean receiptLatched;
         private boolean bloodReceipt;
         private double remainingReceipt;
-        private double observedBalance(Player p) {
-            if (p == null) throw new IllegalStateException("Alternative payer unavailable");
-            return bloodReceipt ? SanctifiedLegacyCompat.getBloodMagicLP(p) : Math.round(healthBalance(p));
-        }
-        @Override public com.otectus.arsnspells.contract.ResourceMovement observeDebit(UUID id, ResourceUnit unit, double amount) {
-            Player p = player(id);
-            if (p == null) return com.otectus.arsnspells.contract.ResourceMovement.observe(amount, () -> {throw new IllegalStateException("Alternative payer unavailable");}, () -> 0);
-            int blood = bloodEnabled() ? SanctifiedLegacyCompat.getBloodMagicLP(p) : 0;
-            bloodReceipt = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int)Math.ceil(amount)) == LpSourcePolicy.Source.BLOOD_MAGIC;
-            var move = com.otectus.arsnspells.contract.ResourceMovement.observe(amount, () -> observedBalance(player(id)), () -> debit(id, unit, amount));
-            if (move.known()) remainingReceipt = move.debited();
-            return move;
-        }
-        @Override public com.otectus.arsnspells.contract.ResourceMovement observeCredit(UUID id, ResourceUnit unit, double amount) {
-            return com.otectus.arsnspells.contract.ResourceMovement.observe(amount, () -> observedBalance(player(id)), () -> credit(id, unit, amount));
-        }
-
+        private int baselineDeaths = -1;
 
         LpAccess(Function<UUID, Player> resolver) {
             super(resolver, ResourceUnit.LP);
             sourceMode = SanctifiedLegacyCompat.getLPSourceMode();
         }
         public CompatibilityStatus status() { return lpStatus(); }
-        private double healthBalance(Player player) { return Math.max(0, player.getHealth() - 1) * 10.0; }
+        private double healthBalance(Player player) { return Math.max(0.0d, player.getHealth() - 1.0f) * 10.0d; }
         private boolean bloodEnabled() { return sourceMode != SanctifiedLegacyCompat.LPSourceMode.HEALTH_ONLY
             && SanctifiedLegacyCompat.isBloodMagicAvailable(); }
         private boolean healthEnabled() { return sourceMode != SanctifiedLegacyCompat.LPSourceMode.BLOOD_MAGIC_ONLY; }
+        private double observedBalance(UUID id) {
+            if (!receiptLatched) throw new IllegalStateException("LP source has not been selected");
+            if (bloodReceipt) return SanctifiedLegacyCompat.transactionBloodMagicLP(id);
+            Player p = player(id);
+            if (p == null || p.isRemoved() || !p.isAlive()) throw new IllegalStateException("Alternative health payer unavailable");
+            return Math.round(healthBalance(p));
+        }
+
+        @Override public ResourceMovement observeDebit(UUID id, ResourceUnit unit, double amount) {
+            Player p = player(id);
+            if (p == null || !handles(unit)) {
+                return ResourceMovement.observe(amount, () -> { throw new IllegalStateException("Alternative payer unavailable"); }, () -> 0);
+            }
+            int blood = bloodEnabled() ? SanctifiedLegacyCompat.transactionBloodMagicLP(id) : 0;
+            bloodReceipt = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int) Math.ceil(amount)) == LpSourcePolicy.Source.BLOOD_MAGIC;
+            receiptLatched = true;
+            baselineDeaths = (!bloodReceipt && p instanceof ServerPlayer sp)
+                ? sp.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS)) : -1;
+            ResourceMovement move = ResourceMovement.observe(amount, () -> observedBalance(id), () -> debit(id, unit, amount));
+            if (move.known()) remainingReceipt = move.debited();
+            return move;
+        }
+
+        @Override public ResourceMovement observeCredit(UUID id, ResourceUnit unit, double amount) {
+            return ResourceMovement.observe(amount, () -> observedBalance(id), () -> credit(id, unit, amount));
+        }
+
+        @Override public boolean canCredit(UUID playerId, ResourceUnit unit) {
+            if (!receiptLatched || !handles(unit)) return false;
+            if (bloodReceipt) return SanctifiedLegacyCompat.isBloodMagicAvailable();
+            Player p = player(playerId);
+            return p != null && !p.isRemoved() && p.isAlive();
+        }
+
+        @Override public boolean refundCapped(UUID playerId, ResourceUnit unit) {
+            if (!receiptLatched || !handles(unit)) return false;
+            if (bloodReceipt) {
+                return SanctifiedLegacyCompat.transactionBloodMagicLP(playerId) >= Integer.MAX_VALUE;
+            }
+            Player p = player(playerId);
+            if (p == null || p.isRemoved() || !p.isAlive()) return false;
+            if (baselineDeaths >= 0 && p instanceof ServerPlayer sp
+                    && sp.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS)) != baselineDeaths) {
+                return true;
+            }
+            double cap = max(playerId, unit);
+            return Double.isFinite(cap) && cap > 0.0d && Math.round(healthBalance(p)) >= cap - 1.0e-6d;
+        }
+
         @Override public double current(UUID playerId, ResourceUnit unit) {
+            if (!handles(unit)) return 0;
+            double blood = bloodEnabled() ? SanctifiedLegacyCompat.transactionBloodMagicLP(playerId) : 0;
             Player player = player(playerId);
-            if (player == null || !handles(unit)) return 0;
-            double blood = bloodEnabled() ? SanctifiedLegacyCompat.getBloodMagicLP(player) : 0;
+            if (player == null) {
+                return bloodEnabled() ? blood : 0;
+            }
             // Priority is a choice of one complete source, never a sum of partial sources.
             return LpSourcePolicy.available(sourceMode.name(), bloodEnabled(), blood, healthBalance(player));
         }
+
         @Override public double max(UUID playerId, ResourceUnit unit) {
+            if (!handles(unit)) return 0;
+            if (receiptLatched && bloodReceipt) return Integer.MAX_VALUE;
             Player player = player(playerId);
-            if (player == null || !handles(unit)) return 0;
-            return Math.max(bloodEnabled() ? SanctifiedLegacyCompat.getBloodMagicLP(player) : 0,
-                healthEnabled() ? Math.max(0, player.getMaxHealth() - 1) * 10.0 : 0);
+            double healthCap = (healthEnabled() && player != null) ? Math.max(0.0d, player.getMaxHealth() - 1.0f) * 10.0d : 0.0d;
+            if (receiptLatched) return healthCap;
+            return Math.max(bloodEnabled() ? (double) Integer.MAX_VALUE : 0.0d, healthCap);
         }
+
         @Override public double debit(UUID playerId, ResourceUnit unit, double amount) {
-            Player player = player(playerId);
-            if (player == null || !handles(unit) || !Double.isFinite(amount) || amount <= 0) return 0;
+            if (!handles(unit) || !Double.isFinite(amount) || amount <= 0) return 0;
+            if (!receiptLatched) {
+                int blood = bloodEnabled() ? SanctifiedLegacyCompat.transactionBloodMagicLP(playerId) : 0;
+                bloodReceipt = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int) Math.ceil(amount)) == LpSourcePolicy.Source.BLOOD_MAGIC;
+                receiptLatched = true;
+            }
             int wanted = (int) Math.min(Integer.MAX_VALUE, Math.ceil(amount));
-            int blood = bloodEnabled() ? SanctifiedLegacyCompat.getBloodMagicLP(player) : 0;
-            LpSourcePolicy.Source source = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, wanted);
-            bloodReceipt = source == LpSourcePolicy.Source.BLOOD_MAGIC;
             if (bloodReceipt) {
-                SanctifiedLegacyCompat.consumeBloodMagicLP(player, Math.min(wanted, blood));
-                remainingReceipt = Math.max(0, blood - SanctifiedLegacyCompat.getBloodMagicLP(player));
-            } else if (source == LpSourcePolicy.Source.HEALTH) {
+                remainingReceipt = SanctifiedLegacyCompat.transactionDebitBloodMagicLP(playerId, wanted);
+            } else {
+                Player player = player(playerId);
+                if (player == null || !healthEnabled()) return 0;
                 float before = player.getHealth();
-                player.setHealth(Math.max(1, before - wanted / 10.0f));
-                remainingReceipt = Math.round(Math.max(0, before - player.getHealth()) * 10.0f);
-            } else remainingReceipt = 0;
+                player.setHealth(Math.max(1.0f, before - wanted / 10.0f));
+                remainingReceipt = Math.round(Math.max(0.0f, before - player.getHealth()) * 10.0f);
+            }
             return remainingReceipt;
         }
+
         @Override public double credit(UUID playerId, ResourceUnit unit, double amount) {
-            Player player = player(playerId);
-            if (player == null || !handles(unit) || amount <= 0 || !Double.isFinite(amount)) return 0;
+            if (!receiptLatched || !handles(unit) || amount <= 0 || !Double.isFinite(amount)) return 0;
             int refund = (int) Math.min(remainingReceipt, Math.floor(amount));
-            int moved = bloodReceipt ? SanctifiedLegacyCompat.creditBloodMagicLP(player, refund)
-                : SanctifiedLegacyCompat.creditLP(player, refund);
+            if (refund <= 0) return 0;
+            int moved;
+            if (bloodReceipt) {
+                moved = SanctifiedLegacyCompat.transactionCreditBloodMagicLP(playerId, refund);
+            } else {
+                Player player = player(playerId);
+                if (player == null || player.isRemoved() || !player.isAlive()) return 0;
+                moved = SanctifiedLegacyCompat.creditLP(player, refund);
+            }
             remainingReceipt = Math.max(0, remainingReceipt - moved);
             return moved;
         }
     }
     public static final class AuraAccess extends PlayerBoundAccess {
         private SanctifiedLegacyCompat.AuraReceipt receipt;
+        private WeakReference<MinecraftServer> serverRef = new WeakReference<>(null);
 
         AuraAccess(Function<UUID, Player> resolver) {
             super(resolver, ResourceUnit.AURA);
@@ -205,6 +264,60 @@ public final class AlternativeResourceAccess {
         /** What this adapter knows about itself right now. */
         public CompatibilityStatus status() {
             return auraStatus();
+        }
+
+        private MinecraftServer serverFor(UUID playerId) {
+            MinecraftServer server = serverRef.get();
+            if (server != null) return server;
+            Player p = player(playerId);
+            if (p != null && p.getServer() != null) {
+                server = p.getServer();
+                serverRef = new WeakReference<>(server);
+            }
+            return server;
+        }
+
+        @Override
+        public boolean canCredit(UUID playerId, ResourceUnit askedUnit) {
+            return receipt != null && handles(askedUnit)
+                && SanctifiedLegacyCompat.isAuraBridgeComplete()
+                && SanctifiedLegacyCompat.isAuraSpotLoaded(serverFor(playerId), receipt);
+        }
+
+        @Override
+        public boolean refundCapped(UUID playerId, ResourceUnit askedUnit) {
+            return false;
+        }
+
+        @Override
+        public ResourceMovement observeDebit(UUID playerId, ResourceUnit askedUnit, double amount) {
+            Player player = player(playerId);
+            if (player == null || !handles(askedUnit)) {
+                return ResourceMovement.observe(amount, () -> { throw new IllegalStateException("Aura caster unavailable"); }, () -> 0);
+            }
+            if (player.getServer() != null) {
+                serverRef = new WeakReference<>(player.getServer());
+            }
+            BlockPos spot = SanctifiedLegacyCompat.findHighestAuraSpot(player);
+            if (spot == null) {
+                return ResourceMovement.observe(amount, () -> { throw new IllegalStateException("Aura spot unavailable"); }, () -> 0);
+            }
+            ResourceKey<Level> dimension = player.level().dimension();
+            MinecraftServer server = serverFor(playerId);
+            return ResourceMovement.observe(amount,
+                () -> SanctifiedLegacyCompat.getAuraAtSpot(server, dimension, spot),
+                () -> debit(playerId, askedUnit, amount));
+        }
+
+        @Override
+        public ResourceMovement observeCredit(UUID playerId, ResourceUnit askedUnit, double amount) {
+            SanctifiedLegacyCompat.AuraReceipt currentReceipt = receipt;
+            MinecraftServer server = serverFor(playerId);
+            return ResourceMovement.observe(amount,
+                () -> currentReceipt == null
+                    ? 0.0d
+                    : SanctifiedLegacyCompat.getAuraAtSpot(server, currentReceipt.dimension(), currentReceipt.spot()),
+                () -> credit(playerId, askedUnit, amount));
         }
 
         @Override
@@ -218,9 +331,7 @@ public final class AlternativeResourceAccess {
 
         @Override
         public double max(UUID playerId, ResourceUnit askedUnit) {
-            // Ambient aura has no ceiling this bridge can read. Reporting the current sample
-            // is the only claim that is true.
-            return current(playerId, askedUnit);
+            return Double.POSITIVE_INFINITY;
         }
 
         @Override
@@ -229,21 +340,20 @@ public final class AlternativeResourceAccess {
             if (player == null || !handles(askedUnit) || amount <= 0.0d) {
                 return 0.0d;
             }
+            if (player.getServer() != null) serverRef = new WeakReference<>(player.getServer());
             receipt = SanctifiedLegacyCompat.reserveCovenantAura(player, (int) Math.ceil(amount));
             return receipt == null ? 0 : receipt.amount();
         }
 
         @Override
         public double credit(UUID playerId, ResourceUnit askedUnit, double amount) {
-            Player player = player(playerId);
-            if (player == null || !handles(askedUnit) || amount <= 0.0d) {
+            if (!handles(askedUnit) || amount <= 0.0d || receipt == null) {
                 return 0.0d;
             }
-            int moved = SanctifiedLegacyCompat.releaseCovenantAura(receipt, (int) Math.floor(amount));
-            if (receipt != null) {
-                int remaining = Math.max(0, receipt.amount() - moved);
-                receipt = remaining == 0 ? null : new SanctifiedLegacyCompat.AuraReceipt(receipt.chunk(), receipt.spot(), remaining);
-            }
+            MinecraftServer server = serverFor(playerId);
+            int moved = SanctifiedLegacyCompat.releaseCovenantAura(server, receipt, (int) Math.floor(amount));
+            int remaining = Math.max(0, receipt.amount() - moved);
+            receipt = remaining == 0 ? null : new SanctifiedLegacyCompat.AuraReceipt(receipt.dimension(), receipt.spot(), remaining);
             return moved;
         }
     }

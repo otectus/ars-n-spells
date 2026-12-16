@@ -60,6 +60,9 @@ public final class GlyphPressJeiRecipe {
     }
 
     public static List<GlyphPressJeiRecipe> build() {
+        var live = com.otectus.arsnspells.glyph.behavior.GlyphBehavior.live();
+        boolean glyphsEnabled = live.received() ? live.glyphsEnabled() : com.otectus.arsnspells.config.AnsConfig.ironGlyphsEnabled();
+        if (!com.otectus.arsnspells.config.AnsConfig.glyphPressEnabled() || !glyphsEnabled) return List.of();
         IronGlyphBridge bridge = IronGlyphBridges.get();
         if (!bridge.present() || ModItemsRegistry.blankGlyphPlate() == null) return List.of();
         ItemStack plate = new ItemStack(ModItemsRegistry.blankGlyphPlate().get());

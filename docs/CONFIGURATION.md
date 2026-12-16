@@ -13,7 +13,7 @@ Ars 'n' Spells uses standard Forge / NeoForge TOML configuration files plus two 
 | **Client Glyph Browser** | Client only | `config/ars_n_spells/glyph_browser.json` (stores pinned glyph favorites) |
 | **Spell Loom Presets** | Client only | `config/ars_n_spells-loom-presets.json` (stores up to `5` custom name/icon/background presets) |
 
-- **Live Reload:** Nearly every server key reloads dynamically on config edit (and `/ans mode set` / `/ans mana setdefault` push live updates) without restarting Minecraft. The active server applies file edits on its next tick and synchronizes connected players using `SettingsSyncPacket`. Edits received while the server stops take effect at the next startup.
+- **Live Reload:** Nearly every server key reloads dynamically on config edit (and `/ans mode set` / `/ans mana setdefault` push live updates) without restarting Minecraft. The active server applies file edits on its next tick and synchronizes connected players (`SettingsSyncPacket` on `1.20.1` Forge; `SettingsSyncPayload` on `1.21.1` NeoForge), and (`3.4.8`) server config reloads also refresh JEI's Glyph Press recipe cache on Forge. Reload notifications received while a world is stopping are discarded (edits on disk take effect at the next startup).
 - **Startup-Only Constraints:** Adding/removing glyph catalog packages or registering new Iron's glyph IDs happens at startup only.
 
 ---

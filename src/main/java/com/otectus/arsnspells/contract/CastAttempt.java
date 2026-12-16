@@ -81,9 +81,15 @@ public final class CastAttempt {
         paymentAccepted &= accepted;
     }
     void recordCredit(ResourceUnit unit, ResourceMovement move) {
+        recordCredit(unit, move, false);
+    }
+    void recordCredit(ResourceUnit unit, ResourceMovement move, boolean settled) {
         recordMovement(move);
         if (move.attempted() && !move.known()) unknown.add(unit);
-        if (move.known()) remaining.computeIfPresent(unit, (key, amount) -> Math.max(0, amount - move.credited()));
+        if (move.known()) {
+            if (settled) remaining.remove(unit);
+            else remaining.computeIfPresent(unit, (key, amount) -> Math.max(0, amount - move.credited()));
+        }
     }
     public void restoreObligation(List<ResourceAmount> owed, java.util.Set<ResourceUnit> uncertain) {
         if (state != AttemptState.REQUESTED) throw new IllegalStateException("Restore only into a new attempt");

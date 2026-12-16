@@ -106,7 +106,7 @@ public final class RingPaymentLegs {
     }
 
     private static ResourceAccess accessFor(Player player, ResourceUnit unit) {
-        Function<UUID, Player> resolver = id -> id.equals(player.getUUID()) ? player : null;
+        Function<UUID, Player> resolver = CastLedger.livePlayerResolver(player);
         return unit == ResourceUnit.LP
             ? AlternativeResourceAccess.lp(resolver)
             : AlternativeResourceAccess.aura(resolver);

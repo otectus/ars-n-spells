@@ -29,7 +29,8 @@ public class PacketHandler {
     // Self restriction, and the live Iron's facts packet was added.
     // 3.4.1 review CONFIG-01: 9 -> 10 for the settings apply/sync messages appended below.
     // Audit ANS-007: 10 -> 11, SettingsSyncPacket's snapshot carries the client presentation policy.
-    private static final String PROTOCOL_VERSION = "12";
+    // Bumped 12 -> 13 in 3.5.0: GlyphPressMenu ContainerData carries jobGeneration and affinity chunks support full sync.
+    private static final String PROTOCOL_VERSION = "13";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(ArsNSpells.MODID, "main"),
             () -> PROTOCOL_VERSION,

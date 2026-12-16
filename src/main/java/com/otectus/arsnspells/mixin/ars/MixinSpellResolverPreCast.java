@@ -15,6 +15,19 @@ public abstract class MixinSpellResolverPreCast {
     @Shadow public SpellContext spellContext;
     @Shadow public abstract int getResolveCost();
 
+    @Inject(method = "<init>(Lcom/hollingsworth/arsnouveau/api/spell/SpellContext;)V", at = @At("RETURN"))
+    private void ans$restoreCurioCasterTool(SpellContext context, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (context == null || context.getUnwrappedCaster() == null) {
+            return;
+        }
+        net.minecraft.world.item.ItemStack curioBook =
+            com.otectus.arsnspells.compat.curios.CurioSpellbookCastScope.activeBook(
+                context.getUnwrappedCaster().getUUID());
+        if (!curioBook.isEmpty()) {
+            context.setCasterTool(curioBook);
+        }
+    }
+
     @Inject(method = "enoughMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$validateResources(LivingEntity caster, CallbackInfoReturnable<Boolean> cir) {
         if (!(caster instanceof Player player) || player.level().isClientSide()) return;

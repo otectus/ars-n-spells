@@ -1,8 +1,8 @@
 {
   "absent": {
-    "required": 400,
+    "required": 430,
     "executed": 1,
-    "skipped": 335,
+    "skipped": 357,
     "absent": [
       "irons_spellbooks",
       "ars_elemental",
@@ -24,14 +24,15 @@
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "skipped",
       "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "skipped",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "skipped",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
       "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "skipped"
     }
   },
   "loaded": {
-    "required": 400,
-    "executed": 279,
-    "skipped": 57,
+    "required": 430,
+    "executed": 299,
+    "skipped": 59,
     "absent": [
       "ars_zero",
       "toomanyglyphs",
@@ -54,14 +55,15 @@
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
       "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "executed",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
       "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
     }
   },
   "addons": {
-    "required": 400,
-    "executed": 296,
-    "skipped": 40,
+    "required": 430,
+    "executed": 316,
+    "skipped": 42,
     "absent": [
       "ars_elemental",
       "ars_zero",
@@ -84,14 +86,15 @@
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
       "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "executed",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "executed",
       "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
     }
   },
   "hazennstuff": {
-    "required": 400,
-    "executed": 274,
-    "skipped": 62,
+    "required": 430,
+    "executed": 294,
+    "skipped": 64,
     "absent": [
       "ars_elemental",
       "ars_zero",
@@ -113,7 +116,8 @@
     "scenarios": {
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "HazenNStuffGameTests#hnsWateredDown_registersEquipmentButNoSpellsSchoolsOrCatalog": "executed",
-      "HazenNStuffGameTests#hnsWateredDown_fireArmourScalesAnImportedFireGlyph": "executed"
+      "HazenNStuffGameTests#hnsWateredDown_fireArmourScalesAnImportedFireGlyph": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "executed"
     }
   }
 }

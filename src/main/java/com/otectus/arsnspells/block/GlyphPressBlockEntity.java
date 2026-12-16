@@ -134,6 +134,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     private long nextSourceScan = -1;
     private long nextOutputRetry;
     private int revision;
+    private int jobGeneration;
     /** Set by {@link #load} when a job was restored; cleared by its first tick's revalidation. */
     private boolean revalidateRestoredJob;
     /** Client view: whether a job is running, and its school colour, for the working visuals. */
@@ -177,6 +178,12 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             if (locked(slot)) return ItemStack.EMPTY;
             return super.extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public void setStackInSlot(int slot, ItemStack stack) {
+            if (locked(slot)) return;
+            super.setStackInSlot(slot, stack);
         }
 
         @Override
@@ -312,6 +319,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     public int jobSourceCost() { return job == null ? 0 : job.sourceCost; }
     public Pause pause() { return job == null ? Pause.NONE : job.pause; }
     public int revision() { return revision; }
+    public int jobGeneration() { return jobGeneration; }
+    public void inventoryChangedInPlace() { revision++; setChanged(); }
     @Nullable public UUID jobId() { return job == null ? null : job.id; }
 
     /** Result reason codes the start action answers with, besides the plan's own. */
@@ -344,6 +353,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         nextSourceScan = -1;
         nextOutputRetry = 0;
         takeFromBuffer();
+        jobGeneration++;
         revision++;
         setChanged();
         showWorking(true);
@@ -361,6 +371,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         source = Math.min(MAX_HELD_SOURCE, source + job.reservedSource);
         LOGGER.debug("[GlyphPress] {} job {} cancelled: {}", worldPosition, job.id, reason);
         job = null;
+        jobGeneration++;
         revision++;
         setChanged();
         showWorking(false);
@@ -468,14 +479,21 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
             cancel("inputs_missing");
             return;
         }
+        ItemStack result = plan.output().copy();
+        int maxOut = Math.min(result.getMaxStackSize(), items.getSlotLimit(SLOT_OUTPUT));
+        if (!output.isEmpty() && (!ItemStack.isSameItemSameTags(output, result) || output.getCount() + result.getCount() > maxOut)) {
+            running.pause = Pause.OUTPUT_BLOCKED;
+            nextOutputRetry = level.getGameTime() + 10;
+            return;
+        }
         scroll.shrink(1);
         plate.shrink(1);
         catalyst.shrink(running.catalysts);
-        ItemStack result = plan.output().copy();
         if (output.isEmpty()) output = result;
         else output.grow(result.getCount());
         // One mutation: the job is cleared first, so nothing observes inputs consumed with the job alive.
         job = null;
+        jobGeneration++;
         items.set(SLOT_SCROLL, scroll);
         items.set(SLOT_PLATE, plate);
         items.set(SLOT_CATALYST, catalyst);
@@ -545,11 +563,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     }
 
     private boolean pressAllowed() {
-        try {
-            return AnsConfig.ENABLE_GLYPH_PRESS.get() && AnsConfig.ironGlyphsEnabled();
-        } catch (IllegalStateException unloaded) {
-            return true;
-        }
+        return AnsConfig.glyphPressEnabled() && AnsConfig.ironGlyphsEnabled();
     }
 
     private void takeFromBuffer() {
@@ -571,14 +585,31 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         List<ISpecialSourceProvider> providers = SourceUtil.canTakeSource(worldPosition, level, radius);
         for (ISpecialSourceProvider provider : providers) {
             if (want <= 0) break;
+            if (!provider.isValid()) continue;
+            BlockPos srcPos = provider.getCurrentPos();
+            if (srcPos == null || !level.isLoaded(srcPos) || srcPos.equals(worldPosition)) continue;
             ISourceTile tile = provider.getSource();
             if (tile == null || tile == this) continue;
-            int take = Math.min(want, tile.getSource());
-            if (take <= 0) continue;
-            tile.removeSource(take);
-            source += take;
-            want -= take;
+            if (tile instanceof com.hollingsworth.arsnouveau.common.block.tile.CreativeSourceJarTile) {
+                int moved = want;
+                tile.removeSource(moved);
+                source += moved;
+                want -= moved;
+                sourceScans++;
+                setChanged();
+                continue;
+            }
+            int before = Math.max(0, tile.getSource());
+            int ask = Math.min(want, before);
+            if (ask <= 0) continue;
+            tile.removeSource(ask);
+            int after = Math.max(0, tile.getSource());
+            int moved = Math.max(0, Math.min(ask, before - after));
+            if (moved <= 0) continue;
+            source += moved;
+            want -= moved;
             sourceScans++;
+            setChanged();
         }
     }
 
@@ -662,12 +693,14 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
 
     @Override
     public int addSource(int amount) {
-        return setSource(source + Math.max(0, amount));
+        long target = (long) source + Math.max(0, amount);
+        return setSource((int) Math.min(Integer.MAX_VALUE, target));
     }
 
     @Override
     public int removeSource(int amount) {
-        return setSource(source - Math.max(0, amount));
+        long target = (long) source - Math.max(0, amount);
+        return setSource((int) Math.max(0L, target));
     }
 
     // ---- Persistence ----------------------------------------------------------------------
@@ -678,6 +711,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         tag.putInt("schema", SCHEMA_VERSION);
         tag.put("items", items.serializeNBT());
         tag.putInt("source", source);
+        tag.putInt("job_generation", jobGeneration);
         if (job != null) {
             CompoundTag jobTag = new CompoundTag();
             jobTag.putUUID("id", job.id);
@@ -703,11 +737,13 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         int schema = tag.contains("schema") ? tag.getInt("schema") : SCHEMA_VERSION;
         if (tag.contains("items")) items.deserializeNBT(tag.getCompound("items"));
         source = Math.max(0, Math.min(MAX_HELD_SOURCE, tag.getInt("source")));
+        jobGeneration = tag.contains("job_generation", Tag.TAG_INT) ? Math.max(0, tag.getInt("job_generation")) : 0;
         job = null;
         if (tag.contains("job", Tag.TAG_COMPOUND)) {
             if (schema > SCHEMA_VERSION) {
                 // A newer press format: keep every item and the Source it held, drop the job we cannot interpret.
                 source = Math.min(MAX_HELD_SOURCE, source + recoverReservation(tag.getCompound("job")));
+                jobGeneration++;
                 LOGGER.warn("[GlyphPress] {} was saved by a newer version (schema {}); its job is cancelled, items kept",
                     worldPosition, schema);
                 return;
@@ -723,6 +759,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
                     throw new IllegalArgumentException("source_cost out of range");
                 restored.duration = Math.max(1, jobTag.getInt("duration"));
                 restored.catalysts = jobTag.getInt("catalysts");
+                if (restored.catalysts < 0)
+                    throw new IllegalArgumentException("catalysts out of range");
                 restored.reservedSource = Math.max(0, Math.min(restored.sourceCost, jobTag.getInt("reserved_source")));
                 restored.progress = Math.max(0, Math.min(restored.duration, jobTag.getInt("progress")));
                 restored.pause = Pause.valueOf(jobTag.getString("pause"));
@@ -736,6 +774,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
             } catch (RuntimeException malformed) {
                 int recovered = recoverReservation(jobTag);
                 source = Math.min(MAX_HELD_SOURCE, source + recovered);
+                jobGeneration++;
                 LOGGER.warn("[GlyphPress] {} had an unreadable job; it is cancelled with its items kept and {} reserved Source returned",
                     worldPosition, recovered);
                 job = null;
@@ -812,6 +851,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
      */
     public void dropContents() {
         if (level == null) return;
+        if (job != null) jobGeneration++;
         job = null;
         source = 0;
         SimpleContainer container = new SimpleContainer(SLOT_COUNT);

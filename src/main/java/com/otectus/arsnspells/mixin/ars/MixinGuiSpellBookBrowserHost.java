@@ -58,6 +58,8 @@ public abstract class MixinGuiSpellBookBrowserHost extends BaseBook implements A
     @Unique private StandardDraft ans$resizeDraft;
     @Unique private ForgeEditorSupport.BookSession ans$bookSession;
     @Unique private boolean ans$supportedEditor;
+    @Unique private boolean ans$curioEditor;
+    @Unique private boolean ans$curioNeedsRebind;
     @Unique private static final AtomicBoolean ans$warnedReplacement = new AtomicBoolean();
 
     @Invoker("layoutAllGlyphs") protected abstract void ans$layoutAllGlyphs(int page);
@@ -65,14 +67,24 @@ public abstract class MixinGuiSpellBookBrowserHost extends BaseBook implements A
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void ans$createBrowser(InteractionHand ignored, CallbackInfo ci) {
+        String className = getClass().getName();
+        ans$curioEditor = ForgeEditorSupport.isCurioSpellBookEditorClass(className);
+        ans$supportedEditor = ForgeEditorSupport.isSupportedStandardEditorClass(className);
+        if (ans$curioEditor) {
+            // CurioSpellBookScreen calls super(MAIN_HAND) before initFromCurioStack populates bookStack/unlockedSpells.
+            ans$curioNeedsRebind = true;
+            ans$nativePalette = List.of();
+            ans$bookSession = ForgeEditorSupport.captureCurio(bookStack);
+            ans$browserController = new BrowserController(this);
+            return;
+        }
         ans$bookSession = ForgeEditorSupport.capture(hand, bookStack);
         ans$nativePalette = unlockedSpells.stream()
             .filter(part -> !(part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect)).toList();
-        ans$supportedEditor = getClass().getName().equals(GuiSpellBook.class.getName());
         if (!ans$supportedEditor && ans$warnedReplacement.compareAndSet(false, true))
             org.slf4j.LoggerFactory.getLogger(MixinGuiSpellBookBrowserHost.class).warn(
                 "Unsupported GuiSpellBook replacement subclass {}; preserving its native palette and disabling the ANS library host",
-                getClass().getName());
+                className);
         // Hidden is honoured even here, before the replacement's first layout reads these lists.
         if (!ans$supportedEditor && !com.otectus.arsnspells.client.glyph.BrowserModel.inUnsupportedEditorPalette(
                 com.otectus.arsnspells.config.AnsClientConfig.mode())) {
@@ -83,8 +95,29 @@ public abstract class MixinGuiSpellBookBrowserHost extends BaseBook implements A
         ans$browserController.tick();
     }
 
+    @Unique
+    private void ans$rebindCurioIfNeeded() {
+        if (!ans$curioEditor || !ans$curioNeedsRebind) return;
+        ans$curioNeedsRebind = false;
+        ans$bookSession = ForgeEditorSupport.captureCurio(bookStack);
+        ans$nativePalette = unlockedSpells.stream()
+            .filter(part -> !(part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect)).toList();
+        if (ans$browserController == null) {
+            ans$browserController = new BrowserController(this);
+        }
+        ans$browserController.tick();
+    }
+
     @Inject(method = {"init()V", "m_7856_()V"}, at = @At("HEAD"))
     private void ans$captureResizeDraft(CallbackInfo ci) {
+        ans$rebindCurioIfNeeded();
+        if (!ans$supportedEditor && !com.otectus.arsnspells.client.glyph.BrowserModel.inUnsupportedEditorPalette(
+                com.otectus.arsnspells.config.AnsClientConfig.mode())) {
+            unlockedSpells = unlockedSpells.stream()
+                .filter(part -> !(part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect))
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+            displayedGlyphs = new ArrayList<>(unlockedSpells);
+        }
         if (craftingCells.isEmpty()) return;
         ArrayList<AbstractSpellPart> recipe = new ArrayList<>();
         for (int i = 0; i < Math.min(10, craftingCells.size()); i++) recipe.add(craftingCells.get(i).getAbstractSpellPart());
@@ -120,7 +153,11 @@ public abstract class MixinGuiSpellBookBrowserHost extends BaseBook implements A
     /** Adds the editor-owned tick override; Ars's BaseBook inherits Screen's no-op implementation. */
     @Override
     public void tick() {
+        ans$rebindCurioIfNeeded();
         super.tick();
+        if (ans$curioEditor) {
+            ans$bookSession = ForgeEditorSupport.advanceCurioIdentityIfSynced(ans$bookSession, bookStack);
+        }
         if (ans$browserController != null) ans$browserController.tick();
         ans$updateBookmark();
     }
@@ -153,12 +190,12 @@ public abstract class MixinGuiSpellBookBrowserHost extends BaseBook implements A
     @Override public BrowserController browserController() { return ans$browserController; }
 
     @Override public Collection<AbstractSpellPart> browserKnowledge() {
-        return ans$supportedEditor ? ForgeEditorSupport.knowledge(ans$bookSession, false) : List.of();
+        return ans$supportedEditor ? ForgeEditorSupport.knowledge(ans$bookSession, bookStack, false) : List.of();
     }
 
     @Override public int browserBookTier() { return ForgeEditorSupport.bookTier(bookStack); }
     @Override public boolean browserCreative() { return ForgeEditorSupport.creative(bookStack); }
-    @Override public boolean browserOwnsBook() { return ans$supportedEditor && ForgeEditorSupport.ownsBook(ans$bookSession); }
+    @Override public boolean browserOwnsBook() { return ans$supportedEditor && ForgeEditorSupport.ownsBook(ans$bookSession, bookStack); }
 
     @Nullable
     @Override

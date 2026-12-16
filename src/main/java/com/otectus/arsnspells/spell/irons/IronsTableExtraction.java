@@ -74,7 +74,8 @@ public final class IronsTableExtraction {
             return refused(snapshot, index, poolId, "message.ars_n_spells.extract.newer_format");
         List<CompoundTag> entries = entriesFor(tag, poolId);
         if (entries.isEmpty()) return refused(snapshot, index, poolId, "message.ars_n_spells.extract.orphan");
-        if (entries.size() > 1) return refused(snapshot, index, poolId, "message.ars_n_spells.extract.duplicate");
+        if (entries.size() > 1 || IronsProxySlotWriter.countProxySlots(book, poolId) > 1)
+            return refused(snapshot, index, poolId, "message.ars_n_spells.extract.duplicate");
         CompoundTag entry = entries.get(0);
         if (!IronsBookBindingUtil.isCastableArsPayload(entry.getCompound(CrossCastNbt.TAG_ARS_SPELL)))
             return refused(snapshot, index, poolId, "message.ars_n_spells.extract.unreadable");
@@ -117,10 +118,11 @@ public final class IronsTableExtraction {
         List<CompoundTag> othersBefore = otherEntries(copy.getTag(), preview.poolId());
         if (!IronsProxySlotWriter.removeProxySlot(copy, preview.poolId())) return reject("the proxy slot could not be removed");
         if (!CrossCastNbt.removeEntryByProxyPoolId(copy.getOrCreateTag(), preview.poolId())) return reject("the sidecar entry could not be removed");
-        IronsProxySlotWriter.restoreBaseCapacity(copy);
+        IronsProxySlotWriter.restoreBaseCapacity(copy, 1);
         CompoundTag tag = copy.getTag();
         if (tag != null && CrossCastNbt.countArsEntries(tag) == 0) {
             tag.remove(CrossCastNbt.TAG_NATIVE_BASE_CAPACITY);
+            tag.remove(CrossCastNbt.TAG_ANS_ADDED_CAPACITY);
             if (tag.isEmpty()) copy.setTag(null);
         }
         if (!entriesFor(copy.getTag(), preview.poolId()).isEmpty()) return reject("the entry is still present");

@@ -51,7 +51,7 @@ public abstract class MixinSanctifiedAbstractSpell {
         }
         
         // Audit F13: this bypass must track the LP system's own master toggle, not
-        // mana unification — CursedRingHandler / IronsLPHandler are gated on
+        // mana unification — CursedRingHandler / IronsCastPayments are gated on
         // ENABLE_LP_SYSTEM. Guarding on the unification toggle meant that with
         // unification off + LP on, ANS charged LP while Covenant's native check
         // still ran (the double-penalty this mixin exists to prevent), and with
@@ -63,7 +63,7 @@ public abstract class MixinSanctifiedAbstractSpell {
         
         LOGGER.debug("Intercepting Sanctified Legacy LP check for {}", player.getName().getString());
 
-        // Our LP system (IronsLPHandler / CursedRingHandler) handles this player's LP costs.
+        // Our LP system (IronsCastPayments / CursedRingHandler) handles this player's LP costs.
         // Return true to bypass Sanctified Legacy's native LP check and death penalty.
         // This prevents the "instant death" bug when scrolls or spells trigger
         // Sanctified Legacy's handler before our system processes the cost.

@@ -270,4 +270,40 @@ class NativePaymentBoundaryTest {
         assertEquals(100d,pool.values.get(ResourceUnit.ARS_MANA));assertEquals(100d,pool.values.get(ResourceUnit.IRONS_MANA));
     }
 
+    @Test void c2_acceptsNativeWriteRejectsPositiveNoChangeIncreaseAndZeroReported() {
+        assertFalse(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 105, 0, true, null)),
+            "positive debit whose pool balance rose with reported=0 must be rejected");
+        assertFalse(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 100, 10, true, null)),
+            "positive debit with unchanged balance must be rejected even when reported=10");
+        assertTrue(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 96, 4, true, null)),
+            "intentional listener discount must still be accepted");
+        assertTrue(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 85, 15, true, null)),
+            "intentional listener surcharge must still be accepted");
+    }
+
+    @Test void a3_floatBackedPoolSettlesCreditAtRepresentableTarget() {
+        Pool pool = new Pool(100.0d, 2.77f) {
+            @Override public double expectedAfterCredit(ResourceUnit unit, double before, double amount) {
+                return unit == ResourceUnit.IRONS_MANA ? (double) ((float) before + (float) amount) : before + amount;
+            }
+            @Override public double credit(UUID player, ResourceUnit unit, double amount) {
+                credits++;
+                float before = values.get(unit).floatValue();
+                float after = Math.min((float) cap, before + (float) amount);
+                values.put(unit, (double) after);
+                return (double) after - (double) before;
+            }
+        };
+        pool.floats = true;
+        pool.cap = 500.0d;
+        AttemptLedger ledger = new AttemptLedger();
+        CastAttempt attempt = ledger.open(PLAYER, "irons-book", 0, quote(0, 1), 0L);
+        attempt.validate();
+        attempt.markQuoted();
+        ledger.reserve(attempt, pool);
+        pool.values.put(ResourceUnit.IRONS_MANA, (double) (1.77f + 5.3f));
+        ledger.cancel(attempt, pool);
+        assertTrue(attempt.isReleased(), "float32 representable target 8.07f must settle immediately without sub-ULP residue");
+        assertEquals(0, ledger.openCount());
+    }
 }

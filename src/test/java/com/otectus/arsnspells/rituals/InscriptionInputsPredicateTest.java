@@ -96,5 +96,19 @@ class InscriptionInputsPredicateTest {
         stack.putString(CrossCastNbt.TAG_CROSS_MOD_SPELLS, "not-a-list");
         assertFalse(InscriptionInputs.isInscribed(stack),
             "wrong tag type at the cross-spells key must not register as inscribed");
+        assertTrue(CrossCastNbt.hasUndecodableCrossSpells(stack),
+            "wrong tag type at cross-spells must flag as undecodable for safe uninscription refusal");
+    }
+
+    @Test
+    void emptyAndCompoundListAreNotUndecodable() {
+        CompoundTag empty = new CompoundTag();
+        assertFalse(CrossCastNbt.hasUndecodableCrossSpells(empty));
+        CrossCastNbt.addCrossModSpellToTag(empty,
+            new ResourceLocation("irons_spellbooks", "fireball"), 1,
+            CrossSpellType.IRONS_SPELLBOOKS, null);
+        assertFalse(CrossCastNbt.hasUndecodableCrossSpells(empty));
+        empty.getList(CrossCastNbt.TAG_CROSS_MOD_SPELLS, 10).clear();
+        assertFalse(CrossCastNbt.hasUndecodableCrossSpells(empty));
     }
 }

@@ -3,9 +3,14 @@ package com.otectus.arsnspells.compat;
 import com.hollingsworth.arsnouveau.api.spell.AbstractSpellPart;
 import com.hollingsworth.arsnouveau.api.util.CuriosUtil;
 import com.otectus.arsnspells.config.AnsConfig;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -128,6 +133,7 @@ public class SanctifiedLegacyCompat {
     // reservation, so storeAura is resolved alongside drainAura and its absence is reported
     // rather than hidden.
     private static java.lang.reflect.Method auraChunkStoreAuraMethod = null;
+    private static java.lang.reflect.Method auraChunkGetDrainSpotMethod = null;
     private static boolean naturesAuraReflectionResolved = false;
 
     /**
@@ -220,17 +226,75 @@ public class SanctifiedLegacyCompat {
             && getCurrentEssenceMethod != null && syphonMethod != null && setCurrentEssenceMethod != null;
     }
 
+    /** Resolve a player's Blood Magic LP for transactions; throws when the provider is unavailable. */
+    public static int transactionBloodMagicLP(UUID playerId) {
+        if (!isBloodMagicAvailable() || playerId == null) {
+            throw new IllegalStateException("Blood Magic provider unavailable");
+        }
+        try {
+            Object network = getSoulNetworkMethod.invoke(null, playerId);
+            if (network == null) {
+                throw new IllegalStateException("Blood Magic Soul Network is null for " + playerId);
+            }
+            Object essence = getCurrentEssenceMethod.invoke(network);
+            if (!(essence instanceof Number number)) {
+                throw new IllegalStateException("Unexpected Blood Magic essence response");
+            }
+            return number.intValue();
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Failed to read Blood Magic LP", error);
+        }
+    }
+
+    /** Syphon Blood Magic LP by UUID for transactions; throws when the provider fails. */
+    public static int transactionDebitBloodMagicLP(UUID playerId, int amount) {
+        if (amount <= 0) {
+            return 0;
+        }
+        int before = transactionBloodMagicLP(playerId);
+        int want = Math.min(amount, Math.max(0, before));
+        if (want <= 0) {
+            return 0;
+        }
+        try {
+            Object network = getSoulNetworkMethod.invoke(null, playerId);
+            if (network == null) {
+                throw new IllegalStateException("Blood Magic Soul Network is null for " + playerId);
+            }
+            syphonMethod.invoke(network, want);
+            int after = transactionBloodMagicLP(playerId);
+            return Math.max(0, before - after);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Failed to syphon Blood Magic LP", error);
+        }
+    }
+
+    /** Credit Blood Magic LP by UUID for transaction refunds; works even when the player is offline. */
+    public static int transactionCreditBloodMagicLP(UUID playerId, int amount) {
+        if (amount <= 0) {
+            return 0;
+        }
+        int before = transactionBloodMagicLP(playerId);
+        try {
+            Object network = getSoulNetworkMethod.invoke(null, playerId);
+            if (network == null) {
+                throw new IllegalStateException("Blood Magic Soul Network is null for " + playerId);
+            }
+            int target = (int) Math.min(Integer.MAX_VALUE, (long) before + amount);
+            setCurrentEssenceMethod.invoke(network, target);
+            int after = transactionBloodMagicLP(playerId);
+            return Math.max(0, after - before);
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Failed to credit Blood Magic LP", error);
+        }
+    }
+
     /** Return a reservation to the same Soul Network; never substitute health for LP. */
     public static int creditBloodMagicLP(Player player, int amount) {
         if (!isBloodMagicAvailable() || player == null || amount <= 0) return 0;
         try {
-            Object network = getSoulNetworkMethod.invoke(null, player.getUUID());
-            if (network == null) return 0;
-            int before = ((Number) getCurrentEssenceMethod.invoke(network)).intValue();
-            int target = (int) Math.min(Integer.MAX_VALUE, (long) before + amount);
-            setCurrentEssenceMethod.invoke(network, target);
-            return Math.max(0, ((Number) getCurrentEssenceMethod.invoke(network)).intValue() - before);
-        } catch (ReflectiveOperationException error) {
+            return transactionCreditBloodMagicLP(player.getUUID(), amount);
+        } catch (RuntimeException error) {
             LOGGER.error("Could not release the Blood Magic LP reservation", error);
             return 0;
         }
@@ -326,6 +390,7 @@ public class SanctifiedLegacyCompat {
             auraChunkTriangulateMethod = tryGetStatic(chunkCls, "triangulateAuraInArea", levelCls, posCls, int.class);
             auraChunkDrainAuraMethod = tryGetInstance(chunkCls, "drainAura", posCls, int.class);
             auraChunkStoreAuraMethod = tryGetInstance(chunkCls, "storeAura", posCls, int.class);
+            auraChunkGetDrainSpotMethod = tryGetInstance(chunkCls, "getDrainSpot", posCls);
 
             naturesAuraReflectionResolved = true;
             boolean ok = auraChunkGetAuraChunkMethod != null
@@ -657,29 +722,81 @@ public class SanctifiedLegacyCompat {
         return 0;
     }
 
-    /** Receipt fixes both the world and the exact aura spot so cancellation cannot move aura. */
-    public record AuraReceipt(Object chunk, net.minecraft.core.BlockPos spot, int amount) {}
+    /** Value-only receipt fixing the world key and exact spot without retaining chunk references. */
+    public record AuraReceipt(ResourceKey<Level> dimension, BlockPos spot, int amount) {}
+
+    public static BlockPos findHighestAuraSpot(Player player) {
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer) || !isAuraBridgeComplete()) {
+            return null;
+        }
+        try {
+            BlockPos pos = player.blockPosition();
+            Object highest = auraChunkGetHighestSpotMethod.invoke(null, player.level(), pos, COVENANT_AURA_RADIUS, pos);
+            if (highest instanceof BlockPos spot && player.level().isLoaded(spot)) {
+                return spot.immutable();
+            }
+        } catch (ReflectiveOperationException error) {
+            LOGGER.error("Could not resolve highest aura spot", error);
+        }
+        return null;
+    }
+
+    public static boolean isAuraSpotLoaded(MinecraftServer server, AuraReceipt receipt) {
+        if (server == null || receipt == null) {
+            return false;
+        }
+        ServerLevel level = server.getLevel(receipt.dimension());
+        return level != null && level.isLoaded(receipt.spot());
+    }
+
+    public static double getAuraAtSpot(MinecraftServer server, ResourceKey<Level> dimension, BlockPos spot) {
+        if (server == null || dimension == null || spot == null || !isAuraBridgeComplete()) {
+            throw new IllegalStateException("Original aura source unavailable");
+        }
+        ServerLevel level = server.getLevel(dimension);
+        if (level == null || !level.isLoaded(spot)) {
+            throw new IllegalStateException("Original aura chunk is not loaded");
+        }
+        try {
+            Object chunk = auraChunkGetAuraChunkMethod.invoke(null, level, spot);
+            if (chunk == null) {
+                throw new IllegalStateException("Original aura chunk missing");
+            }
+            Object raw = auraChunkGetDrainSpotMethod.invoke(chunk, spot);
+            if (!(raw instanceof Number delta)) {
+                throw new IllegalStateException("Unexpected aura spot response");
+            }
+            return (double) Integer.MAX_VALUE + delta.longValue();
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("Could not read original aura spot", error);
+        }
+    }
 
     public static AuraReceipt reserveCovenantAura(Player player, int amount) {
         if (!(player instanceof net.minecraft.server.level.ServerPlayer) || amount <= 0 || !isAuraBridgeComplete()) return null;
         try {
-            var pos = player.blockPosition();
-            Object highest = auraChunkGetHighestSpotMethod.invoke(null, player.level(), pos, COVENANT_AURA_RADIUS, pos);
-            if (!(highest instanceof net.minecraft.core.BlockPos spot) || !player.level().hasChunkAt(spot)) return null;
+            BlockPos spot = findHighestAuraSpot(player);
+            if (spot == null) return null;
             Object chunk = auraChunkGetAuraChunkMethod.invoke(null, player.level(), spot);
             if (chunk == null) return null;
             Object result = auraChunkDrainAuraMethod.invoke(chunk, spot, amount);
-            return result instanceof Number moved ? new AuraReceipt(chunk, spot.immutable(), Math.max(0, moved.intValue())) : null;
+            return result instanceof Number moved
+                ? new AuraReceipt(player.level().dimension(), spot, Math.max(0, moved.intValue()))
+                : null;
         } catch (ReflectiveOperationException error) {
             LOGGER.error("Could not reserve aura at its native source", error);
             return null;
         }
     }
 
-    public static int releaseCovenantAura(AuraReceipt receipt, int amount) {
-        if (receipt == null || amount <= 0 || auraChunkStoreAuraMethod == null) return 0;
+    public static int releaseCovenantAura(MinecraftServer server, AuraReceipt receipt, int amount) {
+        if (server == null || receipt == null || amount <= 0 || !isAuraBridgeComplete()) return 0;
+        ServerLevel level = server.getLevel(receipt.dimension());
+        if (level == null || !level.isLoaded(receipt.spot())) return 0;
         try {
-            Object result = auraChunkStoreAuraMethod.invoke(receipt.chunk(), receipt.spot(), Math.min(amount, receipt.amount()));
+            Object chunk = auraChunkGetAuraChunkMethod.invoke(null, level, receipt.spot());
+            if (chunk == null) return 0;
+            Object result = auraChunkStoreAuraMethod.invoke(chunk, receipt.spot(), Math.min(amount, receipt.amount()));
             return result instanceof Number moved ? Math.max(0, moved.intValue()) : 0;
         } catch (ReflectiveOperationException error) {
             LOGGER.error("Could not release aura to its original native source", error);
@@ -694,7 +811,8 @@ public class SanctifiedLegacyCompat {
             && auraChunkGetHighestSpotMethod != null
             && auraChunkTriangulateMethod != null
             && auraChunkDrainAuraMethod != null
-            && auraChunkStoreAuraMethod != null;
+            && auraChunkStoreAuraMethod != null
+            && auraChunkGetDrainSpotMethod != null;
     }
 
     /** Whether Covenant of the Seven itself is installed, as opposed to Enigmatic Legacy. */

@@ -45,6 +45,12 @@ Read the refusal banner inside the Press UI (or have an op run `/ans glyph expla
 ### Why did my imported Iron's glyph turn "dormant"?
 Your server either set `enable_iron_glyphs = false`, lowered the spell's max level, or added a datapack deny rule. Learned glyphs and spells inside spellbooks are **never deleted** — dormant glyphs simply refuse cleanly before taking mana or cooldowns and immediately reactivate when re-enabled.
 
+### Does Ars 'n' Spells work with Ars Curio Spellbook (`ars_curio_spellbook`)?
+Yes (since `3.5.0`):
+- **Glyph Library & Display modes:** Opening the Curio spellbook screen exposes the **Iron's glyphs** bookmark and obeys **Organized**, **Individual levels**, and **Hidden**.
+- **HUD visibility:** Opening the radial menu of a Curios-equipped Ars spellbook hides Iron's spell bar when `hide_irons_spell_bar_in_ars_books = true`.
+- **Quick-casts & commands:** On `1.20.1` Forge, `CurioSpellbookActionPacket` casts restore `SpellContext.casterTool` to the worn Curios book (so holding another item in your main hand does not break casting context) and immediately reconcile shared-pool book tier and max mana. Commands (`/ans diagnose`, `/ans inspect`, `/ans glyph inspect`, `/ans export_to_irons_scroll`) fall back to the equipped Curios Ars spellbook when your main hand is empty.
+
 ### Why aren't all 1,110 imported glyphs cluttering my Ars Spellbook?
 By default (`iron_glyph_display_mode = "grouped"`), Ars 'n' Spells collapses learned levels per spell into clean grouped rows under the **Iron's glyphs** bookmark tab. Open **Mods -> Ars 'n' Spells -> Config -> Personal display** to toggle between **Organized (`grouped`)**, **Individual levels (`flat`)**, or **Hidden (`hidden`)** at any time.
 
@@ -67,7 +73,7 @@ Ars 'n' Spells normally retains copies of activated optional addon catalogs unde
 ```
 
 ### Multiplayer login fails with a network/protocol mismatch
-Make sure client and server run the **same Ars 'n' Spells version** (`3.4.6` / protocol `11` on `1.20.1` Forge; `3.4.6` / protocol `13` on `1.21.1` NeoForge; 3.4.6 changed nothing on the wire, so 3.4.5 still connects) and matching optional catalog settings (`config/ars_n_spells/bundled_catalogs.json` / `config/ars_n_spells/glyph_catalogs/`).
+Make sure client and server run the **same Ars 'n' Spells version** (`3.4.9` / protocol `12` on `1.20.1` Forge; `3.4.9` / protocol `14` on `1.21.1` NeoForge; `3.4.7` added adapter contract checks on join and `3.4.8`/`3.4.9` kept protocols `12`/`14`) and matching optional catalog settings (`config/ars_n_spells/bundled_catalogs.json` / `config/ars_n_spells/glyph_catalogs/`).
 
 ---
 

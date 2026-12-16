@@ -64,8 +64,13 @@ public enum ScrollKind {
         if (!IronsBookBindingUtil.isIronsScroll(stack)) {
             return OTHER;
         }
+        if (stack.hasTag() && CrossCastNbt.hasUnsupportedFormat(stack.getTag())) {
+            return INVALID;
+        }
         if (stack.hasTag() && CrossCastNbt.hasCrossModSpells(stack.getTag())) {
-            if (CrossCastNbt.schemaVersion(stack.getTag()) > CrossCastNbt.SCHEMA_VERSION) {
+            if (IronsCompat.isLoaded()
+                && (!com.otectus.arsnspells.spell.irons.IronsScrollFactory.hasReadableContainer(stack)
+                    || !com.otectus.arsnspells.spell.irons.IronsScrollFactory.isNativeContainerEmpty(stack))) {
                 return INVALID;
             }
             return IronsBookBindingUtil.extractSingleArsEntry(stack)
