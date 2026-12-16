@@ -118,4 +118,35 @@ class AffinityDecayResidualTest {
         assertEquals(1, decay.accrue(SCHOOL, 0.1),
             "the first school's 0.9 remainder must be unaffected by the other school");
     }
+
+    @Test
+    void multipleShortSessionsPersistDecayTicksAndSchoolUseClearsRemainder() {
+        AffinityData session1 = new AffinityData();
+        session1.setLevel(SCHOOL, 100);
+        for (int t = 0; t < 40; t++) {
+            assertEquals(0, session1.advanceDecayTicks(120));
+        }
+        assertEquals(40, session1.getDecayTicks());
+
+        var encoded = AffinityData.CODEC.encodeStart(JsonOps.INSTANCE, session1).getOrThrow();
+        AffinityData session2 = AffinityData.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+        assertEquals(40, session2.getDecayTicks());
+
+        for (int t = 0; t < 79; t++) {
+            assertEquals(0, session2.advanceDecayTicks(120));
+        }
+        assertEquals(120, session2.advanceDecayTicks(120));
+        assertEquals(0, session2.getDecayTicks());
+
+        // Positive school cast clears carried decay remainder for that school.
+        session2.getDecayAccumulator().accrue(SCHOOL, 0.9);
+        session2.addLevel(SCHOOL, 1);
+        assertEquals(0.0, session2.getDecayAccumulator().remainderOf(SCHOOL), 1.0e-9);
+
+        // Disabled interval leaves decayTicks untouched; shortened interval prorates accumulated ticks.
+        session2.setDecayTicks(90);
+        assertEquals(0, session2.advanceDecayTicks(0));
+        assertEquals(90, session2.getDecayTicks());
+        assertEquals(91, session2.advanceDecayTicks(60));
+    }
 }

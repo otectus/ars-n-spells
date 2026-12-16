@@ -32,16 +32,33 @@ public final class RitualFeedback {
      */
     private static final int FEEDBACK_RADIUS = 16;
 
+    @Nullable
+    private static volatile java.util.function.BiConsumer<BlockPos, String> observer;
+
     private RitualFeedback() {}
+
+    /** Test-only hook to observe exact emitted translation keys without fake chat plumbing. */
+    public static void setObserverForTesting(@Nullable java.util.function.BiConsumer<BlockPos, String> listener) {
+        observer = listener;
+    }
 
     public static void error(Level level, BlockPos pos, @Nullable UUID initiator,
                              String key, Object... args) {
+        notifyObserver(pos, key);
         send(level, pos, initiator, Component.translatable(key, args), ChatFormatting.RED);
     }
 
     public static void success(Level level, BlockPos pos, @Nullable UUID initiator,
                                String key, Object... args) {
+        notifyObserver(pos, key);
         send(level, pos, initiator, Component.translatable(key, args), ChatFormatting.GREEN);
+    }
+
+    private static void notifyObserver(@Nullable BlockPos pos, String key) {
+        var listener = observer;
+        if (listener != null && pos != null) {
+            listener.accept(pos, key);
+        }
     }
 
     private static void send(Level level, BlockPos pos, @Nullable UUID initiator,

@@ -124,8 +124,10 @@ public class GlyphPressScreen extends AbstractContainerScreen<GlyphPressMenu> {
     }
 
     private void send(int action) {
+        String revision = GlyphPressRequestHandler.revision(menu);
+        if (revision.isEmpty()) return;
         LoomRequestContext context = new LoomRequestContext(menu.containerId, menu.sessionId(), UUID.randomUUID(),
-            GlyphPressRequestHandler.revision(menu), GlyphBehavior.current().digest());
+            revision, GlyphBehavior.current().digest());
         latestRequest = context;
         PacketDistributor.sendToServer(new GlyphPressActionPayload(action, context));
     }

@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Observed installation state, explicitly separate from gameplay verification. */
 public final class CompatibilityScreen extends VanillaPanelScreen {
-    private static final List<String> MODS = List.of("ars_nouveau", "irons_spellbooks", "ars_elemental", "ars_zero", "toomanyglyphs", "covenant_of_the_seven", "curios", "jei", "emi");
+    private static final List<String> MODS = List.of("ars_nouveau", "irons_spellbooks", "ars_elemental", "ars_zero", "toomanyglyphs", "covenant_of_the_seven", "curios", com.otectus.arsnspells.compat.CompatIds.ARS_CURIO_SPELLBOOK, "jei", "emi");
     private final Screen parent;
     private int page;
     private int left, top;

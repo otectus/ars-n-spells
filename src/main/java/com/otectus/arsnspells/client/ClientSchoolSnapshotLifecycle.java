@@ -1,5 +1,6 @@
 package com.otectus.arsnspells.client;
 
+import com.otectus.arsnspells.network.AffinityBulkSyncPayload;
 import com.otectus.arsnspells.util.SchoolMappings;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -10,7 +11,15 @@ import net.neoforged.bus.api.SubscribeEvent;
 @EventBusSubscriber(modid = "ars_n_spells", value = Dist.CLIENT)
 public final class ClientSchoolSnapshotLifecycle {
     private ClientSchoolSnapshotLifecycle() {}
-    @SubscribeEvent public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+
+    @SubscribeEvent
+    public static void connect(ClientPlayerNetworkEvent.LoggingIn event) {
+        AffinityBulkSyncPayload.resetClientAssembler();
+    }
+
+    @SubscribeEvent
+    public static void disconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        AffinityBulkSyncPayload.resetClientAssembler();
         SchoolMappings.reset();
         ClientSettings.reset();
     }

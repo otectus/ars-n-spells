@@ -192,6 +192,12 @@ public final class IronsCastLifecycle {
             AlternativePayment.commit(frame.alternativeId);
         }
         frame.started = true; frame.session.started++; trace(frame, "effect_started");
+        DenialFeedbackThrottle.clear(frame.player.getUUID());
+        if (frame.outcome != null && frame.outcome.cross()
+                && !(frame.spell instanceof com.otectus.arsnspells.spell.irons.ArsCrossProxySpell)
+                && frame.session.started == 1) {
+            com.otectus.arsnspells.util.AdvancementUtil.grant(frame.player, "first_cross_cast");
+        }
         commitTraining(frame);
         PaymentTimeline.record(frame.player.getUUID(), -1, PaymentTimeline.Kind.NATIVE_EFFECT, frame.spell.getSpellId(),
             "level=" + frame.level + " step=" + frame.session.sequence);
@@ -351,21 +357,26 @@ public final class IronsCastLifecycle {
         String stage = frame.started ? "failed_during_effect" : frame.session.started > 0 ? "interrupted_after_effect" : "aborted_before_effect";
         boolean shortage = failure == null && payment != null && payment.shortage();
         String who = LogPrivacy.token(frame.player.getUUID());
+        String reasonKey = payment != null ? payment.reason().name() : (failure != null ? failure.getClass().getSimpleName() : "abort");
+        boolean allowFeedback = DenialFeedbackThrottle.allow(frame.player.getUUID(), frame.spell.getSpellId(), reasonKey);
         if (shortage) {
-            if (AnsConfig.DEBUG_MODE.get() && com.otectus.arsnspells.util.LogThrottle.allow(frame.player.getUUID(), 1000))
+            if (AnsConfig.DEBUG_MODE.get() && (allowFeedback || com.otectus.arsnspells.util.LogThrottle.allow(frame.player.getUUID(), 1000)))
                 LOG.info("[CastPayment] attempt={} step={} player={} spell={}/{} source={} stage={} reason={} unit={} required={} available={} quote={}",
                     frame.session.id, frame.session.sequence, who, frame.spell.getSpellId(), frame.level, frame.source, stage,
                     payment.reason(), payment.failureUnit(), payment.required(), payment.available(), legs(frame.quote));
-            frame.player.displayClientMessage(shortageMessage(frame, payment), true);
+            if (allowFeedback) {
+                frame.player.displayClientMessage(shortageMessage(frame, payment), true);
+            }
             return;
         }
-        if (com.otectus.arsnspells.util.LogThrottle.allow(frame.player.getUUID(), 1000))
+        if (allowFeedback) {
             LOG.warn("[CastPayment] attempt={} step={} player={} spell={}/{} source={} stage={} reason={} unit={} quote={} payment={} exception={}",
                 frame.session.id, frame.session.sequence, who, frame.spell.getSpellId(), frame.level, frame.source, stage,
                 payment == null ? "none" : payment.reason(), payment == null ? "none" : payment.failureUnit(), legs(frame.quote),
                 payment, failure == null ? "none" : failure.toString());
-        if (failure != null) LOG.debug("[CastPayment] exception", failure);
-        frame.player.displayClientMessage(Component.translatable("message.ars_n_spells.cast.payment_failed"), true);
+            if (failure != null) LOG.debug("[CastPayment] exception", failure);
+            frame.player.displayClientMessage(Component.translatable("message.ars_n_spells.cast.payment_failed"), true);
+        }
     }
 
     private static Component shortageMessage(Frame frame, NativePayment.Result payment) {
@@ -407,8 +418,9 @@ public final class IronsCastLifecycle {
     public static void logout(ServerPlayer player) {
         MagicData data = MagicData.getPlayerMagicData(player);
         SESSIONS.remove(data); ABORTED.remove(data); COOLDOWNS.remove(player.getUUID());
+        DenialFeedbackThrottle.clear(player.getUUID());
     }
-    public static void stop() { SESSIONS.clear(); ABORTED.clear(); COOLDOWNS.clear(); ACTIVE.remove(); }
+    public static void stop() { SESSIONS.clear(); ABORTED.clear(); COOLDOWNS.clear(); ACTIVE.remove(); DenialFeedbackThrottle.clearAll(); }
     /** Sessions that ended through a payment or boundary failure; read by diagnostics and GameTests. */
     public static long failedSessions() { return failedSessions; }
     /** Channels ANS finished as native final pulses because the next pulse was unaffordable. */

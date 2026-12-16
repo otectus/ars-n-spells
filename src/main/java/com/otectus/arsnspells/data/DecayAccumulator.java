@@ -35,8 +35,35 @@ public final class DecayAccumulator {
             .xmap(DecayAccumulator::fromMap, DecayAccumulator::snapshot);
 
     private final Map<String, Double> remainders = new HashMap<>();
+    private int decayTicks;
 
     public DecayAccumulator() {}
+
+    public int getDecayTicks() {
+        return decayTicks;
+    }
+
+    public void setDecayTicks(int ticks) {
+        this.decayTicks = Math.max(0, ticks);
+    }
+
+    /**
+     * Advances online decay time by one tick. Returns the accumulated tick span (which may
+     * exceed {@code interval} if the config interval was shortened mid-progress) once
+     * {@code interval} online ticks have elapsed, resetting the counter to 0; otherwise 0.
+     */
+    public int advanceDecayTicks(int interval) {
+        if (interval <= 0) {
+            return 0;
+        }
+        decayTicks++;
+        if (decayTicks < interval) {
+            return 0;
+        }
+        int elapsed = decayTicks;
+        decayTicks = 0;
+        return elapsed;
+    }
 
     private static DecayAccumulator fromMap(Map<String, Double> raw) {
         DecayAccumulator acc = new DecayAccumulator();

@@ -71,7 +71,7 @@ public final class GlyphDiagnosticsCommands {
     private static int inspect(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
         ServerPlayer player = source.getPlayerOrException();
-        ItemStack held = player.getMainHandItem();
+        ItemStack held = com.otectus.arsnspells.compat.curios.CuriosAccess.mainHandOrEquippedArsSpellBook(player);
         if (held.getItem() instanceof ImportedGlyphItem glyph) {
             describe(source, glyph.effect());
             return 1;

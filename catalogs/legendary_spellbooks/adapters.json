@@ -1,0 +1,155 @@
+{
+ "_comment": "Strict adapter assignments for Legendary Spellbooks (legendary_spellbooks) v0.4.0 on NeoForge 1.21.1.",
+ "spells": {
+  "legendary_spellbooks:ambush_thorns": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Erupts thorn tendrils around the caster."
+  },
+  "legendary_spellbooks:annihilation_arrow": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Fires an AnnihilationArrowEntity magic projectile aimed at the Ars target."
+  },
+  "legendary_spellbooks:annihilation_beam": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Projects a directional Annihilation beam from the caster."
+  },
+  "legendary_spellbooks:annihilation_bomb": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Launches a SpellAnnihilationBombEntity projectile aimed at the Ars target."
+  },
+  "legendary_spellbooks:annihilation_resonance": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Emits an annihilation resonance pulse centered on the caster."
+  },
+  "legendary_spellbooks:annihilation_shockwave": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Launches ground-tracking annihilation flame strikes from the caster."
+  },
+  "legendary_spellbooks:cloud_rail": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Releases a forward line of SpellCloudEntity hazards from the caster."
+  },
+  "legendary_spellbooks:cloud_ring": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Surrounds the caster with a ring of SpellCloudEntity hazards."
+  },
+  "legendary_spellbooks:collapsed_kingdoms_legion": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons owned Haunted Guard and Haunted Knight allies at the target spot."
+  },
+  "legendary_spellbooks:cumulo_charge": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "Targets an entity via preCastTargetHelper for a charging CumuloChargeEntity."
+  },
+  "legendary_spellbooks:energy_beam": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Projects a directional lightning EnergyBeamEntity from the caster."
+  },
+  "legendary_spellbooks:flame_eater": {
+   "adapter": "ars_n_spells:entity",
+   "target": "entity",
+   "reason": "Marks entity targets via preCastTargetHelper and erupts SpellFireColumnEntity pillars."
+  },
+  "legendary_spellbooks:flame_sector": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Erupts a forward sector of SpellFireColumnEntity pillars from the caster."
+  },
+  "legendary_spellbooks:flameborn_drift": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Performs a caster-relative annihilation dash with flame drift trail."
+  },
+  "legendary_spellbooks:fossilized_fury": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons owned Skeloraptor allies at the target spot."
+  },
+  "legendary_spellbooks:glacier_eruption": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Erupts a forward line of SpellIceSpikeEntity spikes from the caster."
+  },
+  "legendary_spellbooks:glacier_ringburst": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Surrounds the caster with a ring of SpellIceSpikeEntity spikes."
+  },
+  "legendary_spellbooks:hematite_trishula": {
+   "adapter": "ars_n_spells:projectile",
+   "target": "any",
+   "reason": "Throws a SpellSoulTridentEntity projectile aimed at the Ars target."
+  },
+  "legendary_spellbooks:nimbus_array": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Manifests a caster-relative thunder cloud array."
+  },
+  "legendary_spellbooks:overgrown_shockwave": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Sends out ground-hugging SpellPoisonousShockwaveEntity hazards from the caster."
+  },
+  "legendary_spellbooks:possessed_soul_blade": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Unleashes forward SoulBladeEntity slashes from the caster."
+  },
+  "legendary_spellbooks:possessed_wing": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Grants caster wing strike mobility and slash impulse."
+  },
+  "legendary_spellbooks:quad_tornado": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Unleashes four caster-centered Tornado projectiles outward."
+  },
+  "legendary_spellbooks:release_riftwalker_predator": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons owned Annihilation Pursuer allies at the target spot."
+  },
+  "legendary_spellbooks:sentinel_saturation": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Launches DuneSentinelPhantomEntity strikes around the caster."
+  },
+  "legendary_spellbooks:summon_flameborn_knights": {
+   "adapter": "ars_n_spells:summon",
+   "target": "position",
+   "reason": "Summons owned Flameborn Guard and Flameborn Warrior allies at the target spot."
+  },
+  "legendary_spellbooks:thunder_fanburst": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Releases a fan burst of lightning bolts from the caster."
+  },
+  "legendary_spellbooks:tornado": {
+   "adapter": "ars_n_spells:position",
+   "target": "any",
+   "reason": "Targets an entity or hit location via preCastTargetHelper/RaycastBuilder to summon Tornado."
+  },
+  "legendary_spellbooks:triple_nimbus_array": {
+   "adapter": "ars_n_spells:self",
+   "target": "self",
+   "reason": "Manifests a triple nimbus cloud formation relative to the caster."
+  }
+ },
+ "restricted": {
+  "legendary_spellbooks:annihilation_geyser": {
+   "reason": "Exclusive to the Annihilator's Protocol spellbook (Curios spellbook-only, allowLooting=false, allowCrafting=false)."
+  }
+ }
+}

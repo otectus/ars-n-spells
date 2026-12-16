@@ -146,6 +146,7 @@ public final class CarrierReconciler {
         if (removedAny && noEntriesLeft) {
             IronsProxySlotWriter.restoreBaseCapacity(stack);
             stack.remove(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get());
+            stack.remove(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get());
         }
         return removedAny;
     }

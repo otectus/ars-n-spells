@@ -6,6 +6,11 @@ on:
   push:
     branches: [main, "release/**", "port/neoforge-1.21.1", "codex/3.3.0-neoforge-audit"]
   workflow_dispatch:
+    inputs:
+      companion_ref:
+        description: 'Explicit companion Forge branch or commit SHA for paired parity verification'
+        required: false
+        default: 'main'
 
 permissions:
   contents: read
@@ -75,6 +80,35 @@ jobs:
           path: |
             ${{ runner.temp }}/ans-first/reports/tests/test
             ${{ runner.temp }}/ans-first/test-results/test
+
+  loader-parity:
+    name: Paired Forge parity audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPANION_REF: ${{ github.event.inputs.companion_ref || 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout explicit companion Forge revision
+        uses: actions/checkout@v4
+        with:
+          repository: otectus/ars-n-spells
+          ref: ${{ env.COMPANION_REF }}
+          path: companion-forge
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record compared revisions and run paired parity checks
+        run: |
+          echo "NeoForge commit: $(git rev-parse HEAD)"
+          echo "Forge ref ($COMPANION_REF) commit: $(git -C companion-forge rev-parse HEAD)"
+          python3 tools/verify_loader_parity.py --forge companion-forge --section behaviour
+          python3 tools/verify_loader_parity.py --forge companion-forge --report build/loader-parity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neoforge-loader-parity-report
+          path: build/loader-parity.json
 
   gametest:
     name: NeoForge GameTests (${{ matrix.profile }})

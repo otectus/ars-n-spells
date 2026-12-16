@@ -85,12 +85,21 @@
       "summary": "Supported companion mods, multiplayer protocol enforcement, safe mod removal safeguards, and architectural notes for the 1.21.1 NeoForge port."
     },
     {
+      "file": "HAZEN_N_STUFF.md",
+      "slug": "ars-n-spells-hazen-n-stuff",
+      "title": "Ars 'n Spells: Hazen 'n Stuff Integration",
+      "nav_title": "Hazen 'n Stuff",
+      "section": "pack-makers",
+      "order": 9,
+      "summary": "Loader-specific Hazen 'n Stuff integration covering the 38-spell NeoForge 1.21.1 glyph catalog, Radiance/Shadow/Cosmic/Hydro schools, and Forge 1.20.1 Watered Down gear scaling."
+    },
+    {
       "file": "PACK_AUTHORS.md",
       "slug": "ars-n-spells-pack-authors",
       "title": "Ars 'n Spells: Pack Authors & Datapacks",
       "nav_title": "Pack Authors & Datapacks",
       "section": "pack-makers",
-      "order": 9,
+      "order": 10,
       "summary": "Copy-pasteable inline JSON schemas for imported glyph mappings, glyph-to-school datapacks, tags, recipes, and addon catalog packages across loaders."
     },
     {
@@ -99,7 +108,7 @@
       "title": "Ars 'n Spells: FAQ & Troubleshooting",
       "nav_title": "FAQ & Troubleshooting",
       "section": "players",
-      "order": 10,
+      "order": 11,
       "summary": "Answers to common player and admin questions on mana HUDs, Spell Loom refusals, Glyph Press Source, dormant glyphs, and bug-report diagnostics."
     }
   ]

@@ -148,4 +148,12 @@ class CrossModProxyAllocationTest {
         assertEquals(8, CrossModSpellComponents.ICON_SYMBOLS.size());
         assertEquals(8, CrossModSpellComponents.PROXY_POOL_SIZE);
     }
+
+    @Test
+    void allocation_respectsAdditionalReservedNativePoolIds() {
+        CrossModSpellList list = withEntry(CrossModSpellList.EMPTY, "a", 1);
+        assertEquals(3, CrossModSpellComponents.allocateProxyPoolId(list, 8, Set.of(2)));
+        assertEquals(CrossModSpellComponents.NO_PROXY_POOL_ID,
+            CrossModSpellComponents.allocateProxyPoolId(list, 2, Set.of(2)));
+    }
 }

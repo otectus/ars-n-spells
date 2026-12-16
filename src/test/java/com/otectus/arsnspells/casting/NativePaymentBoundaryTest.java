@@ -200,4 +200,119 @@ class NativePaymentBoundaryTest {
         assertEquals(100d,pool.values.get(ResourceUnit.ARS_MANA));assertEquals(100d,pool.values.get(ResourceUnit.IRONS_MANA));
     }
 
+    /**
+     * The loader adapter's rules over a pool that behaves like Iron's and Ars's: every write is
+     * clamped to the ceiling, and a credit into a full pool writes nothing.
+     */
+    static class NativePool extends Pool {
+        NativePool(double ars, double irons) { super(ars, irons); }
+        @Override public double debit(UUID player, ResourceUnit unit, double amount) {
+            double before = values.get(unit);
+            super.debit(player, unit, amount);
+            values.put(unit, Math.min(values.get(unit), cap));
+            return Math.max(0, before - values.get(unit));
+        }
+        @Override public double credit(UUID player, ResourceUnit unit, double amount) {
+            if (values.get(unit) >= cap) { credits++; return 0; }
+            return super.credit(player, unit, amount);
+        }
+        @Override public boolean acceptsDebit(ResourceUnit unit, ResourceMovement move) {
+            return CastLedger.acceptsNativeWrite(move);
+        }
+    }
+
+    @Test void balanceAboveTheCeilingIsPaidByTheNativeWrite() {
+        NativePool pool = new NativePool(100, 240); pool.cap = 200;
+        assertTrue(pay(pool, new AttemptLedger(), 0, 90).paid(), "a surplus above the ceiling must not refuse the cast");
+        assertEquals(150d, pool.values.get(ResourceUnit.IRONS_MANA));
+        NativePool large = new NativePool(100, 1500); large.cap = 1000;
+        var result = pay(large, new AttemptLedger(), 0, 20);
+        assertTrue(result.paid());
+        assertEquals(1000d, large.values.get(ResourceUnit.IRONS_MANA));
+        assertEquals(500d, result.debited().stream().filter(leg -> leg.unit() == ResourceUnit.IRONS_MANA)
+            .mapToDouble(ResourceAmount::amount).sum());
+    }
+
+    @Test void listenerAdjustedWritesArePaidButVetoedWritesAreRefused() {
+        for (double scale : new double[]{.5, 2}) {
+            NativePool pool = new NativePool(100, 100); pool.debitScale = scale;
+            assertTrue(pay(pool, new AttemptLedger(), 0, 20).paid());
+            assertEquals(100 - 20 * scale, pool.values.get(ResourceUnit.IRONS_MANA));
+        }
+        NativePool vetoed = new NativePool(100, 100); vetoed.debitScale = 0;
+        AttemptLedger ledger = new AttemptLedger();
+        var result = pay(vetoed, ledger, 0, 20);
+        assertFalse(result.paid());
+        assertEquals(TransactionSnapshot.Reason.RESOURCE_CHANGED, result.reason());
+        assertEquals(100d, vetoed.values.get(ResourceUnit.IRONS_MANA));
+        assertEquals(0, ledger.openCount());
+    }
+
+    @Test void refundThatAFullPoolCannotHoldIsReleasedInsteadOfBlockingEveryCast() {
+        NativePool pool = new NativePool(100, 1000); pool.cap = 1000;
+        AttemptLedger ledger = new AttemptLedger();
+        CastAttempt attempt = ledger.open(PLAYER, "book", 0, quote(0, 20), 0);
+        attempt.validate(); attempt.markQuoted(); ledger.reserve(attempt, pool);
+        assertEquals(980d, pool.values.get(ResourceUnit.IRONS_MANA));
+        pool.values.put(ResourceUnit.IRONS_MANA, 1000d);
+        ledger.fail(attempt, pool);
+        assertFalse(attempt.isReleased());
+        assertEquals(TransactionSnapshot.Reason.INCOMPLETE_COMPENSATION,
+            NativePayment.settle(PLAYER, quote(0, 20), pool, ledger, 0).reason());
+        assertFalse(CastLedger.blocksPayment(ledger, PLAYER, () -> pool));
+        assertTrue(attempt.isReleased()); assertEquals(0, ledger.openCount());
+        assertEquals(1000d, pool.values.get(ResourceUnit.IRONS_MANA));
+        assertTrue(NativePayment.settle(PLAYER, quote(0, 20), pool, ledger, 0).paid());
+    }
+
+    @Test void refundWithRoomOrUnknownMovementStillBlocksUntilSettled() {
+        NativePool pool = new NativePool(100, 100); pool.throwDebit = true; pool.creditScale = 0;
+        AttemptLedger ledger = new AttemptLedger();
+        pay(pool, ledger, 0, 20);
+        assertTrue(CastLedger.blocksPayment(ledger, PLAYER, () -> pool));
+        pool.creditScale = 1;
+        assertFalse(CastLedger.blocksPayment(ledger, PLAYER, () -> pool));
+        assertEquals(100d, pool.values.get(ResourceUnit.IRONS_MANA));
+        AttemptLedger restored = new AttemptLedger();
+        restored.restore(UUID.randomUUID(), PLAYER, List.of(), Set.of(ResourceUnit.IRONS_MANA));
+        NativePool full = new NativePool(100, 1000); full.cap = 1000;
+        assertTrue(CastLedger.blocksPayment(restored, PLAYER, () -> full));
+    }
+
+    @Test void c2_acceptsNativeWriteRejectsPositiveNoChangeIncreaseAndZeroReported() {
+        assertFalse(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 105, 0, true, null)),
+            "positive debit whose pool balance rose with reported=0 must be rejected");
+        assertFalse(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 100, 10, true, null)),
+            "positive debit with unchanged balance must be rejected even when reported=10");
+        assertTrue(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 96, 4, true, null)),
+            "intentional listener discount must still be accepted");
+        assertTrue(CastLedger.acceptsNativeWrite(new ResourceMovement(100, 10, 85, 15, true, null)),
+            "intentional listener surcharge must still be accepted");
+    }
+
+    @Test void a3_floatBackedPoolSettlesCreditAtRepresentableTarget() {
+        Pool pool = new Pool(100.0d, 2.77f) {
+            @Override public double expectedAfterCredit(ResourceUnit unit, double before, double amount) {
+                return unit == ResourceUnit.IRONS_MANA ? (double) ((float) before + (float) amount) : before + amount;
+            }
+            @Override public double credit(UUID player, ResourceUnit unit, double amount) {
+                credits++;
+                float before = values.get(unit).floatValue();
+                float after = Math.min((float) cap, before + (float) amount);
+                values.put(unit, (double) after);
+                return (double) after - (double) before;
+            }
+        };
+        pool.floats = true;
+        pool.cap = 500.0d;
+        AttemptLedger ledger = new AttemptLedger();
+        CastAttempt attempt = ledger.open(PLAYER, "irons-book", 0, quote(0, 1), 0L);
+        attempt.validate();
+        attempt.markQuoted();
+        ledger.reserve(attempt, pool);
+        pool.values.put(ResourceUnit.IRONS_MANA, (double) (1.77f + 5.3f));
+        ledger.cancel(attempt, pool);
+        assertTrue(attempt.isReleased(), "float32 representable target 8.07f must settle immediately without sub-ULP residue");
+        assertEquals(0, ledger.openCount());
+    }
 }

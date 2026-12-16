@@ -43,6 +43,11 @@ class AlternativePaymentTest {
         /** How much of a credit actually lands; a lossy adapter returns less than asked. */
         private double creditFraction = 1.0d;
         private double debitMultiplier = 1.0d;
+        private boolean throwCurrent;
+        private boolean throwBeforeDebit;
+        private boolean canCredit = true;
+        private double poolMax = Double.NaN;
+        private boolean finiteCapSemantics;
         int debits;
         int credits;
 
@@ -52,19 +57,33 @@ class AlternativePaymentTest {
         }
 
         @Override
+        public boolean canCredit(UUID player, ResourceUnit asked) {
+            return canCredit;
+        }
+
+        @Override
+        public boolean refundCapped(UUID player, ResourceUnit asked) {
+            return finiteCapSemantics && asked == unit && Double.isFinite(poolMax) && balance >= poolMax - 1.0e-6d;
+        }
+
+        @Override
         public double current(UUID player, ResourceUnit asked) {
+            if (throwCurrent) throw new IllegalStateException("Balance read failed");
             return asked == unit ? balance : 0.0d;
         }
 
         @Override
         public double max(UUID player, ResourceUnit asked) {
-            return current(player, asked);
+            return Double.isFinite(poolMax) ? poolMax : current(player, asked);
         }
 
         @Override
         public double debit(UUID player, ResourceUnit asked, double amount) {
             if (asked != unit) {
                 return 0.0d;
+            }
+            if (throwBeforeDebit) {
+                throw new IllegalStateException("Provider threw before debit");
             }
             debits++;
             double moved = Math.min(Math.min(amount * debitMultiplier, balance), debitCeiling);
@@ -78,8 +97,10 @@ class AlternativePaymentTest {
                 return 0.0d;
             }
             credits++;
-            double moved = amount * creditFraction;
-            balance += moved;
+            double raw = amount * creditFraction;
+            double after = Double.isFinite(poolMax) ? Math.min(poolMax, balance + raw) : balance + raw;
+            double moved = Math.max(0.0d, after - balance);
+            balance = after;
             return moved;
         }
     }
@@ -294,5 +315,115 @@ class AlternativePaymentTest {
         assertEquals(1, AlternativePayment.openCount());
         assertTrue(AlternativePayment.peek(attempt).releaseRequested());
         assertEquals(0, lp.credits);
+    }
+
+    @Test
+    void a4_explicitDenialReasonsDistinguishShortfallFromFaultsAndCapacity() {
+        FakePool shortLp = new FakePool(ResourceUnit.LP, 5.0d);
+        var shortfall = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.LP, 20.0d,
+            shortLp, VERIFIED_LP, PaymentOpenFailurePolicy.REFUSE);
+        assertEquals(AlternativePayment.Outcome.DENIED, shortfall.outcome());
+        assertNull(shortfall.leg());
+        assertEquals(AlternativePayment.FailureReason.INSUFFICIENT_RESOURCE, shortfall.reason());
+        assertTrue(shortfall.insufficientResource());
+        assertTrue(shortfall.allowsNativeFallback());
+
+        FakePool vetoLp = new FakePool(ResourceUnit.LP, 100.0d);
+        vetoLp.debitMultiplier = 0.0d;
+        var vetoed = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.LP, 20.0d,
+            vetoLp, VERIFIED_LP, PaymentOpenFailurePolicy.REFUSE);
+        assertEquals(AlternativePayment.Outcome.DENIED, vetoed.outcome());
+        assertNull(vetoed.leg());
+        assertEquals(AlternativePayment.FailureReason.PROVIDER_FAILURE, vetoed.reason());
+        assertFalse(vetoed.insufficientResource());
+        assertTrue(vetoed.allowsNativeFallback());
+
+        FakePool throwingDebit = new FakePool(ResourceUnit.LP, 100.0d);
+        throwingDebit.throwBeforeDebit = true;
+        var threwDebit = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.LP, 20.0d,
+            throwingDebit, VERIFIED_LP, PaymentOpenFailurePolicy.REFUSE);
+        assertEquals(AlternativePayment.Outcome.DENIED, threwDebit.outcome());
+        assertNull(threwDebit.leg());
+        assertEquals(AlternativePayment.FailureReason.PROVIDER_FAILURE, threwDebit.reason());
+        assertFalse(threwDebit.insufficientResource());
+
+        FakePool throwingRead = new FakePool(ResourceUnit.LP, 100.0d);
+        throwingRead.throwCurrent = true;
+        var threwRead = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.LP, 20.0d,
+            throwingRead, VERIFIED_LP, PaymentOpenFailurePolicy.REFUSE);
+        assertEquals(AlternativePayment.FailureReason.PROVIDER_FAILURE, threwRead.reason());
+        assertFalse(threwRead.insufficientResource());
+
+        var degraded = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.AURA, 20.0d,
+            new FakePool(ResourceUnit.AURA, 100.0d), DEGRADED_AURA, PaymentOpenFailurePolicy.NATIVE_FALLBACK);
+        assertEquals(AlternativePayment.FailureReason.ADAPTER_UNAVAILABLE, degraded.reason());
+        assertTrue(degraded.allowsNativeFallback());
+
+        FakePool capTestPool = new FakePool(ResourceUnit.LP, 100000.0d);
+        try {
+            for (int i = 0; i < 4096; i++) {
+                var ok = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.LP, 1.0d,
+                    capTestPool, VERIFIED_LP, PaymentOpenFailurePolicy.REFUSE);
+                assertTrue(ok.allowsCast());
+            }
+            var full = AlternativePayment.reserve(UUID.randomUUID(), PLAYER, ResourceUnit.LP, 20.0d,
+                capTestPool, VERIFIED_LP, PaymentOpenFailurePolicy.NATIVE_FALLBACK);
+            assertEquals(AlternativePayment.Outcome.DENIED, full.outcome());
+            assertEquals(AlternativePayment.FailureReason.CAPACITY_EXHAUSTED, full.reason());
+            assertFalse(full.insufficientResource());
+            assertFalse(full.allowsNativeFallback());
+        } finally {
+            AlternativePayment.clearForTest();
+        }
+    }
+
+    @Test
+    void a5_cappedHealthSettlesOnRefillSoLaterInjuryIsNotUndone() {
+        FakePool cappedHealth = new FakePool(ResourceUnit.LP, 100.0d);
+        cappedHealth.poolMax = 100.0d;
+        cappedHealth.finiteCapSemantics = true;
+
+        UUID first = UUID.randomUUID();
+        assertTrue(AlternativePayment.reserve(first, PLAYER, ResourceUnit.LP, 20.0d, cappedHealth, VERIFIED_LP,
+            PaymentOpenFailurePolicy.REFUSE).allowsCast());
+        assertEquals(80.0d, cappedHealth.balance);
+        cappedHealth.balance = 100.0d; // healed back to full before cancel
+        AlternativePayment.release(first, cappedHealth);
+        AlternativePayment.retryReleases();
+        assertEquals(0, AlternativePayment.openCount(), "capped heal must settle pending refund cleanly");
+        cappedHealth.balance = 90.0d; // later unrelated injury
+        AlternativePayment.retryReleases();
+        assertEquals(90.0d, cappedHealth.balance, "old cast refund must never undo a later injury");
+
+        // Partial room (90/100): refunds 10 to hit cap, settles remaining 10 instead of leaving debt pending.
+        UUID second = UUID.randomUUID();
+        cappedHealth.balance = 100.0d;
+        assertTrue(AlternativePayment.reserve(second, PLAYER, ResourceUnit.LP, 20.0d, cappedHealth, VERIFIED_LP,
+            PaymentOpenFailurePolicy.REFUSE).allowsCast());
+        cappedHealth.balance = 90.0d;
+        assertEquals(10.0d, AlternativePayment.release(second, cappedHealth));
+        assertEquals(100.0d, cappedHealth.balance);
+        assertEquals(0, AlternativePayment.openCount());
+        cappedHealth.balance = 85.0d;
+        AlternativePayment.retryReleases();
+        assertEquals(85.0d, cappedHealth.balance);
+    }
+
+    @Test
+    void a5_providerFailureStaysRecoverableAndPrefersOriginalReceipt() {
+        FakePool original = new FakePool(ResourceUnit.LP, 100.0d);
+        FakePool wrongFallback = new FakePool(ResourceUnit.LP, 50.0d);
+        UUID attempt = UUID.randomUUID();
+        assertTrue(AlternativePayment.reserve(attempt, PLAYER, ResourceUnit.LP, 20.0d, original, VERIFIED_LP,
+            PaymentOpenFailurePolicy.REFUSE).allowsCast());
+        original.canCredit = false;
+        assertEquals(0.0d, AlternativePayment.release(attempt, wrongFallback));
+        assertEquals(50.0d, wrongFallback.balance, "fallback must never substitute for the original receipt");
+        assertEquals(1, AlternativePayment.openCount());
+
+        original.canCredit = true;
+        AlternativePayment.retryReleases();
+        assertEquals(100.0d, original.balance);
+        assertEquals(0, AlternativePayment.openCount());
     }
 }

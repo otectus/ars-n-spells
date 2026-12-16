@@ -3,6 +3,54 @@
 All notable changes to this project will be documented in this file.
 
 
+## [3.5.0] - 2026-12-16
+
+### Added
+- **Full Ars Curio Spellbook (`ars_curio_spellbook`) integration (`CompatIds.ARS_CURIO_SPELLBOOK`):**
+  - **Curios spellbook slot discovery (`CuriosAccess`):** Supports both NeoForge (`ars_spellbook`) and Forge (`spell_book`) slot layouts plus generic Curios fallback with zero hard Curios or Ars Curio Spellbook runtime dependencies.
+  - **Glyph Library & Personal display in Curios spellbook screens (`CurioEditorSupport` + `MixinGuiSpellBookGlyphBrowser`):** Recognizes `CurioSpellBookScreen` (deferring initialization until `init()` `HEAD`), handles Curios-backed `GuiSpellBook` stacks (`!ItemStack.matches(held, bookStack)`), enforces `HIDDEN` on unsupported subclasses cleanly, and maintains live Curios slot ownership across packet syncs.
+  - **HUD & radial spell-bar hiding (`IronsSpellBarVisibility`):** Hides Iron's spell bar over Ars radial menus (`GuiRadialMenu`) triggered for a Curios-equipped Ars spellbook when `hide_irons_spell_bar_in_ars_books` is enabled.
+  - **Commands & Compatibility UI (`CompatibilityScreen`, `/ans diagnose`, `/ans inspect`, `/ans glyph inspect`, `/ans export_to_irons_scroll`):** Lists `ars_curio_spellbook` in Compatibility & `/ans diagnose` and falls back to the equipped Curios Ars spellbook when main hand is empty.
+
+### Fixed
+- **A1 (Loom & Transcription Safety):** Validate schema version, container readability, and native/ANS payload compatibility before copying or blanking inputs in `LoomInscription` and `SpellTranscriptionRitual`, refusing invalid or mixed targets without consuming ingredients (`ScrollKind.INVALID` preservation).
+- **A2 & #14 (Spellbook Binding & Uninscription):** Stage Iron's proxy slot removal on a copy and track ANS-added capacity separately (`ModDataComponents.ANS_ADDED_CAPACITY`) so Uninscription removes duplicate/all ANS proxies while preserving post-bind Arcane Anvil capacity upgrades, unrelated spells, and order.
+- **A3–A6 (Payment Ledger, LP & Recovery):** Settle float-backed native credits against exact provider representation, return explicit failure reasons for `death_on_insufficient_lp`, isolate provider/location refund receipts (`AlternativeResourceAccess`) across relog/respawn/dimension travel, and support paginated Op 4 `/ans payment_recovery status` and safe `acknowledge` recovery.
+- **B1–B3 (Glyph Press & Menus):** Construct a consistent 40-slot `GlyphPressMenu` on client and server with synchronized locks, reject stale or unknown actions in `GlyphPressRequestHandler`/`GlyphPressActionPayload`, enforce full stack/component compatibility at plan and completion, clamp overcapacity safely, and document break vs. cancel Source handling.
+- **C1–C4 (#4–#9, #12):** Enforce positive-cost minimum `1` rounding and lazy cross-pool `EQUAL_PERCENT` ceiling checks in `StandardQuotePolicy`; enforce exact native write verification and idempotent `COMMITTED` settlement; gate Ars affinity/progression spend (`MixinSpellResolverMana.expendMana`) and bidirectional `first_cross_cast` advancement on resolved cast/effect boundaries; throttle denial feedback (#7) via `DenialFeedbackThrottle`; chunk 256-entry affinity bulk sync (`AffinitySnapshotAssembler`) with `MAX_ID_LENGTH = 256`; preserve online fractional `decayTicks`; harden `SettingsReloadQueue` recovery; verify armor/book mana lifecycle fixes (#4, #6, #8, #9) and MixinExtras `@WrapMethod` compatibility (#12).
+- **D2 (CI & GameTest Hardening):** Harden `verify_gametest_log.py` scenario accounting and ANS error detection, and remove duplicate `withLegendarySpellbooks` dependency block in `build.gradle`.
+
+### Changed
+- Bumped mod version to `3.5.0` and NeoForge network protocol to `"15"` (paired Forge protocol `"13"`).
+- Reconciled metadata (5-ritual `mod_description`), docs (`SPELL_LOOM_AND_CROSS_CASTING.md`, `GLYPH_PRESS_AND_IRON_GLYPHS.md`, `COMMANDS.md`, `COMPATIBILITY.md`, `README.md`, `TESTING_GUIDE.md`, `MODMAP.md`), translations, `verify_loader_parity.py`, and CI paired `loader-parity` checks (`D1`, `D3`).
+
+
+## [3.4.9] - 2026-12-15
+
+3.4.7 and 3.4.8 were never published separately; 3.4.9 ships everything listed under them below.
+
+### Added
+
+- **Built-in optional catalog for Legendary Spellbooks (`legendary_spellbooks` `0.4.0`) on NeoForge `1.21.1` (full parity with Forge `3.4.9`).**
+  - Adds `29` supported imported Iron's glyphs (`290` glyph IDs across `ars_n_spells:self`, `ars_n_spells:projectile`, `ars_n_spells:entity`, `ars_n_spells:position`, and `ars_n_spells:summon`, including `legendary_spellbooks:annihilation` school support), auto-activated when `legendary_spellbooks` is loaded, while keeping `legendary_spellbooks:annihilation_geyser` strictly restricted (requires `legendary_spellbooks:annihilators_protocol` equipped in Curios).
+  - Dungeons And Combat x Iron's Spells (`dacxirons` `1.5.4`) remains Forge `1.20.1`-only as it has no NeoForge `1.21.1` port.
+  - Updated `BundledCatalogsTest` to verify all `12` NeoForge bundled catalogs (`11` Iron's addons + opt-in `irons_envelope_15`), added the `-PwithLegendarySpellbooks` GameTest profile and `LegendarySpellbooksGameTests` (verified live against Legendary Spellbooks `0.4.0` + Legendary Monsters `2.2.4`), and added `GlyphPressGameTests#ironsLoaded_jeiPressRecipesRespectPressEnabledConfig` for JEI/viewer `enable_glyph_press` config-gate parity. Network protocol `14` unchanged.
+
+
+## [3.4.8] - Unreleased
+
+### Fixed
+
+- **NeoForge Ars Nouveau creative tab and search parity for imported Iron's glyphs.** `ModCreativeTabs.removeFromArsNouveauTabs` now keeps available imported glyphs in `ars_nouveau:glyphs` when Iron's Spellbooks is installed (matching Forge), removes dormant reserved levels and all dormant imported glyphs when Iron's is absent from both the tab display and creative search index, and keeps non-glyph ANS items hidden only from Ars's visible tabs while searchable through `ars_n_spells:general`.
+- **Unique and uninitialized Iron's spellbooks preserve innate locked spells and capacity when binding.** `IronsProxySlotWriter.addProxySlot` now calls `IPresetSpellContainer.initializeSpellContainer` before `ISpellContainer.getOrCreate`, preventing Iron's from overwriting an uninitialized `UniqueSpellBook` or tiered `SpellBook` with a generic 1-slot container.
+- **Hardened NeoForge binding and Spell Uninscription atomicity and obstruction messages.** `IronsBookBindingUtil` now guards `appendToWorkingCopy` against future schema versions, reconciles orphan slots before allocating pool IDs, checks `addArsEntryWithMeta` before writing native slots, and commits working copies via `PatchedDataComponentMap.restorePatch` so deleted components are not dropped on merge. `SpellUninscriptionRitual` and `IronsBookBindingUtil.removeAllArsEntries` now refuse future schema and locked ANS proxy slots atomically and distinguish native-only items, blank-only items, and extra-item obstructions clearly. `IronsProxySlotWriter` and `IronsTableExtraction.preview` also handle duplicate proxy slots safely.
+- **Fixed `GlyphPressMenu` client/server slot mismatch on NeoForge 1.21.1 when the BlockEntity has not synced yet.** `GlyphPressMenu` now unconditionally builds all 40 slots (4 Press slots backed by an `ItemStackHandler` fallback on the client plus 36 player inventory slots), preventing a `Network Protocol Error` (`IndexOutOfBoundsException: Index 36 out of bounds for length 36`) disconnect when opening a newly placed or unsynced Glyph Press.
+- **Clarified Worn Notebook Glyph Press crafting guide text.** Updated `ars_n_spells.book.glyph_press.1` on NeoForge to name Source Gems and Archwood Planks alongside `#c:gems/source` and `#c:planks/archwood`.
+
+### Added
+
+- Regression coverage for single-Ars-spell / zero-native uninscription across all binding routes, `UniqueSpellBook` locked-innate preservation, obstruction feedback and safety refusal cases, `#c:gems/source` / `#c:planks/archwood` recipe resolution and survival pickaxe recovery, creative tab / search visibility, and atomic teardown / future-schema bind refusals.
+
 ## [3.4.7] - Unreleased
 
 - Applies live settings on the server tick and discards updates for a stopping world.
@@ -16,12 +64,6 @@ All notable changes to this project will be documented in this file.
 - NeoForge: an imported glyph from an add-on school whose path matches a built-in school (for example `x:fire`) no longer counts as that Iron's school. Forge already handled this.
 
 Clients and servers both need 3.4.7. The gameplay protocols are Forge 12 and NeoForge 14.
-
-## [Unreleased]
-
-### Fixed
-
-- **Glyph recipe ingredients show full item tooltips in the Scribe's Table.** Hovering an ingredient now shows its name, details and any extra item tooltip content for native and imported glyph recipes.
 
 ## [3.4.5] - 2026-12-06
 

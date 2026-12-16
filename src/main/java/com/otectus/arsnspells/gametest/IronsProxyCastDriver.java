@@ -398,6 +398,22 @@ final class IronsProxyCastDriver {
         return -1;
     }
 
+    /** Active spell-wheel index (for {@code SpellSelection}) of {@code ars_cross_<poolId>}, or -1. */
+    static int proxyWheelIndex(ItemStack book, int poolId) {
+        if (!IronsCompat.isLoaded() || !ISpellContainer.isSpellContainer(book)) {
+            return -1;
+        }
+        String wanted = ArsCrossProxyRegistry.spellId(poolId).toString();
+        java.util.List<SpellSlot> active = ISpellContainer.get(book).getActiveSpells();
+        for (int i = 0; i < active.size(); i++) {
+            SpellSlot slot = active.get(i);
+            if (slot.getSpell() != null && wanted.equals(slot.getSpell().getSpellId())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     /**
      * Perform the exact dereference Iron's Inscription Table performs on the scroll slot,
      * and report whether it survives.

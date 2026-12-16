@@ -163,11 +163,14 @@ public final class AnsSettingsService {
     @SubscribeEvent
     public static void afterTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
-        if (!RELOADS.poll(server)) return;
+        long token = RELOADS.claim(server);
+        if (token == 0L) return;
         try {
             refresh();
             broadcast(server);
+            RELOADS.complete(server, token);
         } catch (RuntimeException failure) {
+            RELOADS.fail(server, token);
             LOGGER.error("Failed to apply Ars 'n' Spells settings from the server config", failure);
         }
     }

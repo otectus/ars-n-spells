@@ -81,10 +81,13 @@ public final class LoomMenuGameTests {
         helper.assertTrue(!LoomInventoryRevision.of(client).isEmpty(), "the client can fingerprint its synchronized slots for a request");
         helper.assertTrue(LoomInventoryRevision.of(client).length() == 64, "a full revision");
 
-        // A removed Loom closes the authoritative menu.
+        // A removed Loom closes the authoritative menu, even if an identical block replaces it at the same pos.
         helper.assertTrue(server.stillValid(player), "the server menu is valid beside its Loom");
         helper.setBlock(LOOM, Blocks.AIR);
         helper.assertTrue(!server.stillValid(player), "a removed Loom invalidates the server menu");
+        helper.setBlock(LOOM, ModBlocksRegistry.SPELL_LOOM.get().defaultBlockState());
+        helper.assertTrue(!server.stillValid(player),
+            "replacing an identical Loom at the same coordinates must not re-validate a detached menu");
         helper.succeed();
     }
 }

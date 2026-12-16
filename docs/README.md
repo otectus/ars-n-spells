@@ -23,4 +23,5 @@
 | [Commands](COMMANDS.md) | Every `/ans` command, permission level, player diagnostics, operator tools, and 1.20.1 vs 1.21.1 differences |
 | [Configuration](CONFIGURATION.md) | Server/client TOML locations, live reload behavior, and every key across `ars_n_spells-server.toml` and `ars_n_spells-client.toml` |
 | [Compatibility & 1.21.1 Port](COMPATIBILITY.md) | Companion mods, network sync, safe mod removal, and technical differences in the 1.21.1 NeoForge port |
+| [Hazen 'n Stuff Integration](HAZEN_N_STUFF.md) | Loader-specific Hazen 'n Stuff integration: 38-spell NeoForge 1.21.1 glyph catalog, new schools, and Forge 1.20.1 gear scaling |
 | [Pack Authors & Datapacks](PACK_AUTHORS.md) | Inline JSON schemas for `ans_iron_glyphs` and `ans_glyph_schools`, tags, addon glyph catalogs, offline validators, and resource packs |

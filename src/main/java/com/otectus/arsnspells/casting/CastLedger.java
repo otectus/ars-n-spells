@@ -7,8 +7,10 @@ import com.otectus.arsnspells.contract.CastAttempt;
 import com.otectus.arsnspells.contract.CostQuote;
 import com.otectus.arsnspells.contract.ResourceAccess;
 import com.otectus.arsnspells.contract.ResourceAmount;
+import com.otectus.arsnspells.contract.ResourceMovement;
 import com.otectus.arsnspells.contract.ResourceUnit;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -17,6 +19,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -146,17 +149,26 @@ public final class CastLedger {
         if (event.getServer() == null) {
             return;
         }
-        if (event.getServer().overworld().getGameTime() % 20 == 0) AlternativePayment.retryReleases();
-        if (LEDGER.openCount() == 0 || event.getServer().overworld().getGameTime() % 20 != 0) {
+        long now = event.getServer().overworld().getGameTime();
+        if (now % 20 != 0) {
             return;
         }
-        MinecraftServer server = event.getServer();
-        ResourceAccess access = forServer(server);
-        List<CastAttempt> expired = LEDGER.expireOlderThan(
-            server.overworld().getGameTime(), ATTEMPT_TTL_TICKS, access);
-        for (CastAttempt attempt : expired) {
-            if (!attempt.isReleased()) releaseIfCapped(LEDGER, attempt, access);
-            if (attempt.isReleased()) LOGGER.debug("Released expired attempt {} for {}", attempt.attemptId(), attempt.playerId());
+        try {
+            AlternativePayment.retryReleases();
+            if (LEDGER.openCount() == 0) {
+                return;
+            }
+            MinecraftServer server = event.getServer();
+            ResourceAccess access = forServer(server);
+            List<CastAttempt> expired = LEDGER.expireOlderThan(now, ATTEMPT_TTL_TICKS, access);
+            for (CastAttempt attempt : expired) {
+                if (!attempt.isReleased()) releaseIfCapped(LEDGER, attempt, access);
+                if (attempt.isReleased()) LOGGER.debug("Released expired attempt {} for {}", attempt.attemptId(), attempt.playerId());
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            if (com.otectus.arsnspells.util.LogThrottle.allow(new UUID(0L, 0L), 5000)) {
+                LOGGER.warn("[CastPayment] Sweep tick failed safely; open attempts preserved", failure);
+            }
         }
     }
 
@@ -189,7 +201,7 @@ public final class CastLedger {
     }
 
     /** Release a terminal attempt whose known remainder only fails to land because its pool is full. */
-    private static void releaseIfCapped(AttemptLedger ledger, CastAttempt attempt, ResourceAccess access) {
+    static void releaseIfCapped(AttemptLedger ledger, CastAttempt attempt, ResourceAccess access) {
         if (!attempt.state().isTerminal() || !attempt.unknownUnits().isEmpty()) return;
         List<ResourceAmount> owed = attempt.remainingRefunds();
         if (owed.isEmpty()) return;
@@ -210,9 +222,66 @@ public final class CastLedger {
             attempt.attemptId(), owed);
     }
 
+    /** Verify a positive native debit actually decreased the pool balance cleanly without throwing. */
+    static boolean acceptsNativeWrite(ResourceMovement move) {
+        if (move.requested() == 0) return move.error() == null;
+        return move.error() == null && move.known() && Double.isFinite(move.reported())
+            && move.reported() > 0.0d && move.before() >= move.requested()
+            && move.after() >= 0.0d && move.after() < move.before();
+    }
+
+    /** Resolve the current live server-side player across respawns, dimension changes and reconnects. */
+    public static Function<UUID, Player> livePlayerResolver(Player initial) {
+        if (initial == null) {
+            return ignored -> null;
+        }
+        UUID expected = initial.getUUID();
+        MinecraftServer initialServer = initial.getServer();
+        boolean trackedInPlayerList = initialServer != null
+            && initialServer.getPlayerList() != null
+            && initialServer.getPlayerList().getPlayer(expected) != null;
+        WeakReference<MinecraftServer> serverRef = new WeakReference<>(initialServer);
+        WeakReference<Player> fallbackRef = new WeakReference<>(initial);
+        return id -> {
+            if (id == null || !id.equals(expected)) {
+                return null;
+            }
+            MinecraftServer server = serverRef.get();
+            if (server != null && server.getPlayerList() != null) {
+                ServerPlayer live = server.getPlayerList().getPlayer(id);
+                if (live != null && !live.isRemoved()) {
+                    return live;
+                }
+                if (trackedInPlayerList) {
+                    return null;
+                }
+            }
+            Player fallback = fallbackRef.get();
+            return fallback != null && !fallback.isRemoved() ? fallback : null;
+        };
+    }
+
+    /** Test seam for simulating removed optional resource mods in pure unit tests. */
+    static java.util.function.Predicate<ResourceUnit> providerInstalledOverrideForTest;
+
+    /** Whether the mod/bridge backing {@code unit} is currently present in this session. */
+    static boolean isProviderInstalled(ResourceUnit unit) {
+        if (providerInstalledOverrideForTest != null) {
+            return providerInstalledOverrideForTest.test(unit);
+        }
+        if (net.neoforged.fml.ModList.get() == null) {
+            return unit == ResourceUnit.ARS_MANA;
+        }
+        return switch (unit) {
+            case ARS_MANA -> true;
+            case IRONS_MANA -> com.otectus.arsnspells.compat.IronsCompat.isLoaded();
+            case LP, AURA -> false;
+        };
+    }
+
     /** A {@link ResourceAccess} bound to one player. */
     public static ResourceAccess forPlayer(Player player) {
-        return new BridgeResourceAccess(uuid -> uuid.equals(player.getUUID()) ? player : null);
+        return new BridgeResourceAccess(livePlayerResolver(player));
     }
 
     /** A {@link ResourceAccess} that resolves any online player, for the TTL sweep. */
@@ -254,7 +323,8 @@ public final class CastLedger {
         }
 
         private Player requirePlayer(Player player) {
-            if (player == null || player.level().isClientSide() || !player.getServer().isSameThread())
+            if (player == null || player.isRemoved() || player.level().isClientSide()
+                    || player.getServer() == null || !player.getServer().isSameThread())
                 throw new IllegalStateException("Native resource requires an available player on the server thread");
             return player;
         }
@@ -265,6 +335,12 @@ public final class CastLedger {
         }
         @Override public double expectedAfterDebit(ResourceUnit unit, double before, double amount) {
             return unit == ResourceUnit.IRONS_MANA ? (double) ((float) before - (float) amount) : before - amount;
+        }
+        @Override public double expectedAfterCredit(ResourceUnit unit, double before, double amount) {
+            return unit == ResourceUnit.IRONS_MANA ? (double) ((float) before + (float) amount) : before + amount;
+        }
+        @Override public boolean acceptsDebit(ResourceUnit unit, ResourceMovement move) {
+            return acceptsNativeWrite(move);
         }
 
         @Override

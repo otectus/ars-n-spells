@@ -124,4 +124,13 @@ class GlyphPressPlanTest {
             catalog, GlyphTestFixtures.snapshot());
         assertEquals(GlyphPressPlan.Reason.NO_ADAPTER, unknownPlan.reason());
     }
+
+    @Test
+    void incompatibleOutputMetadataRefusesAsOutputFullEvenWhenItemIdAndCountAllowMore() {
+        ScrollReading firebolt = ScrollReading.spell(GlyphTestFixtures.FIREBOLT, 1);
+        ResourceLocation glyph = new ImportedGlyphKey(GlyphTestFixtures.FIREBOLT, 1).itemId();
+        GlyphPressPlan.Inputs incompatible = new GlyphPressPlan.Inputs(
+            firebolt, true, 1, GEMS::equals, glyph, 1, 64, true, 4000, false);
+        assertEquals(GlyphPressPlan.Reason.OUTPUT_FULL, reason(incompatible));
+    }
 }

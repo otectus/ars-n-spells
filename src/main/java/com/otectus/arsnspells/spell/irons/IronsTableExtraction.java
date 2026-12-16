@@ -81,7 +81,8 @@ public final class IronsTableExtraction {
             return refused(snapshot, index, poolId, "message.ars_n_spells.extract.newer_format");
         List<CrossModSpell> entries = entriesFor(book, poolId);
         if (entries.isEmpty()) return refused(snapshot, index, poolId, "message.ars_n_spells.extract.orphan");
-        if (entries.size() > 1) return refused(snapshot, index, poolId, "message.ars_n_spells.extract.duplicate");
+        if (entries.size() > 1 || IronsProxySlotWriter.countProxySlots(book, poolId) > 1)
+            return refused(snapshot, index, poolId, "message.ars_n_spells.extract.duplicate");
         CrossModSpell entry = entries.get(0);
         if (entry.arsSpellTag().isEmpty() || !IronsBookBindingUtil.isCastableArsPayload(entry.arsSpellTag().get()))
             return refused(snapshot, index, poolId, "message.ars_n_spells.extract.unreadable");
@@ -113,9 +114,10 @@ public final class IronsTableExtraction {
             IronsProxySlotWriter.restoreBaseCapacity(copy);
             copy.remove(ModDataComponents.SCHEMA_VERSION.get());
             copy.remove(ModDataComponents.NATIVE_BASE_CAPACITY.get());
+            copy.remove(ModDataComponents.ANS_ADDED_CAPACITY.get());
         } else {
             copy.set(ModDataComponents.CROSS_SPELLS.get(), CrossModSpellComponents.withoutProxyPoolId(CrossModSpellComponents.get(copy), preview.poolId()));
-            IronsProxySlotWriter.restoreBaseCapacity(copy);
+            IronsProxySlotWriter.restoreBaseCapacity(copy, 1);
         }
         if (!entriesFor(copy, preview.poolId()).isEmpty()) return reject("the entry is still present");
         if (!nativeSpells(copy, preview.poolId()).equals(nativeBefore)) return reject("another wheel spell changed");

@@ -44,21 +44,21 @@ public class AffinityDecayHandler {
         if (interval <= 0) {
             return;
         }
-        if (player.tickCount % interval != 0) {
-            return;
-        }
-
         double rate = AnsConfig.AFFINITY_DECAY_RATE.get();
         if (rate <= 0.0) {
             return;
         }
-        // Per-day rate prorated to per-interval (24000 ticks per Minecraft day).
-        double perInterval = rate * (interval / 24000.0);
+        AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());
+        int elapsed = data.advanceDecayTicks(interval);
+        if (elapsed <= 0) {
+            return;
+        }
+        // Per-day rate prorated by actual online ticks accumulated since the last decay step.
+        double perInterval = rate * (elapsed / 24000.0);
         if (perInterval <= 0.0) {
             return;
         }
 
-        AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());
         DecayAccumulator accumulator = data.getDecayAccumulator();
         // getAllLevels() returns a copy, so mutating the original via setLevel
         // inside the loop is safe (no ConcurrentModificationException).

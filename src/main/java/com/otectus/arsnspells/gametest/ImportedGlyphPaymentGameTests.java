@@ -136,8 +136,12 @@ public final class ImportedGlyphPaymentGameTests {
                 double ironsDebit;
                 switch (mode) {
                     case "separate" -> {
-                        arsDebit = arsCost + Math.round(ironsCost * CROSS * 0.5 * ironsToArs);
-                        ironsDebit = Math.round(ironsCost * CROSS * 0.5);
+                        double crossTotal = ironsCost * CROSS;
+                        long ironsLeg = Math.round(crossTotal * 0.5);
+                        double remaining = Math.max(0.0, crossTotal - ironsLeg);
+                        long arsLeg = remaining <= 0.0 ? 0L : Math.round(remaining * ironsToArs);
+                        arsDebit = arsCost + arsLeg;
+                        ironsDebit = ironsLeg;
                     }
                     case "ars_primary" -> {
                         arsDebit = arsCost + Math.round(ironsCost * CROSS * ironsToArs);
@@ -360,10 +364,24 @@ public final class ImportedGlyphPaymentGameTests {
     /** {@code base} of {@code origin} owed by pool {@code target}; mirrors the brief's routing table. */
     private static double owed(String mode, ResourceUnit origin, ResourceUnit target, int base, double rate, boolean cross) {
         double cost = base * (cross ? CROSS : 1);
-        if (mode.equals("disabled") || (mode.equals("separate") && !cross)) return origin == target ? Math.round(cost) : 0;
-        if (mode.equals("separate")) return Math.round(cost * .5 * (origin == target ? 1 : rate));
+        if (mode.equals("disabled") || (mode.equals("separate") && !cross)) {
+            if (origin != target) return 0;
+            long rounded = Math.round(cost);
+            return cost > 0.0d && rounded == 0L ? 1 : rounded;
+        }
+        if (mode.equals("separate")) {
+            long originRounded = Math.round(cost * 0.5d);
+            double remaining = Math.max(0.0d, cost - originRounded);
+            long crossRounded = remaining <= 0.0d ? 0L : Math.round(remaining * rate);
+            if (cost > 0.0d && originRounded == 0L && crossRounded == 0L) {
+                originRounded = 1L;
+            }
+            return origin == target ? originRounded : crossRounded;
+        }
         ResourceUnit payer = mode.equals("ars_primary") ? ResourceUnit.ARS_MANA : ResourceUnit.IRONS_MANA;
-        return target == payer ? Math.round(cost * (origin == payer ? 1 : rate)) : 0;
+        if (target != payer) return 0;
+        long rounded = Math.round(cost * (origin == payer ? 1 : rate));
+        return cost > 0.0d && rounded == 0L ? 1 : rounded;
     }
 
     private static void settings(String mode, double rate, String policy) {

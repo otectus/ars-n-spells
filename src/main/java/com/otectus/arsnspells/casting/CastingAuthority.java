@@ -15,13 +15,23 @@ public final class CastingAuthority {
     }
     public static boolean canCastIronsSpell(Player player, int manaCost) {
         if (player == null) return false;
-        return player.isCreative() || BridgeManager.canAffordQuote(player,
-            QuoteService.quote(player, ResourceUnit.IRONS_MANA, manaCost, QuoteService.currentRules(), CarrierPolicy.NATIVE_ONLY));
+        if (player.isCreative()) return true;
+        try {
+            return BridgeManager.canAffordQuote(player,
+                QuoteService.quote(player, ResourceUnit.IRONS_MANA, manaCost, QuoteService.currentRules(), CarrierPolicy.NATIVE_ONLY));
+        } catch (IllegalArgumentException invalidQuote) {
+            return false;
+        }
     }
     public static boolean consumeIronsSpellMana(Player player, int manaCost) {
         if (player == null) return false;
-        return player.isCreative() || BridgeManager.consumeQuote(player,
-            QuoteService.quote(player, ResourceUnit.IRONS_MANA, manaCost, QuoteService.currentRules(), CarrierPolicy.NATIVE_ONLY));
+        if (player.isCreative()) return true;
+        try {
+            return BridgeManager.consumeQuote(player,
+                QuoteService.quote(player, ResourceUnit.IRONS_MANA, manaCost, QuoteService.currentRules(), CarrierPolicy.NATIVE_ONLY));
+        } catch (IllegalArgumentException invalidQuote) {
+            return false;
+        }
     }
     public static float effectiveArsCost(int baseCost) {
         return effectiveCost(ResourceUnit.ARS_MANA, baseCost, QuoteService.currentRules());
@@ -35,6 +45,9 @@ public final class CastingAuthority {
             .mapToDouble(ResourceAmount::amount).sum();
     }
     public static void sendDenialMessage(Player player, String reason) {
-        if (player != null && !player.level().isClientSide()) player.displayClientMessage(Component.literal(reason), true);
+        if (player != null && !player.level().isClientSide()
+                && DenialFeedbackThrottle.allow(player.getUUID(), "casting_authority", reason)) {
+            player.displayClientMessage(Component.literal(reason), true);
+        }
     }
 }

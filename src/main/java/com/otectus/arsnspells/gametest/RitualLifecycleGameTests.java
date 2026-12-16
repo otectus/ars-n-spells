@@ -29,6 +29,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -90,6 +91,9 @@ public final class RitualLifecycleGameTests {
             ResourceLocation.fromNamespaceAndPath("ars_nouveau", "ritual_brazier"));
         if (brazier == null) {
             helper.fail("ars_nouveau:ritual_brazier is not registered");
+        }
+        if (helper.getBlockState(local).is(brazier)) {
+            helper.setBlock(local, Blocks.AIR.defaultBlockState());
         }
         helper.setBlock(local, brazier.defaultBlockState());
         if (!(helper.getBlockEntity(local) instanceof RitualBrazierTile tile)) {
@@ -155,6 +159,17 @@ public final class RitualLifecycleGameTests {
         if (!scan.contains(entity.position()))
             helper.fail("fixture: " + stack + " at " + entity.position() + " is outside the ritual's scan " + scan);
         return entity;
+    }
+
+    static void clearNearbyItems(GameTestHelper helper, BlockPos local) {
+        net.minecraft.world.phys.AABB scan = new net.minecraft.world.phys.AABB(helper.absolutePos(local)).inflate(4);
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, scan).forEach(ItemEntity::discard);
+    }
+
+    static void discardStrayGameTestButtons(GameTestHelper helper, BlockPos local) {
+        net.minecraft.world.phys.AABB scan = new net.minecraft.world.phys.AABB(helper.absolutePos(local)).inflate(4);
+        helper.getLevel().getEntitiesOfClass(ItemEntity.class, scan,
+            e -> e.getItem().is(Items.STONE_BUTTON)).forEach(ItemEntity::discard);
     }
 
     private static ItemStack carrierScrollStack(GameTestHelper helper, int count) {
@@ -236,6 +251,7 @@ public final class RitualLifecycleGameTests {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
             return;
         }
+        clearNearbyItems(helper, BRAZIER);
         // Count 2 proves the ritual consumes ONE scroll rather than the whole stack: Iron's scrolls
         // stack to 16, and discarding the entity destroyed the extras.
         ItemEntity scroll = dropNear(helper, new Vec3(2.5, 1.3, 1.5), carrierScrollStack(helper, 2));
@@ -272,6 +288,7 @@ public final class RitualLifecycleGameTests {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
             return;
         }
+        clearNearbyItems(helper, BRAZIER);
         ItemEntity scroll = dropNear(helper, new Vec3(2.5, 1.3, 1.5), carrierScrollStack(helper, 2));
         ItemEntity book = dropNear(helper, new Vec3(2.5, 1.3, 3.5), ironsBookStack(helper));
         dropNear(helper, new Vec3(1.5, 1.3, 2.5), new ItemStack(Items.TORCH));
@@ -303,6 +320,7 @@ public final class RitualLifecycleGameTests {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
             return;
         }
+        clearNearbyItems(helper, BRAZIER);
         ItemEntity scroll = dropNear(helper, new Vec3(2.5, 1.3, 1.5), carrierScrollStack(helper, 2));
         ItemEntity book = dropNear(helper, new Vec3(2.5, 1.3, 3.5), ironsBookStack(helper));
         RitualBrazierTile tile = lightAnsBrazier(helper, BRAZIER, SpellbookBindingRitual.REGISTRY_PATH);
@@ -332,5 +350,165 @@ public final class RitualLifecycleGameTests {
             AnsConfig.ALLOW_ARS_SPELLS_IN_IRONS_SPELLBOOKS.set(previous);
             throw failure;
         }
+    }
+
+    private static ItemStack filledArsParchment(GameTestHelper helper) {
+        Item item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("ars_nouveau", "spell_parchment"));
+        if (item == Items.AIR) {
+            helper.fail("ars_nouveau:spell_parchment missing");
+            return ItemStack.EMPTY;
+        }
+        ItemStack parchment = new ItemStack(item);
+        new com.hollingsworth.arsnouveau.api.spell.SpellCaster()
+            .setSpell(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE))
+            .saveToStack(parchment);
+        return parchment;
+    }
+
+    /** A1: Generic transcription refuses future-schema targets and native Iron's scrolls without consuming source. */
+    @GameTest(template = "platform", timeoutTicks = 240, batch = "ans_rituals_transcribe_bad")
+    public static void transcriptionRitual_refusesUnsupportedTargetsWithoutConsumingSource(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
+            return;
+        }
+        clearNearbyItems(helper, BRAZIER);
+        ItemEntity source = dropNear(helper, new Vec3(2.5, 1.3, 1.5), filledArsParchment(helper));
+        ItemStack futureTarget = new ItemStack(Items.PAPER, 2);
+        futureTarget.set(com.otectus.arsnspells.spell.ModDataComponents.SCHEMA_VERSION.get(),
+            CrossModSpellComponents.SCHEMA_VERSION + 2);
+        ItemStack futureSnapshot = futureTarget.copy();
+        ItemEntity target = dropNear(helper, new Vec3(2.5, 1.3, 3.5), futureTarget);
+
+        RitualBrazierTile tile = lightAnsBrazier(helper, BRAZIER, SpellTranscriptionRitual.REGISTRY_PATH);
+        tile.startRitual(emptyHandedPlayer(helper));
+
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(tile.ritual == null, "waiting for transcription refusal"))
+            .thenExecute(() -> {
+                helper.assertTrue(source.isAlive() && source.getItem().getCount() == 1,
+                    "source parchment must not be consumed on refused future target");
+                helper.assertTrue(target.isAlive() && ItemStack.matches(futureSnapshot, target.getItem()),
+                    "future-schema target must be preserved untouched");
+                target.setItem(IronsLoomFixtures.blankScroll());
+                RitualBrazierTile second = lightAnsBrazier(helper, BRAZIER, SpellTranscriptionRitual.REGISTRY_PATH);
+                second.startRitual(emptyHandedPlayer(helper));
+            })
+            .thenWaitUntil(() -> {
+                var be = helper.getBlockEntity(BRAZIER);
+                if (be instanceof RitualBrazierTile b) helper.assertTrue(b.ritual == null, "waiting for second refusal");
+            })
+            .thenExecute(() -> {
+                helper.assertTrue(source.isAlive() && source.getItem().getCount() == 1,
+                    "source parchment must not be consumed on Iron's scroll target");
+                helper.assertTrue(!CrossModSpellComponents.has(target.getItem()),
+                    "Iron's scroll must not be written by generic transcription");
+            })
+            .thenSucceed();
+    }
+
+    /** A1: Valid arbitrary-item transcription splits stacked targets and updates ItemEntity with fresh stack references. */
+    @GameTest(template = "platform", timeoutTicks = 200, batch = "ans_rituals_transcribe_ok")
+    public static void transcriptionRitual_writesValidGenericTargetWithFreshStackReference(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
+            return;
+        }
+        clearNearbyItems(helper, BRAZIER);
+        ItemEntity source = dropNear(helper, new Vec3(2.5, 1.3, 1.5), filledArsParchment(helper));
+        ItemEntity target = dropNear(helper, new Vec3(2.5, 1.3, 3.5), new ItemStack(Items.STICK, 3));
+        ItemStack beforeRef = target.getItem();
+
+        RitualBrazierTile tile = lightAnsBrazier(helper, BRAZIER, SpellTranscriptionRitual.REGISTRY_PATH);
+        tile.startRitual(emptyHandedPlayer(helper));
+
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(tile.ritual == null, "waiting for transcription completion"))
+            .thenExecute(() -> {
+                helper.assertTrue(!source.isAlive(), "consumable spell parchment should be spent");
+                helper.assertTrue(target.isAlive() && target.getItem().getCount() == 2,
+                    "stacked generic target must keep 2 remaining sticks");
+                helper.assertTrue(target.getItem() != beforeRef,
+                    "remainder stack update must replace ItemEntity stack reference");
+                net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(helper.absolutePos(BRAZIER)).inflate(4);
+                long inscribedCount = helper.getLevel().getEntitiesOfClass(ItemEntity.class, box,
+                    e -> e.isAlive() && e.getItem().is(Items.STICK) && CrossModSpellComponents.has(e.getItem())).size();
+                helper.assertTrue(inscribedCount == 1, "expected 1 dropped inscribed stick, found " + inscribedCount);
+            })
+            .thenSucceed();
+    }
+
+    /** A2 + #14: Standalone mixed book uninscribes without ghosts, preserves Anvil capacity, then rebinds, casts, and unbinds. */
+    @GameTest(template = "platform", timeoutTicks = 400, batch = "ans_rituals_uninscribe_mixed")
+    public static void uninscriptionRitual_standaloneMixedBook_rebindAndCast(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
+            return;
+        }
+        clearNearbyItems(helper, BRAZIER);
+        ItemStack mixed = IronsLoomFixtures.mixedBookWithUpgradeDuplicateAndOrphan(helper);
+        if (mixed.isEmpty()) return;
+        int expectedCapAfterUnbind = IronsLoomFixtures.nativeMaxSpellCount(mixed) - 1;
+
+        ItemEntity bookEntity = dropNear(helper, new Vec3(2.5, 1.3, 3.5), mixed);
+        ItemStack refBeforeUnbind = bookEntity.getItem();
+        RitualBrazierTile unbindTile = lightAnsBrazier(helper, BRAZIER, SpellUninscriptionRitual.REGISTRY_PATH);
+        unbindTile.startRitual(emptyHandedPlayer(helper));
+
+        final ItemEntity[] rebindScroll = new ItemEntity[1];
+        final RitualBrazierTile[] bindTileRef = new RitualBrazierTile[1];
+        final RitualBrazierTile[] unbindAgainRef = new RitualBrazierTile[1];
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(unbindTile.ritual == null, "waiting for standalone uninscription"))
+            .thenExecute(() -> {
+                helper.assertTrue(bookEntity.getItem() != refBeforeUnbind,
+                    "uninscription must publish a fresh ItemStack reference");
+                helper.assertTrue(arsEntryCount(bookEntity) == 0, "all ANS sidecar entries must be removed");
+                helper.assertTrue(IronsProxyCastDriver.proxySlotIndex(bookEntity.getItem(), 1) < 0
+                    && IronsProxyCastDriver.proxySlotIndex(bookEntity.getItem(), 4) < 0,
+                    "duplicate and orphan proxy slots must be removed");
+                helper.assertTrue(IronsLoomFixtures.hasNativeSpellAtSlot0(bookEntity.getItem()),
+                    "native spell at slot 0 must survive");
+                helper.assertTrue(IronsLoomFixtures.nativeMaxSpellCount(bookEntity.getItem()) == expectedCapAfterUnbind,
+                    "post-bind Anvil capacity upgrade must survive while ANS-added capacity is removed");
+
+                // Stage 2: Rebind via SpellbookBindingRitual and cast via proxy slot.
+                rebindScroll[0] = dropNear(helper, new Vec3(2.5, 1.3, 1.5), carrierScrollStack(helper, 1));
+                bindTileRef[0] = lightAnsBrazier(helper, BRAZIER, SpellbookBindingRitual.REGISTRY_PATH);
+                bindTileRef[0].startRitual(emptyHandedPlayer(helper));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(
+                bindTileRef[0] != null && bindTileRef[0].ritual == null, "waiting for rebind"))
+            .thenExecute(() -> {
+                helper.assertTrue(arsEntryCount(bookEntity) == 1, "rebound book must have 1 Ars entry");
+                ServerPlayer player = ImportedGlyphGameTests.caster(helper, "ritual_rebind_cast", GameType.CREATIVE);
+                player.setHealth(10.0f);
+                IronsProxyCastDriver.setIronsMana(player, 10000.0f);
+                try {
+                    int slot = IronsProxyCastDriver.proxySlotIndex(bookEntity.getItem(), 1);
+                    helper.assertTrue(slot >= 0, "rebound proxy must occupy a native wheel slot");
+                    int wheel = IronsProxyCastDriver.proxyWheelIndex(bookEntity.getItem(), 1);
+                    helper.assertTrue(wheel >= 0, "rebound proxy must appear in active spell wheel");
+                    helper.assertTrue(IronsProxyCastDriver.hotkeyCast(player, bookEntity.getItem(), wheel),
+                        "rebound proxy spell must cast cleanly");
+                    helper.assertTrue(player.getHealth() > 10.0f,
+                        "rebound Ars Heal spell must actually heal the caster");
+                } finally {
+                    IronsProxyCastDriver.resetCastingState(player);
+                }
+                if (rebindScroll[0] != null && rebindScroll[0].isAlive()) rebindScroll[0].discard();
+                discardStrayGameTestButtons(helper, BRAZIER);
+                unbindAgainRef[0] = lightAnsBrazier(helper, BRAZIER, SpellUninscriptionRitual.REGISTRY_PATH);
+                unbindAgainRef[0].startRitual(emptyHandedPlayer(helper));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(
+                unbindAgainRef[0] != null && unbindAgainRef[0].ritual == null, "waiting for second unbind"))
+            .thenExecute(() -> {
+                helper.assertTrue(arsEntryCount(bookEntity) == 0, "second unbind must clear rebound Ars entry");
+                helper.assertTrue(IronsProxyCastDriver.proxySlotIndex(bookEntity.getItem(), 1) < 0,
+                    "second unbind must remove rebound proxy slot");
+                helper.assertTrue(IronsLoomFixtures.hasNativeSpellAtSlot0(bookEntity.getItem()),
+                    "native spell must survive second unbind");
+                helper.assertTrue(IronsLoomFixtures.nativeMaxSpellCount(bookEntity.getItem()) == expectedCapAfterUnbind,
+                    "capacity must remain intact after second unbind");
+            })
+            .thenSucceed();
     }
 }

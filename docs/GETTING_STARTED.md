@@ -14,13 +14,13 @@
 
 | Platform / Dependency | Side | Required? | Supported Versions & Notes |
 | --- | --- | --- | --- |
-| **Minecraft 1.20.1 + Forge** | Client & Server | Release target A | Built against Forge `47.4.10` (`[47,)`), Java 17, mod version `3.4.5`, network protocol `11` |
-| **Minecraft 1.21.1 + NeoForge** | Client & Server | Release target B | Separate NeoForge build (`21.1.248`, `[21.1.0,21.2)`), Java 21, mod version `3.4.5`, network protocol `13` |
+| **Minecraft 1.20.1 + Forge** | Client & Server | Release target A | Built against Forge `47.4.10` (`[47,)`), Java 17, mod version `3.4.9`, network protocol `12` |
+| **Minecraft 1.21.1 + NeoForge** | Client & Server | Release target B | Separate NeoForge build (`21.1.248`, `[21.1.0,21.2)`), Java 21, mod version `3.4.9`, network protocol `14` |
 | **Ars Nouveau** | Client & Server | **Mandatory** | Forge 1.20.1: `[4.12.7,4.13)` · NeoForge 1.21.1: `[5.13,6.0)` (includes GeckoLib & Curios runtime dependencies) |
 | **Iron's Spellbooks** | Client & Server | **Optional** (Core bridge) | Forge 1.20.1: `[1.20.1-3.15.0,1.20.1-4.0.0)` (tested on `3.15.0`, `3.16.2`, `3.16.3`, `3.16.4`) · NeoForge 1.21.1: `[1.21.1-3.15.0,1.21.1-4.0.0)` (tested on `3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, `3.16.4`). Without Iron's installed, the Spell Loom and cross-cast inscription onto items still work cleanly. |
 | **JEI / EMI** | Client (mostly) | Optional | JEI `15.49+` (1.20.1) / `19.44+` (1.21.1) shows custom Glyph Press conversion recipes |
 | **Covenant of the Seven / Enigmatic Legacy / Blood Magic** | Client & Server | Optional (**1.20.1 Forge only**) | Adds Cursed Ring LP casting, Blood Magic Soul Network integration, Virtue Ring aura casting, and Blasphemy discounts |
-| **Ars Addons & Iron's Addons** | Client & Server | Optional | Built-in support for **Ars Elemental**, **Ars Zero**, **Too Many Glyphs** (1.20.1), **Ars Elemancy** (1.21.1), **Ars Affinity** (1.21.1), and ten Iron's Spellbooks addons (auto-activated inside the main jar; no extra catalog jars required) |
+| **Ars Addons & Iron's Addons** | Client & Server | Optional | Built-in support for **Ars Elemental**, **Ars Zero**, **Too Many Glyphs** (1.20.1), **Ars Elemancy** (1.21.1), **Ars Affinity** (1.21.1), and **13 integrated Iron's Spellbooks addons**: **10** bundled glyph catalogs on Forge 1.20.1 (`alshanex_familiars`, `cataclysm_spellbooks`, `dacxirons`, `darkdoppelganger`, `darkermagic`, `gtbcs_geomancy_plus`, `ias_spellbooks`, `iss_magicfromtheeast`, `legendary_spellbooks`, `wind_spellbooks`) plus equipment-only **Hazen 'n Stuff** (`1.1.2` Watered Down Edition), and **11** bundled glyph catalogs on NeoForge 1.21.1 (same 8 core addons minus `ias_spellbooks`/`dacxirons`, plus `chronomancy`, `discerning_the_eldritch`, `hazennstuff` `1.4.0.14`, and `legendary_spellbooks` `0.4.0`) — plus opt-in `irons_envelope_15` on both |
 
 > [!IMPORTANT]
 > **Multiplayer installations:** Install the **exact same version** of Ars 'n' Spells (and any optional catalog overrides such as `config/ars_n_spells/bundled_catalogs.json` or custom JSONs under `config/ars_n_spells/glyph_catalogs/`) on both the server and every connecting client. Incompatible versions are rejected at login.
@@ -38,7 +38,9 @@ Ars 'n' Spells registers **zero custom keybinds**, relying directly on vanilla c
 | **Cycle spells on a multi-spell generic item** | `Sneak + Right-Click` item | Switches the active inscribed Ars spell slot |
 | **Cast Ars spells bound in an Iron's spellbook** | Iron's Spell Wheel / Quick-Cast keys | Bound Ars spells appear as native entries on the Iron's spell wheel |
 | **Activate an Ars 'n' Spells ritual** | `Right-Click` Ars Ritual Brazier with an empty main hand | After dropping/tossing the required ritual tablet onto the brazier |
-| **Browse / hide imported Iron's glyphs** | Ars Spellbook -> **Iron's glyphs** bookmark | Change grouping (`Organized` / `Individual levels` / `Hidden`) in **Mods -> Ars 'n' Spells -> Config -> Personal display** (client-side) |
+| **Browse / hide imported Iron's glyphs** | Ars Spellbook -> **Iron's glyphs** bookmark | Change grouping (`Organized` / `Individual levels` / `Hidden`) in **Mods -> Ars 'n' Spells -> Config -> Personal display** (client-side); also works inside **Ars Curio Spellbook** (`CurioSpellBookScreen` and Curios-backed `GuiSpellBook`) |
+| **Hide a worn Iron's book's spell bar over the Ars book** | Automatic while an Ars spell book screen is open | Toggle **Iron's spell bar over Ars books** in **Personal display** (client-side, `3.4.6`; also covers Curios-equipped Ars spellbook radial menus in `3.5.0`) |
+| **Inspect or export a Curios-worn Ars Spellbook** | `/ans inspect`, `/ans glyph inspect`, `/ans export_to_irons_scroll` | With an empty main hand, commands automatically fall back to your equipped Curios Ars Spellbook (`3.5.0`) |
 | **Check your mana, schools & bonuses** | `/ans inspect` or `/ans journal view` | Opens a player diagnostic journal or prints a clean chat breakdown |
 
 ---

@@ -204,7 +204,13 @@ public final class GlyphRuntime {
         IronGlyphBridge bridge = IronGlyphBridges.get();
         if (!bridge.chargesMana(player)) return null;
         if (token != null && token.prepaid()) return token.reservation;
-        CostQuote quote = GlyphPayments.quote(player, bridge.manaCost(effect.key().ironSpellId(), level), session.rules);
+        CostQuote quote;
+        try {
+            quote = GlyphPayments.quote(player, bridge.manaCost(effect.key().ironSpellId(), level), session.rules);
+        } catch (IllegalArgumentException invalidQuote) {
+            refuse(player, session, effect, Component.translatable("message.ars_n_spells.cast.payment_failed"));
+            return null;
+        }
         GlyphPayments.Shortage[] shortage = new GlyphPayments.Shortage[1];
         GlyphPayments.Reservation fresh = GlyphPayments.reserve(player, quote, "glyph:" + session.id + ":charge",
             session.lifetimeTicks + 200, shortage);
@@ -314,7 +320,14 @@ public final class GlyphRuntime {
     /** Commit {@code held} when it covers exactly the final price; otherwise swap it for an exact one. */
     private static boolean settle(ServerPlayer player, GlyphCastSession session, ImportedIronEffect effect, int finalIronsCost,
                                   GlyphPayments.Reservation held) {
-        CostQuote exact = GlyphPayments.quote(player, finalIronsCost, session.rules);
+        CostQuote exact;
+        try {
+            exact = GlyphPayments.quote(player, finalIronsCost, session.rules);
+        } catch (IllegalArgumentException invalidQuote) {
+            GlyphPayments.release(held);
+            player.displayClientMessage(Component.translatable("message.ars_n_spells.cast.payment_failed").withStyle(ChatFormatting.RED), true);
+            return false;
+        }
         if (sameLegs(held.quote(), exact)) {
             GlyphPayments.commit(held);
             return true;
@@ -325,7 +338,13 @@ public final class GlyphRuntime {
 
     private static boolean payFresh(ServerPlayer player, GlyphCastSession session, ImportedIronEffect effect, int ironsCost) {
         if (!IronGlyphBridges.get().chargesMana(player)) return true;
-        CostQuote quote = GlyphPayments.quote(player, ironsCost, session.rules);
+        CostQuote quote;
+        try {
+            quote = GlyphPayments.quote(player, ironsCost, session.rules);
+        } catch (IllegalArgumentException invalidQuote) {
+            player.displayClientMessage(Component.translatable("message.ars_n_spells.cast.payment_failed").withStyle(ChatFormatting.RED), true);
+            return false;
+        }
         GlyphPayments.Shortage[] shortage = new GlyphPayments.Shortage[1];
         GlyphPayments.Reservation fresh = GlyphPayments.reserve(player, quote, "glyph:" + session.id + ":exec", 200, shortage);
         if (fresh == null) {

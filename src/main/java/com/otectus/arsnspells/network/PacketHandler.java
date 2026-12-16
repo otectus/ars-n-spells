@@ -43,7 +43,8 @@ public final class PacketHandler {
     // 3.4.1 review CONFIG-01: 10 -> 11 for the settings apply/sync payloads.
     // 12: 3.4.2 (audit ANS-007). The settings snapshot carries the client presentation policy.
     // 13: 3.4.2. Imported spell facts also carry the authoritative live minimum for browser explanations.
-    public static final String PROTOCOL_VERSION = "14";
+    // 15: 3.5.0. GlyphPressMenu ContainerData carries jobGeneration; affinity bulk sync supports chunked snapshots.
+    public static final String PROTOCOL_VERSION = "15";
 
     private PacketHandler() {}
 
@@ -78,6 +79,7 @@ public final class PacketHandler {
     }
 
     public static <T extends CustomPacketPayload> void sendToClient(T payload, ServerPlayer player) {
+        if (player == null || player.connection == null) return;
         PacketDistributor.sendToPlayer(player, payload);
     }
 

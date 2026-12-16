@@ -43,7 +43,8 @@ public final class AuditDiagnosticsCommands {
         var source = context.getSource();
         for (String id : List.of("ars_n_spells", "minecraft", "forge", "neoforge", "ars_nouveau",
                 "irons_spellbooks", "ars_elemental", "ars_elemancy", "ars_zero", "toomanyglyphs",
-                "covenant_of_the_seven", "enigmaticlegacy", "curios", "jei", "emi")) {
+                "covenant_of_the_seven", "enigmaticlegacy", "curios",
+                com.otectus.arsnspells.compat.CompatIds.ARS_CURIO_SPELLBOOK, "jei", "emi")) {
             String version = ModList.get().getModContainerById(id)
                 .map(container -> container.getModInfo().getVersion().toString()).orElse("absent");
             say(source, "mod", id, version);
@@ -55,7 +56,9 @@ public final class AuditDiagnosticsCommands {
         say(source, "rates", AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get(), AnsConfig.CONVERSION_RATE_IRON_TO_ARS.get());
         say(source, "mapping", SchoolMappings.get().glyphMappingCount(), SchoolMappings.get().digest());
         if (source.getEntity() instanceof ServerPlayer player) {
-            say(source, "carrier", CarrierFingerprint.of(player.getMainHandItem(), player.level().registryAccess()));
+            say(source, "carrier", CarrierFingerprint.of(
+                com.otectus.arsnspells.compat.curios.CuriosAccess.mainHandOrEquippedArsSpellBook(player),
+                player.level().registryAccess()));
         }
         say(source, "evidence");
         return 1;
@@ -78,8 +81,9 @@ public final class AuditDiagnosticsCommands {
     private static int inspect(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var source = context.getSource();
         ServerPlayer player = source.getPlayerOrException();
-        var inspected = HeldSpellInspection.inspect(player, player.getMainHandItem());
-        say(source, "carrier", CarrierFingerprint.of(player.getMainHandItem(), player.level().registryAccess()));
+        var target = com.otectus.arsnspells.compat.curios.CuriosAccess.mainHandOrEquippedArsSpellBook(player);
+        var inspected = HeldSpellInspection.inspect(player, target);
+        say(source, "carrier", CarrierFingerprint.of(target, player.level().registryAccess()));
         if (!inspected.valid()) { source.sendFailure(Component.translatable(inspected.failureKey())); return 0; }
         Component selection = inspected.crossCast()
             ? Component.translatable("ars_n_spells.diagnostics.inspect_ans_selection", inspected.selection().substring("ans_entry_".length()))

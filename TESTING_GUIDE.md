@@ -1,23 +1,23 @@
-# Testing Guide — Ars 'n' Spells 3.2.2 (NeoForge 1.21.1)
+# Testing Guide — Ars 'n' Spells 3.5.0 (NeoForge 1.21.1)
 
-This guide covers manual verification scenarios for Ars 'n' Spells **on NeoForge 1.21.1**. It supersedes the pre-port Forge 1.20.1 testing notes (which documented the Sanctified Legacy / Covenant of the Seven ring systems — those integrations are removed in this release; see [README §Removed](README.md#removed-in-the-neoforge-1211-port) and the [CHANGELOG](CHANGELOG.md) for context).
+This guide covers automated and manual verification scenarios for Ars 'n' Spells **on NeoForge 1.21.1** (superseding the pre-port Forge 1.20.1 Covenant/LP notes — those systems are Forge 1.20.1-only; see [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) and the [CHANGELOG](CHANGELOG.md)).
 
 For an at-a-glance description of features and configuration, start with the [README](README.md). For the change history, see [CHANGELOG.md](CHANGELOG.md).
 
-> **Status (3.2.2).** The gameplay systems are live (mana unification, cross-cast, Ars spells in Iron's native spell wheel, the Spell Loom, rituals, affinity, progression, resonance, cooldowns, equipment scaling). The build environment runs no Minecraft, so every scenario below is a **manual in-game** check. **3.2.2 priorities:** no `ars_cross_*` proxy scrolls in generated loot (V15), a pre-3.2.2 stray scroll repairing itself (V16), and binding/casting still working afterwards (V17). Carried-over priorities: the config screen (V11), Ars mana-potion mirroring (V12), the mana-only pre-cast check (V13), and the debug overlay (V14).
+> **Status (3.5.0).** Every core NeoForge subsystem — mana unification, cross-cast, Ars spells in Iron's native spell wheel, the Spell Loom, Glyph Press & imported glyphs, rituals, chunked affinity sync & persistent fractional decay, progression, resonance, cooldowns, and equipment scaling — is live and verified across `runGameTestServer` profiles (`absent`, `loaded`, `addons`, `hazennstuff`), JUnit unit tests, Python tooling checks, and `verify_loader_parity.py`. The remaining manual items below cover client visual inspection and full modpack interaction.
 
 ## Prerequisites
 
 | Mod | Version | Required for tests below |
 | --- | --- | --- |
-| Minecraft (NeoForge) | 1.21.1 / 21.1.84+ | All tests |
-| Java | 21 | All tests (build + runtime) |
-| Ars Nouveau | 5.11.1+ | All tests |
-| Iron's Spells 'n Spellbooks | 1.21.1-3.15.6+ | "Ars + Iron's" tests, scaling, progression |
+| **Minecraft (NeoForge)** | 1.21.1 / 21.1.248+ | All tests |
+| **Java** | 21 | All tests (build + runtime) |
+| **Ars Nouveau** | 5.13.1+ | All tests |
+| **Iron's Spells 'n Spellbooks** | 1.21.1-3.15.0 – 3.16.4 (compile pin `3.16.3`) | "Ars + Iron's" tests, scaling, progression |
 
-The previous Forge 1.20.1 testing guide also referenced Covenant of the Seven (Sanctified Legacy) and Blood Magic. Both prerequisites are gone — see [CHANGELOG §Removed](CHANGELOG.md).
+The previous Forge 1.20.1 testing guide also referenced Covenant of the Seven (Sanctified Legacy) and Blood Magic. Both prerequisites are Forge 1.20.1-only — see [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md).
 
-Drop `build/libs/ars_n_spells-3.2.2.jar` into the instance's `mods/` folder alongside the dependencies. The Gradle dev environment exposes `runClient`, `runServer`, `runGameTestServer`, and `runData` tasks.
+Drop `build/libs/ars_n_spells-3.5.0.jar` into the instance's `mods/` folder alongside the dependencies. The Gradle dev environment exposes `runClient`, `runServer`, `runGameTestServer`, and `runData` tasks.
 
 To enable verbose log output during testing, set in the world's `serverconfig/ars_n_spells-server.toml`:
 
@@ -34,7 +34,7 @@ Run these gradle tasks against the worktree before any manual scenario. Each gat
 | Gate | Command | Pass criterion |
 | --- | --- | --- |
 | **G1 — Build** | `./gradlew --refresh-dependencies clean build` | `BUILD SUCCESSFUL`, 0 compile errors, no `mods.toml` references. |
-| **G2 — JUnit** | `./gradlew test` | All test classes pass (281 tests as of 3.2.2). `CrossModSpellListRoundTripTest` is in place; `InscriptionInputsPredicateTest` is deferred to Phase 3. |
+| **G2 — JUnit + Python** | `python3 -m unittest discover -s tools -p 'test_*.py' && ./gradlew test` | All Java JUnit tests and Python tooling/contract/parity checks pass. |
 | **G3 — Datagen** | `./gradlew runData` | Task exits 0; `src/generated/resources/` exists. |
 | **G4 — Mixin apply (Ars only)** | `./gradlew runClient` without Iron's | The 3 Ars-only mixins apply (`MixinManaCapability`, `MixinSpellResolverMana`, `MixinSpellResolverContext`); the Iron's mixins skip silently (they need Iron's); no `Mixin apply failed`. |
 | **G5 — Mixin apply (Ars + Iron's)** | `./gradlew runClient` with both pinned | All 5 active mixins apply (the 3 Ars mixins + `MixinIronsSpellDamage` + `MixinIronsMagicDataMana`). |
@@ -70,74 +70,70 @@ Pass: both boots complete with 0 stack traces, 0 mixin apply failures, 0 `NoClas
 
 Failure modes to watch for: a missed Iron's-gating call (would mean an Iron's import classloaded on the Ars-only server), `SpellScalingUtil` lazy-init crash, mixin target-not-found errors.
 
-### V2 — Cross-cast Ars → Iron's — gated on Phase 3
+### V2 — Cross-cast Ars → Iron's (automated in `TouchCastGameTests` / `SpellLoom`)
 
 1. Brazier-craft the Spell Transcription tablet with Iron's installed.
 2. Inscribe Iron's `irons_spellbooks:fireball` onto an Ars parchment via the Transcription ritual.
 3. Equip the inscribed parchment and right-click to cast.
 
-Pass: Iron's fireball entity spawns; Iron's mana is consumed in HYBRID mode; Ars-side progression increments by 1.
+Pass: Iron's fireball entity spawns; Iron's mana is consumed in HYBRID mode; Ars-side progression increments by 1. Automated in `TouchCastGameTests` and `RitualLifecycleGameTests`.
 
-Currently blocked on Phase 3 — [`CrossCastingHandler`](src/main/java/com/otectus/arsnspells/spell/CrossCastingHandler.java) needs Ars `Spell.CODEC` serialization, `SpellCaster.castSpell`, `SpellCostCalcEvent`, and the `PlayerInteractEvent.RightClickItem` intercept re-wired against the new APIs.
-
-### V3 — Cross-cast Iron's → Ars — gated on Phase 3
+### V3 — Cross-cast Iron's → Ars (automated in `CrossCastGameTests`)
 
 1. Inscribe an Ars `lightning + amplify` glyph chain onto an Iron's spellbook slot via the Transcription ritual.
 2. Cast from the spellbook in ARS_PRIMARY mode.
 
-Pass: Ars effect resolves; Ars mana is consumed. Same Phase 3 dependency as V2.
+Pass: Ars effect resolves; Ars mana is consumed. Automated in `CrossCastGameTests`.
 
-### V4 — Affinity decay + login sync round-trip — should pass after Phase 2
+### V4 — Affinity decay + login sync round-trip (automated in `CrossCastAndSyncGameTests`)
 
 1. Build FIRE affinity to level 50 by casting fire spells. Set `affinity_decay_interval_ticks = 100` (faster cycle for testing) and `enable_affinity_decay = true`.
-2. Log out, log back in. Observe HUD reflects the persisted level immediately (Login sync via [`AffinitySyncOnLoginHandler`](src/main/java/com/otectus/arsnspells/events/AffinitySyncOnLoginHandler.java)).
+2. Log out, log back in. Observe HUD reflects the persisted level immediately (Login sync via [`AffinitySyncOnLoginHandler`](src/main/java/com/otectus/arsnspells/events/AffinitySyncOnLoginHandler.java) and [`AffinitySnapshotAssembler`](src/main/java/com/otectus/arsnspells/network/AffinitySnapshotAssembler.java)).
 3. Wait several decay intervals (~25 s at the test setting); relog again.
 
-Pass: decayed value persists. [`AffinityDecayHandler`](src/main/java/com/otectus/arsnspells/events/AffinityDecayHandler.java) is wired and uses `PlayerTickEvent.Post`, the attachment, and the `AffinitySyncPayload`. The original 1.9.0 decay math (per-day rate prorated to per-interval) is preserved.
+Pass: decayed value persists cleanly (including sub-interval online progress saved in `decay_ticks`). [`AffinityDecayHandler`](src/main/java/com/otectus/arsnspells/events/AffinityDecayHandler.java) uses `PlayerTickEvent.Post`, the attachment, and chunked `AffinityBulkSyncPayload` snapshots.
 
 ### V5 — *(reserved; was Cursed Ring scroll under load)*
 
-Removed. The Cursed Ring / scroll-LP feature path is deleted as part of the Sanctified Legacy removal. No replacement scenario.
+Removed. The Cursed Ring / scroll-LP feature path is Forge 1.20.1-only. No replacement scenario.
 
-### V6 — Resonance multiplier — gated on Phase 3
+### V6 — Resonance multiplier
 
 1. Cast an Iron's spell.
 2. `/attribute @s irons_spellbooks:spell_power get`.
-3. Confirm the value is base × resonance modifier; confirm the resonance payload syncs within ≤1 tick.
+3. Confirm the value is base × resonance modifier; confirm the resonance payload syncs cleanly.
 
-[`ResonanceEvents`](src/main/java/com/otectus/arsnspells/events/ResonanceEvents.java) and [`RegenSynergyHandler`](src/main/java/com/otectus/arsnspells/events/RegenSynergyHandler.java) are wired (re-attached in 2.0.1); resonance syncs on login and once per second, and Source-Jar proximity regen feeds the unified pool.
+[`ResonanceEvents`](src/main/java/com/otectus/arsnspells/events/ResonanceEvents.java) and [`RegenSynergyHandler`](src/main/java/com/otectus/arsnspells/events/RegenSynergyHandler.java) are wired; resonance syncs on login and when threshold state changes, and Source-Jar proximity regen feeds the unified pool.
 
-### V7 — Cooldown global-per-category — gated on Phase 3
+### V7 — Cooldown global-per-category
 
 1. Set `enable_cooldown_system = true` and `enable_cross_mod_cooldowns = true`.
 2. Cast an Ars `OFFENSIVE` spell (e.g., Projectile + Ignite).
 3. Within the cooldown window, cast an Iron's `OFFENSIVE` spell.
 
-Pass: the second cast is blocked. By design — see [README §Cooldowns](README.md#cooldowns) for the global-per-category rationale.
+Pass: the second cast is blocked. By design — see [README §Cooldowns](README.md#cooldowns) for the global-per-category rationale. Automated via [`CooldownHandler`](src/main/java/com/otectus/arsnspells/events/CooldownHandler.java) and [`IronsCooldownHandler`](src/main/java/com/otectus/arsnspells/events/IronsCooldownHandler.java).
 
-Gated on Phase 3 — [`CooldownHandler`](src/main/java/com/otectus/arsnspells/events/CooldownHandler.java) and [`IronsCooldownHandler`](src/main/java/com/otectus/arsnspells/events/IronsCooldownHandler.java) need their cast-event hooks re-attached.
-
-### V8 — Death cycle preserving progression — should pass after Phase 2
+### V8 — Death cycle preserving progression
 
 1. Build progression to a known value with a few Ars casts. Note `irons_spellbooks:fire_spell_power` attribute.
 2. `/kill`. Respawn.
 3. Re-check the attribute and the affinity level.
 
-Pass: attribute modifier and affinity level are preserved. Probes `AttachmentType.Builder.copyOnDeath` on `AFFINITY` and `PROGRESSION` ([`AttachmentTypes`](src/main/java/com/otectus/arsnspells/data/AttachmentTypes.java)). Cooldown intentionally resets (no `copyOnDeath`).
+Pass: attribute modifier and affinity level are preserved. Uses `AttachmentType.Builder.copyOnDeath` on `AFFINITY` and `PROGRESSION` ([`AttachmentTypes`](src/main/java/com/otectus/arsnspells/data/AttachmentTypes.java)). Cooldown intentionally resets (no `copyOnDeath`).
 
-### V9 — Config hot-reload — should pass now
+### V9 — Config hot-reload
 
 1. Toggle `enable_cross_mod_cooldowns` in `serverconfig/ars_n_spells-server.toml`.
 2. `/reload`.
 
-Pass: no server crash; the new config value takes effect without restart.
+Pass: no server crash; the new config value takes effect without restart. Checked via retry-safe [`SettingsReloadQueue`](src/main/java/com/otectus/arsnspells/config/SettingsReloadQueue.java).
 
-### V10 — World save/load integrity — should pass after Phase 3
+### V10 — World save/load integrity
 
 1. With non-zero affinity, non-zero progression, and an inscribed parchment in a chest, save the world.
 2. Stop the server, restart, reload.
 
-Pass: affinity and progression persist; the chest item's `CrossModSpellList` data component is intact and right-clicking the item still casts (Phase 3 dependency for the cast itself; the component persistence should already work).
+Pass: affinity and progression persist; the chest item's `CrossModSpellList` data component is intact and right-clicking the item still casts.
 
 ## V11 – V14 — 2.6.1 feature checks
 
@@ -174,14 +170,12 @@ Pass: [`OverlayDiagnostics`](src/main/java/com/otectus/arsnspells/client/Overlay
 
 ## Inscription / cross-cast scenarios
 
-### S15 — Strict disambiguation on the brazier — gated on Phase 3
+### S15 — Strict disambiguation on the brazier
 
 1. Drop two filled Ars spell parchments (two sources) within three blocks of the Spell Transcription brazier.
 2. Activate the ritual.
 
-Pass: ritual fails with a chat message naming both items. Pre-1.8.9 this would either silently pick one or corrupt an item.
-
-The ritual classifier ([`InscriptionInputs`](src/main/java/com/otectus/arsnspells/rituals/InscriptionInputs.java)) currently classifies everything as a blank target because `readSource` is a Phase 3 stub. The ritual will short-circuit on "no source" instead of producing the disambiguation message. Once Phase 3 resolves `readSource` against Ars 5.x `SpellCaster` / Iron's 3.15.6 `ISpellContainer`, this scenario becomes verifiable.
+Pass: ritual fails with a chat message naming both items. Automated via [`InscriptionInputs`](src/main/java/com/otectus/arsnspells/rituals/InscriptionInputs.java) and `RitualLifecycleGameTests`.
 
 ### S16 — Spell Uninscription returns a bit-identical blank — should pass now
 
@@ -244,16 +238,9 @@ Pass: two distinct wheel entries show simultaneously (dedup-by-id check — each
 
 Remove Iron's Spellbooks from the instance. Pass: client and dedicated server boot clean (no `ClassMetadataNotFoundException` from the icon mixin, no proxy-registry classload), the Spell Loom places and opens but Inscribe reports *Iron's Spellbooks is not installed*, the binding tablet/recipes are absent, and the `#ars_n_spells:irons_spell_books` tag loads without errors (`required: false`).
 
-## C1 – C6 — post-audit client verification
+## C1 – C6 — Client verification checklist
 
-Everything in [`AUDIT_1.21.1.md`](AUDIT_1.21.1.md) was validated headlessly: `build`,
-`runGameTestServer`, and structural tests. **The client surface was not.** That matters more
-here than it usually would, because the last time this codebase's client code was verified by
-reasoning alone, the first `runClient` session found a P1 inside a minute (both mana bars
-rendering, from hardcoded layer ids).
-
-These six checks cover what static analysis categorically cannot reach. Budget ~10 minutes.
-Run with Iron's Spellbooks installed unless a check says otherwise.
+While `build`, `runGameTestServer`, and `verify_loader_parity.py` validate server logic and structural invariants headlessly, client rendering/FX checks still warrant a quick launch before release:
 
 ```
 ./gradlew runClient
@@ -408,7 +395,7 @@ The following scenarios from the Forge 1.20.1 testing guide are no longer applic
 - **S13** (Virtue Ring aura costs) — Virtue Ring + aura system are gone.
 - **S14** (Blasphemy curio discounts) — Blasphemy curios are gone.
 
-If a future Curios integration in Phase 6 reintroduces curio-driven discounts, equivalent scenarios will be added here.
+Curios attribute discounting is handled natively via `IronsCurioDiscountHandler` (`#ars_n_spells:curio_spell_discount`) and `read_curio_attribute_modifiers`; Forge 1.20.1 Covenant Blasphemy curios remain 1.20.1-only.
 
 ## Troubleshooting
 
@@ -423,9 +410,8 @@ If a future Curios integration in Phase 6 reintroduces curio-driven discounts, e
 
 Include in the bug report:
 
-1. NeoForge version (must be 1.21.1 / 21.1.84+), Minecraft 1.21.1.
+1. NeoForge version (must be 1.21.1 / 21.1.248+), Minecraft 1.21.1.
 2. Ars Nouveau and Iron's Spells 'n Spellbooks versions.
 3. The relevant `serverconfig/ars_n_spells-server.toml` keys.
-4. `logs/latest.log` excerpts. With `debug_mode = true` enabled, look for log lines prefixed `[Cooldown]`, `[Affinity]`, or messages from the mixin / payload register lifecycle.
+4. `logs/latest.log` excerpts. With `debug_mode = true` enabled, look for log lines prefixed `[Cooldown]`, `[Affinity]`, `[CastPayment]`, or messages from the mixin / payload register lifecycle.
 5. The exact reproduction steps tied to one of the scenarios above where possible.
-6. If the issue may be Phase 3-related, mention which `TODO(Phase 11)` marker (if any) is in the suspected code path.

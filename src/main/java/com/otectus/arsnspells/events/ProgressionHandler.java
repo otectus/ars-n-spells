@@ -1,6 +1,5 @@
 package com.otectus.arsnspells.events;
 
-import com.hollingsworth.arsnouveau.api.event.SpellCastEvent;
 import com.otectus.arsnspells.ArsNSpells;
 import com.otectus.arsnspells.config.AnsConfig;
 import com.otectus.arsnspells.data.AttachmentTypes;
@@ -23,20 +22,21 @@ public class ProgressionHandler {
     private static final ResourceLocation ELEMENT_XP_ID =
         ResourceLocation.fromNamespaceAndPath(ArsNSpells.MODID, "progression_element_xp");
 
-    @SubscribeEvent
-    public void onArsSpellCast(SpellCastEvent event) {
-        if (!AnsConfig.ENABLE_PROGRESSION_SYSTEM.get() || !AnsConfig.ENABLE_CROSS_MOD_PROGRESSION.get()) {
+    /**
+     * One root cast's progression credit, at the cast's success boundary rather than on pre-form
+     * {@code SpellCastEvent}.
+     */
+    public static void credit(ServerPlayer player, com.hollingsworth.arsnouveau.api.spell.Spell spell,
+                              com.hollingsworth.arsnouveau.api.spell.SpellContext context) {
+        if (!AnsConfig.ENABLE_PROGRESSION_SYSTEM.get() || !AnsConfig.ENABLE_CROSS_MOD_PROGRESSION.get()
+                || !com.otectus.arsnspells.compat.IronsCompat.isLoaded()) {
             return;
         }
-        if (event.getEntity() instanceof ServerPlayer player) {
-            // Same school the affinity handler credits: the cast's explicit school when it
-            // carries one, otherwise the glyphs'.
-            String school = SpellAnalysis.analyze(event.spell, event.context).schoolKey();
-            if (!com.otectus.arsnspells.util.SchoolKeys.GENERIC.equals(school)) {
-                ProgressionData data = player.getData(AttachmentTypes.PROGRESSION.get());
-                data.incrementCastCount(school);
-                applyTransientBonus(player, school, data.getBonusForSchool(school));
-            }
+        String school = SpellAnalysis.analyze(spell, context).schoolKey();
+        if (!com.otectus.arsnspells.util.SchoolKeys.GENERIC.equals(school)) {
+            ProgressionData data = player.getData(AttachmentTypes.PROGRESSION.get());
+            data.incrementCastCount(school);
+            applyTransientBonus(player, school, data.getBonusForSchool(school));
         }
     }
 

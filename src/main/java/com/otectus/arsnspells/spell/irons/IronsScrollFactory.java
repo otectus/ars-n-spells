@@ -39,8 +39,12 @@ public final class IronsScrollFactory {
             return container != null && container.isEmpty();
         } catch (RuntimeException malformed) { return false; }
     }
-    public static void clearNativeContainer(ItemStack stack) {
+    public static boolean clearNativeContainer(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
         ISpellContainer.set(stack, ISpellContainer.create(1, false, false));
+        return hasReadableContainer(stack);
     }
 
     /**
@@ -93,7 +97,13 @@ public final class IronsScrollFactory {
             return false;
         }
         try {
-            return ISpellContainer.get(stack) != null;
+            ISpellContainer container = ISpellContainer.get(stack);
+            if (container == null) {
+                return false;
+            }
+            container.getMaxSpellCount();
+            container.getActiveSpells();
+            return true;
         } catch (Throwable t) {
             return false;
         }

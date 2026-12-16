@@ -64,6 +64,18 @@ public final class CrossModSpellComponents {
         return stamped == null ? 0 : stamped;
     }
 
+    /** True when the stack carries an ANS schema newer than this build understands. */
+    public static boolean hasUnsupportedFormat(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        if (schemaVersion(stack) > SCHEMA_VERSION) {
+            return true;
+        }
+        return stack.has(ModDataComponents.CROSS_SPELLS.get())
+            && stack.get(ModDataComponents.CROSS_SPELLS.get()) == null;
+    }
+
     /** Record that this item has been looked over by the current build. */
     public static void stampSchemaVersion(ItemStack stack) {
         if (stack == null || stack.isEmpty() || schemaVersion(stack) > SCHEMA_VERSION) {
@@ -132,20 +144,28 @@ public final class CrossModSpellComponents {
      * {@code CrossModSpellComponents.addCrossModSpell} contract: spellId may be
      * null for Ars-spell entries that carry data only in {@code arsSpellTag}.
      */
-    public static void addCrossModSpell(ItemStack stack,
-                                        @Nullable ResourceLocation spellId,
-                                        int spellLevel,
-                                        @Nullable CrossSpellType type,
-                                        @Nullable CompoundTag arsSpellTag) {
-        if (schemaVersion(stack) > SCHEMA_VERSION) return;
+    public static boolean addCrossModSpell(ItemStack stack,
+                                           @Nullable ResourceLocation spellId,
+                                           int spellLevel,
+                                           @Nullable CrossSpellType type,
+                                           @Nullable CompoundTag arsSpellTag) {
+        if (stack == null || stack.isEmpty() || hasUnsupportedFormat(stack)) {
+            return false;
+        }
         CrossModSpellList existing = get(stack);
         ResourceLocation safeId = spellId != null ? spellId : ARS_PLACEHOLDER_ID;
-        String typeName = type != null ? type.name() : CrossSpellType.ARS_NOUVEAU.name();
+        CrossSpellType effectiveType = type != null ? type : CrossSpellType.ARS_NOUVEAU;
+        if (effectiveType == CrossSpellType.ARS_NOUVEAU && (arsSpellTag == null || arsSpellTag.isEmpty())) {
+            return false;
+        }
+        if (effectiveType == CrossSpellType.IRONS_SPELLBOOKS && spellId == null) {
+            return false;
+        }
         CrossModSpell entry = new CrossModSpell(
             safeId,
             spellLevel,
-            typeName,
-            Optional.ofNullable(arsSpellTag),
+            effectiveType.name(),
+            Optional.ofNullable(arsSpellTag).map(CompoundTag::copy),
             Optional.empty()
         );
         List<CrossModSpell> next = new ArrayList<>(existing.spells());
@@ -153,6 +173,7 @@ public final class CrossModSpellComponents {
         stack.set(ModDataComponents.CROSS_SPELLS.get(),
             new CrossModSpellList(List.copyOf(next), existing.selectedIndex(), existing.unknownFields()));
         stampSchemaVersion(stack);
+        return has(stack);
     }
 
     /** Replace just the selected index, preserving the spell list. */
@@ -247,7 +268,7 @@ public final class CrossModSpellComponents {
                                           @Nullable String nature,
                                           @Nullable String iconSymbol,
                                           @Nullable String school) {
-        if (schemaVersion(stack) > SCHEMA_VERSION) return -1;
+        if (stack == null || stack.isEmpty() || hasUnsupportedFormat(stack)) return -1;
         CrossModSpellList next = withArsEntry(get(stack), spellId, spellLevel, arsSpellTag,
             proxyPoolId, customName, nature, iconSymbol, school);
         stack.set(ModDataComponents.CROSS_SPELLS.get(), next);
@@ -273,7 +294,18 @@ public final class CrossModSpellComponents {
      * distinct id.
      */
     public static int allocateProxyPoolId(CrossModSpellList list, int maxPool) {
+        return allocateProxyPoolId(list, maxPool, Set.of());
+    }
+
+    /**
+     * Smallest free proxy pool id in {@code [1, maxPool]}, avoiding both sidecar pool ids and
+     * {@code additionalUsed} (such as orphan or locked native wheel proxies).
+     */
+    public static int allocateProxyPoolId(CrossModSpellList list, int maxPool, Set<Integer> additionalUsed) {
         Set<Integer> used = usedProxyPoolIds(list);
+        if (additionalUsed != null && !additionalUsed.isEmpty()) {
+            used.addAll(additionalUsed);
+        }
         for (int k = 1; k <= maxPool; k++) {
             if (!used.contains(k)) {
                 return k;

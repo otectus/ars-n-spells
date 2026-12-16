@@ -108,4 +108,157 @@ final class IronsLoomFixtures {
         helper.succeed();
     }
 
+    static ItemStack mixedContainerScroll() {
+        ItemStack scroll = nativelyFilledScroll();
+        if (scroll.isEmpty()) return ItemStack.EMPTY;
+        var payload = com.otectus.arsnspells.spell.CrossCastingHandler.encodeArsSpell(
+            new com.hollingsworth.arsnouveau.api.spell.Spell(
+                com.hollingsworth.arsnouveau.common.spell.method.MethodSelf.INSTANCE,
+                com.hollingsworth.arsnouveau.common.spell.effect.EffectHeal.INSTANCE));
+        com.otectus.arsnspells.spell.CrossModSpellComponents.addArsEntryWithMeta(scroll,
+            com.otectus.arsnspells.spell.CrossModSpellComponents.ARS_PLACEHOLDER_ID, 1, payload,
+            -1, "Mixed", "fire", "flame");
+        scroll.set(com.otectus.arsnspells.spell.ModDataComponents.EXPORT_MODE.get(),
+            com.otectus.arsnspells.spell.ArsSpellExportUtil.EXPORT_MODE_SCROLL_CARRIER);
+        return scroll;
+    }
+
+    static ItemStack unreadableContainerScroll() {
+        ItemStack scroll = blankScroll();
+        if (scroll.isEmpty()) return ItemStack.EMPTY;
+        scroll.set(io.redspace.ironsspellbooks.registries.ComponentRegistry.SPELL_CONTAINER.get(), brokenSpellContainer());
+        return scroll;
+    }
+
+    private static final ISpellContainer BROKEN_CONTAINER = new BrokenSpellContainer();
+
+    private static ISpellContainer brokenSpellContainer() {
+        return BROKEN_CONTAINER;
+    }
+
+    private static final class BrokenSpellContainer implements ISpellContainer {
+        @Override public io.redspace.ironsspellbooks.api.spells.SpellSlot[] getAllSpells() { throw new IllegalStateException("corrupt"); }
+        @Override public java.util.List<io.redspace.ironsspellbooks.api.spells.SpellSlot> getActiveSpells() { throw new IllegalStateException("corrupt"); }
+        @Override public int getMaxSpellCount() { throw new IllegalStateException("corrupt"); }
+        @Override public int getActiveSpellCount() { throw new IllegalStateException("corrupt"); }
+        @Override public int getNextAvailableIndex() { throw new IllegalStateException("corrupt"); }
+        @Override public boolean mustEquip() { return false; }
+        @Override public boolean isImproved() { return false; }
+        @Override public boolean isSpellWheel() { return false; }
+        @Override public io.redspace.ironsspellbooks.api.spells.SpellData getSpellAtIndex(int index) { throw new IllegalStateException("corrupt"); }
+        @Override public int getIndexForSpell(AbstractSpell spell) { throw new IllegalStateException("corrupt"); }
+        @Override public boolean isEmpty() { throw new IllegalStateException("corrupt"); }
+        @Override public io.redspace.ironsspellbooks.api.spells.ISpellContainerMutable mutableCopy() { throw new IllegalStateException("corrupt"); }
+        @Override public boolean equals(Object o) { return o instanceof BrokenSpellContainer; }
+        @Override public int hashCode() { return 0xBAD5EED; }
+    }
+
+    static ItemStack mixedBookWithUpgradeDuplicateAndOrphan(net.minecraft.gametest.framework.GameTestHelper helper) {
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
+            .filter(candidate -> !"wimpy_spell_book".equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(candidate).getPath()))
+            .filter(candidate -> com.otectus.arsnspells.spell.IronsBookBindingUtil.isIronsSpellBook(new ItemStack(candidate)))
+            .findFirst().orElse(null);
+        if (item == null) { helper.fail("real Iron book missing"); return ItemStack.EMPTY; }
+        ItemStack book = new ItemStack(item);
+        AbstractSpell nativeSpell = firstRealSpell();
+        if (nativeSpell == null) { helper.fail("native spell missing"); return ItemStack.EMPTY; }
+        var nativeSpells = ISpellContainer.getOrCreate(book).mutableCopy();
+        if (nativeSpells.getMaxSpellCount() < 4) nativeSpells.setMaxSpellCount(4);
+        if (!nativeSpells.addSpellAtIndex(nativeSpell, 1, 0, false)) {
+            helper.fail("failed to seed native spell"); return ItemStack.EMPTY;
+        }
+        ISpellContainer.set(book, nativeSpells.toImmutable());
+        var payload = com.otectus.arsnspells.spell.CrossCastingHandler.encodeArsSpell(
+            new com.hollingsworth.arsnouveau.api.spell.Spell(
+                com.hollingsworth.arsnouveau.common.spell.method.MethodSelf.INSTANCE,
+                com.hollingsworth.arsnouveau.common.spell.effect.EffectHeal.INSTANCE));
+        if (!com.otectus.arsnspells.spell.IronsBookBindingUtil.appendArsSpellToBook(book, payload)) {
+            helper.fail("failed to bind primary Ars entry"); return ItemStack.EMPTY;
+        }
+        var current = ISpellContainer.get(book);
+        AbstractSpell dupProxy = com.otectus.arsnspells.spell.irons.ArsCrossProxyRegistry.get(1);
+        AbstractSpell orphanProxy = com.otectus.arsnspells.spell.irons.ArsCrossProxyRegistry.get(4);
+        if (current == null || dupProxy == null || orphanProxy == null) {
+            helper.fail("failed to inject duplicate and orphan proxy slots"); return ItemStack.EMPTY;
+        }
+        int newMax = current.getMaxSpellCount() + 1;
+        io.redspace.ironsspellbooks.api.spells.SpellSlot[] slots = new io.redspace.ironsspellbooks.api.spells.SpellSlot[newMax];
+        for (io.redspace.ironsspellbooks.api.spells.SpellSlot existing : current.getAllSpells()) {
+            if (existing != null && existing.index() >= 0 && existing.index() < newMax) {
+                slots[existing.index()] = existing;
+            }
+        }
+        int dupIndex = -1, orphanIndex = -1;
+        for (int i = 0; i < newMax; i++) {
+            if (slots[i] == null) {
+                if (dupIndex < 0) dupIndex = i;
+                else if (orphanIndex < 0) { orphanIndex = i; break; }
+            }
+        }
+        if (dupIndex < 0 || orphanIndex < 0) {
+            helper.fail("failed to inject duplicate and orphan proxy slots"); return ItemStack.EMPTY;
+        }
+        slots[dupIndex] = io.redspace.ironsspellbooks.api.spells.SpellSlot.of(
+            new io.redspace.ironsspellbooks.api.spells.SpellData(dupProxy, 1, false), dupIndex);
+        slots[orphanIndex] = io.redspace.ironsspellbooks.api.spells.SpellSlot.of(
+            new io.redspace.ironsspellbooks.api.spells.SpellData(orphanProxy, 1, false), orphanIndex);
+        ISpellContainer.set(book, new io.redspace.ironsspellbooks.capabilities.magic.SpellContainer(
+            newMax, current.isSpellWheel(), current.mustEquip(), current.isImproved(), slots));
+        return book;
+    }
+
+    static int nativeMaxSpellCount(ItemStack book) {
+        ISpellContainer container = ISpellContainer.get(book);
+        return container == null ? 0 : container.getMaxSpellCount();
+    }
+
+    static boolean hasNativeSpellAtSlot0(ItemStack book) {
+        AbstractSpell expected = firstRealSpell();
+        ISpellContainer container = ISpellContainer.get(book);
+        if (expected == null || container == null) return false;
+        var slot = container.getSpellAtIndex(0);
+        return slot != null && expected.equals(slot.getSpell());
+    }
+
+    static void assertMixedBookTeardownAndUpgradePreserved(net.minecraft.gametest.framework.GameTestHelper helper) {
+        ItemStack book = mixedBookWithUpgradeDuplicateAndOrphan(helper);
+        if (book.isEmpty()) return;
+        Integer baseObj = book.get(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get());
+        int baseBefore = baseObj == null ? 0 : baseObj;
+        var result = com.otectus.arsnspells.spell.IronsBookBindingUtil.teardownArsEntries(book);
+        helper.assertTrue(result.status() == com.otectus.arsnspells.spell.IronsBookBindingUtil.TeardownStatus.REMOVED,
+            "expected REMOVED status, got " + result.status());
+        helper.assertTrue(result.proxiesRemoved() >= 3,
+            "expected primary + duplicate + orphan proxies removed, got " + result.proxiesRemoved());
+        helper.assertTrue(com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(book).isEmpty(),
+            "zero ANS proxy ghosts may remain after teardown");
+        helper.assertTrue(!com.otectus.arsnspells.spell.CrossModSpellComponents.has(book),
+            "sidecar must be cleared");
+        helper.assertTrue(hasNativeSpellAtSlot0(book), "native spell at slot 0 must survive");
+        helper.assertTrue(nativeMaxSpellCount(book) == baseBefore + 1,
+            "post-bind Arcane Anvil slot must survive while ANS-added capacity is reclaimed ("
+                + nativeMaxSpellCount(book) + " vs " + (baseBefore + 1) + ")");
+
+        ItemStack lockedBook = new ItemStack(book.getItem());
+        var lockedMutable = ISpellContainer.getOrCreate(lockedBook).mutableCopy();
+        lockedMutable.setMaxSpellCount(Math.max(1, lockedMutable.getMaxSpellCount()));
+        AbstractSpell proxy = com.otectus.arsnspells.spell.irons.ArsCrossProxyRegistry.get(1);
+        lockedMutable.addSpellAtIndex(proxy, 1, 0, true);
+        ISpellContainer.set(lockedBook, lockedMutable.toImmutable());
+        com.otectus.arsnspells.spell.CrossModSpellComponents.addArsEntryWithMeta(lockedBook,
+            com.otectus.arsnspells.spell.CrossModSpellComponents.ARS_PLACEHOLDER_ID, 1,
+            com.otectus.arsnspells.spell.CrossCastingHandler.encodeArsSpell(
+                new com.hollingsworth.arsnouveau.api.spell.Spell(
+                    com.hollingsworth.arsnouveau.common.spell.method.MethodSelf.INSTANCE,
+                    com.hollingsworth.arsnouveau.common.spell.effect.EffectHeal.INSTANCE)),
+            1, "Locked", "fire", "flame");
+        ItemStack untouched = lockedBook.copy();
+        var bad = com.otectus.arsnspells.spell.IronsBookBindingUtil.teardownArsEntries(lockedBook);
+        helper.assertTrue(bad.status() == com.otectus.arsnspells.spell.IronsBookBindingUtil.TeardownStatus.LOCKED_PROXY,
+            "locked proxy must refuse atomically, got " + bad.status());
+        helper.assertTrue(ItemStack.matches(untouched, lockedBook),
+            "refused locked-proxy teardown must leave book unchanged");
+        helper.succeed();
+    }
+
 }

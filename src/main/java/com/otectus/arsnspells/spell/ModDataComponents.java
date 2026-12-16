@@ -62,5 +62,11 @@ public final class ModDataComponents {
             .persistent(com.mojang.serialization.Codec.INT)
             .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT));
 
+    /** Number of spellbook slots explicitly added by ANS so post-bind Arcane Anvil upgrades survive teardown. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ANS_ADDED_CAPACITY =
+        COMPONENTS.registerComponentType("ans_added_capacity", b -> b
+            .persistent(com.mojang.serialization.Codec.INT)
+            .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.VAR_INT));
+
     private ModDataComponents() {}
 }

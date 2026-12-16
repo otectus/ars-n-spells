@@ -1,9 +1,13 @@
 package com.otectus.arsnspells.spell.irons;
 
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.IPresetSpellContainer;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainerMutable;
+import io.redspace.ironsspellbooks.api.spells.SpellData;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.Set;
 
 /**
  * Writes/removes Ars cross-cast proxy slots in an Iron's spellbook's <em>native</em>
@@ -34,7 +38,24 @@ public final class IronsProxySlotWriter {
             || !com.otectus.arsnspells.spell.IronsBookBindingUtil.isIronsSpellBook(book)) {
             return false;
         }
-        ISpellContainer container = ISpellContainer.getOrCreate(book);
+        if (hasUnreadableContainer(book)) {
+            return false;
+        }
+        // Preset containers (e.g. UniqueSpellBook or uninitialized tiered SpellBook) must be
+        // initialized before ISpellContainer.getOrCreate, which otherwise creates a generic 1-slot
+        // container and drops innate locked spells or true capacity.
+        if (!ISpellContainer.isSpellContainer(book) && book.getItem() instanceof IPresetSpellContainer preset) {
+            preset.initializeSpellContainer(book);
+        }
+        ISpellContainer container;
+        try {
+            container = ISpellContainer.getOrCreate(book);
+        } catch (RuntimeException unreadable) {
+            return false;
+        }
+        if (container == null) {
+            return false;
+        }
         if (container.getIndexForSpell(proxy) >= 0) {
             return true; // already present
         }
@@ -47,36 +68,181 @@ public final class IronsProxySlotWriter {
             if (!book.has(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get())) {
                 book.set(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get(), newIndex);
             }
+            Integer prevAdded = book.get(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get());
+            int nextAdded = (prevAdded == null ? 0 : Math.max(0, prevAdded)) + 1;
+            book.set(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get(), nextAdded);
         }
         return added;
     }
 
     /**
-     * Remove the proxy spell for {@code poolId} from {@code book}'s native container,
-     * leaving an empty slot (max count is not shrunk to avoid re-indexing the
-     * player's real spells). Returns true when a slot was removed.
+     * Remove every proxy spell slot for {@code poolId} from {@code book}'s native container,
+     * refusing without mutation if any matching proxy slot is locked ({@code !canRemove()}).
+     * Returns true when at least one slot was removed.
      */
     public static boolean removeProxySlot(ItemStack book, int poolId) {
-        AbstractSpell proxy = ArsCrossProxyRegistry.get(poolId);
-        if (proxy == null || book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
+        return removeProxySlots(book, Set.of(poolId)) > 0;
+    }
+
+    /** True when {@code book} carries an Iron's spell container component that cannot be decoded. */
+    public static boolean hasUnreadableContainer(ItemStack book) {
+        if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
             return false;
         }
-        // ISpellContainer.get returns null when the component is absent; the
-        // isSpellContainer guard above keeps this null-safe.
-        ISpellContainer container = ISpellContainer.get(book);
+        try {
+            ISpellContainer container = ISpellContainer.get(book);
+            if (container == null) {
+                return true;
+            }
+            container.getMaxSpellCount();
+            container.getActiveSpells();
+            return false;
+        } catch (RuntimeException unreadable) {
+            return true;
+        }
+    }
+
+    /**
+     * Remove every proxy spell slot in {@code book}'s native container regardless of pool id.
+     * Returns {@code -1} without mutating if the container is unreadable or any ANS proxy is locked.
+     */
+    public static int removeAllArsProxySlots(ItemStack book) {
+        if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
+            return 0;
+        }
+        ISpellContainer container;
+        try {
+            container = ISpellContainer.get(book);
+        } catch (RuntimeException unreadable) {
+            return -1;
+        }
         if (container == null) {
-            return false;
+            return -1;
         }
-        int index = container.getIndexForSpell(proxy);
-        if (index < 0) {
-            return false;
+        java.util.List<Integer> indices = new java.util.ArrayList<>();
+        for (int i = 0; i < container.getMaxSpellCount(); i++) {
+            SpellData data = container.getSpellAtIndex(i);
+            if (data != null && data != SpellData.EMPTY && data.getSpell() instanceof ArsCrossProxySpell) {
+                if (!data.canRemove()) {
+                    return -1;
+                }
+                indices.add(i);
+            }
+        }
+        if (indices.isEmpty()) {
+            return 0;
         }
         ISpellContainerMutable mutable = container.mutableCopy();
-        boolean removed = mutable.removeSpellAtIndex(index);
-        if (removed) {
+        int removed = 0;
+        for (int index : indices) {
+            if (mutable.removeSpellAtIndex(index)) {
+                removed++;
+            }
+        }
+        if (removed > 0) {
             ISpellContainer.set(book, mutable.toImmutable());
         }
         return removed;
+    }
+
+    /**
+     * Remove all proxy spell slots whose pool id is in {@code poolIds} atomically across every
+     * slot index. Returns {@code -1} without mutating {@code book} if the container is unreadable
+     * or any matching ANS proxy slot is locked ({@code !canRemove()}).
+     */
+    public static int removeProxySlots(ItemStack book, Set<Integer> poolIds) {
+        if (poolIds == null || poolIds.isEmpty() || book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
+            return 0;
+        }
+        // ISpellContainer.get returns null when the component is absent; the
+        // isSpellContainer guard above keeps this null-safe.
+        ISpellContainer container;
+        try {
+            container = ISpellContainer.get(book);
+        } catch (RuntimeException unreadable) {
+            return -1;
+        }
+        if (container == null) {
+            return -1;
+        }
+        java.util.List<Integer> indices = new java.util.ArrayList<>();
+        for (int i = 0; i < container.getMaxSpellCount(); i++) {
+            SpellData data = container.getSpellAtIndex(i);
+            if (data != null && data != SpellData.EMPTY
+                && data.getSpell() instanceof ArsCrossProxySpell proxy
+                && poolIds.contains(proxy.getPoolId())) {
+                if (!data.canRemove()) {
+                    return -1;
+                }
+                indices.add(i);
+            }
+        }
+        if (indices.isEmpty()) {
+            return 0;
+        }
+        ISpellContainerMutable mutable = container.mutableCopy();
+        int removed = 0;
+        for (int index : indices) {
+            if (mutable.removeSpellAtIndex(index)) {
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            ISpellContainer.set(book, mutable.toImmutable());
+        }
+        return removed;
+    }
+
+    /**
+     * True when {@code book}'s native container holds any ANS proxy slot that Iron's marks
+     * non-removable ({@code !canRemove()}). Native locked spells do not trigger this check.
+     */
+    public static boolean hasLockedProxySlot(ItemStack book) {
+        if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
+            return false;
+        }
+        try {
+            ISpellContainer container = ISpellContainer.get(book);
+            if (container == null) {
+                return false;
+            }
+            for (int i = 0; i < container.getMaxSpellCount(); i++) {
+                SpellData data = container.getSpellAtIndex(i);
+                if (data != null && data != SpellData.EMPTY
+                    && data.getSpell() instanceof ArsCrossProxySpell
+                    && !data.canRemove()) {
+                    return true;
+                }
+            }
+        } catch (RuntimeException unreadable) {
+            return false;
+        }
+        return false;
+    }
+
+    /** Count of native proxy slots on {@code book} carrying {@code poolId}. */
+    public static int countProxySlots(ItemStack book, int poolId) {
+        if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
+            return 0;
+        }
+        try {
+            ISpellContainer container = ISpellContainer.get(book);
+            if (container == null) {
+                return 0;
+            }
+            int count = 0;
+            for (int i = 0; i < container.getMaxSpellCount(); i++) {
+                SpellData data = container.getSpellAtIndex(i);
+                if (data != null && data != SpellData.EMPTY
+                    && data.getSpell() instanceof ArsCrossProxySpell proxy
+                    && proxy.getPoolId() == poolId) {
+                    count++;
+                }
+            }
+            return count;
+        } catch (RuntimeException unreadable) {
+            return 0;
+        }
     }
 
     /**
@@ -100,18 +266,54 @@ public final class IronsProxySlotWriter {
         return ids;
     }
 
-    /** Shrink only empty ANS-added tail slots; preserve later native spells above the baseline. */
+    /** Shrink only empty ANS-added tail slots; preserve later native spells and post-bind upgrades. */
     public static void restoreBaseCapacity(ItemStack book) {
+        Integer trackedAdded = book == null || book.isEmpty()
+            ? null : book.get(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get());
+        restoreBaseCapacity(book, trackedAdded != null ? Math.max(0, trackedAdded) : Integer.MAX_VALUE);
+    }
+
+    /** Shrink at most {@code maxReclaim} empty tail slots above baseline, bounded by tracked ANS additions. */
+    public static void restoreBaseCapacity(ItemStack book, int maxReclaim) {
+        if (book == null || book.isEmpty() || maxReclaim <= 0 || !ISpellContainer.isSpellContainer(book)) {
+            return;
+        }
         Integer baseline = book.get(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get());
-        if (baseline == null || baseline < 0 || !ISpellContainer.isSpellContainer(book)) return;
-        ISpellContainer container = ISpellContainer.get(book);
-        if (container == null) return;
+        if (baseline == null || baseline < 0) {
+            return;
+        }
+        ISpellContainer container;
+        try {
+            container = ISpellContainer.get(book);
+        } catch (RuntimeException unreadable) {
+            return;
+        }
+        if (container == null) {
+            return;
+        }
+        Integer trackedAdded = book.get(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get());
+        int allowed = trackedAdded != null ? Math.min(maxReclaim, Math.max(0, trackedAdded)) : maxReclaim;
+        if (allowed <= 0) {
+            return;
+        }
         int count = container.getMaxSpellCount();
-        while (count > baseline && io.redspace.ironsspellbooks.api.spells.SpellData.EMPTY.equals(container.getSpellAtIndex(count - 1))) count--;
-        if (count != container.getMaxSpellCount()) {
+        int reclaimed = 0;
+        while (count > baseline && reclaimed < allowed && SpellData.EMPTY.equals(container.getSpellAtIndex(count - 1))) {
+            count--;
+            reclaimed++;
+        }
+        if (reclaimed > 0) {
             ISpellContainerMutable mutable = container.mutableCopy();
             mutable.setMaxSpellCount(count);
             ISpellContainer.set(book, mutable.toImmutable());
+        }
+        if (trackedAdded != null) {
+            int remaining = Math.max(0, trackedAdded - reclaimed);
+            if (remaining == 0) {
+                book.remove(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get());
+            } else {
+                book.set(com.otectus.arsnspells.spell.ModDataComponents.ANS_ADDED_CAPACITY.get(), remaining);
+            }
         }
     }
 }

@@ -24,12 +24,29 @@ public final class GlyphPressRequestHandler {
     private GlyphPressRequestHandler() {
     }
 
-    /** The current request revision of {@code menu}: a digest of all four slots. */
+    /** The current request revision of {@code menu}: a digest of all four slots, running state and job generation. */
     public static String revision(GlyphPressMenu menu) {
-        GlyphPressBlockEntity press = menu.press();
-        if (press == null || press.getLevel() == null || menu.slots.size() < GlyphPressBlockEntity.SLOT_COUNT) return "";
-        return LoomInventoryRevision.digest(List.of(menu.getSlot(0).getItem(), menu.getSlot(1).getItem(),
-            menu.getSlot(2).getItem(), menu.getSlot(3).getItem()), press.getLevel().registryAccess());
+        if (menu == null || menu.registries() == null
+            || menu.slots.size() < GlyphPressBlockEntity.SLOT_COUNT) {
+            return "";
+        }
+        String slotDigest = LoomInventoryRevision.digest(List.of(menu.getSlot(0).getItem(), menu.getSlot(1).getItem(),
+            menu.getSlot(2).getItem(), menu.getSlot(3).getItem()), menu.registries());
+        if (slotDigest.isEmpty()) return "";
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            digest.update(slotDigest.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            digest.update((byte) 0);
+            digest.update((byte) (menu.state() == GlyphPressBlockEntity.State.PROCESSING ? 1 : 0));
+            int gen = menu.jobGeneration();
+            digest.update((byte) (gen >>> 24));
+            digest.update((byte) (gen >>> 16));
+            digest.update((byte) (gen >>> 8));
+            digest.update((byte) gen);
+            return java.util.HexFormat.of().formatHex(digest.digest());
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     /** Run one action; returns the translation key of the outcome, or null when nothing applies to this sender. */
@@ -39,11 +56,14 @@ public final class GlyphPressRequestHandler {
         if (NetworkRequestGuard.admit(sender, request.request()) != RequestAdmission.Result.ACCEPTED) return REJECTED;
         if (!request.matches(menu.containerId, menu.sessionId(), revision(menu), GlyphBehavior.current().digest())) return STALE;
         GlyphPressBlockEntity press = menu.press();
-        if (action == GlyphPressActionPayload.ACTION_CANCEL) {
-            if (press.job() == null) return GlyphPressPlan.Reason.INSERT_SCROLL.translationKey();
-            press.cancel(CANCELLED);
-            return CANCELLED;
-        }
-        return press.inscribe(sender).translationKey();
+        return switch (action) {
+            case GlyphPressActionPayload.ACTION_CANCEL -> {
+                if (press.job() == null) yield GlyphPressPlan.Reason.INSERT_SCROLL.translationKey();
+                press.cancel(CANCELLED);
+                yield CANCELLED;
+            }
+            case GlyphPressActionPayload.ACTION_INSCRIBE -> press.inscribe(sender).translationKey();
+            default -> REJECTED;
+        };
     }
 }

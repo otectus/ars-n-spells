@@ -3,11 +3,13 @@ package com.otectus.arsnspells.mixin.ars;
 import com.hollingsworth.arsnouveau.common.capability.ManaCap;
 import com.hollingsworth.arsnouveau.common.capability.ManaData;
 import com.otectus.arsnspells.bridge.BridgeManager;
+import com.otectus.arsnspells.bridge.ManaAccessDirection;
 import com.otectus.arsnspells.config.ManaUnificationMode;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -64,25 +66,36 @@ public abstract class MixinManaCapability {
      * recursion this guards against is always same-player, so the key makes it exact.
      */
     @Unique
-    private static final ThreadLocal<Set<UUID>> arsnspells$inBridgeCall =
-        ThreadLocal.withInitial(HashSet::new);
+    private static final ThreadLocal<Map<UUID, EnumSet<ManaAccessDirection>>> arsnspells$inBridgeCall =
+        ThreadLocal.withInitial(HashMap::new);
 
     @Unique
-    private static boolean arsnspells$isGuarded(Player player) {
-        return com.otectus.arsnspells.bridge.NativeManaAccess.active(player,
-            com.otectus.arsnspells.contract.ResourceUnit.ARS_MANA)
-            || arsnspells$inBridgeCall.get().contains(player.getUUID());
+    private static boolean arsnspells$isGuarded(Player player, ManaAccessDirection direction) {
+        if (com.otectus.arsnspells.bridge.NativeManaAccess.active(player,
+                com.otectus.arsnspells.contract.ResourceUnit.ARS_MANA)) {
+            return true;
+        }
+        EnumSet<ManaAccessDirection> held = arsnspells$inBridgeCall.get().get(player.getUUID());
+        return held != null && held.contains(direction);
     }
 
     @Unique
-    private static void arsnspells$enterGuard(Player player) {
-        arsnspells$inBridgeCall.get().add(player.getUUID());
+    private static boolean arsnspells$enterGuard(Player player, ManaAccessDirection direction) {
+        return arsnspells$inBridgeCall.get()
+            .computeIfAbsent(player.getUUID(), ignored -> EnumSet.noneOf(ManaAccessDirection.class))
+            .add(direction);
     }
 
     @Unique
-    private static void arsnspells$exitGuard(Player player) {
-        Set<UUID> active = arsnspells$inBridgeCall.get();
-        active.remove(player.getUUID());
+    private static void arsnspells$exitGuard(Player player, ManaAccessDirection direction) {
+        Map<UUID, EnumSet<ManaAccessDirection>> active = arsnspells$inBridgeCall.get();
+        EnumSet<ManaAccessDirection> directions = active.get(player.getUUID());
+        if (directions != null) {
+            directions.remove(direction);
+            if (directions.isEmpty()) {
+                active.remove(player.getUUID());
+            }
+        }
         if (active.isEmpty()) {
             // Avoid a ThreadLocal leak on long-lived server threads.
             arsnspells$inBridgeCall.remove();
@@ -94,8 +107,8 @@ public abstract class MixinManaCapability {
         if (!(this.entity instanceof Player player)) {
             return;
         }
-        if (arsnspells$isGuarded(player)) {
-            return; // Recursion guard: let native method run
+        if (arsnspells$isGuarded(player, ManaAccessDirection.READ)) {
+            return; // Recursion guard for THIS player and direction: let native method run
         }
         if (!BridgeManager.isUnificationEnabled()) {
             return;
@@ -110,8 +123,10 @@ public abstract class MixinManaCapability {
         if (mode != null && mode.isArsPrimary()) {
             return;
         }
+        if (!arsnspells$enterGuard(player, ManaAccessDirection.READ)) {
+            return;
+        }
         try {
-            arsnspells$enterGuard(player);
             double current = (double) BridgeManager.getBridge().getMana(player);
             if (mode != null && mode.isHybrid()) {
                 int cap = arsnspells$arsNativeMaxMana > 0
@@ -121,7 +136,7 @@ public abstract class MixinManaCapability {
             }
             cir.setReturnValue(current);
         } finally {
-            arsnspells$exitGuard(player);
+            arsnspells$exitGuard(player, ManaAccessDirection.READ);
         }
     }
 
@@ -130,8 +145,8 @@ public abstract class MixinManaCapability {
         if (!(this.entity instanceof Player player)) {
             return;
         }
-        if (arsnspells$isGuarded(player)) {
-            return; // Recursion guard: let native method run
+        if (arsnspells$isGuarded(player, ManaAccessDirection.READ)) {
+            return; // Recursion guard for THIS player and direction: let native method run
         }
         if (!BridgeManager.isUnificationEnabled()) {
             return;
@@ -150,11 +165,13 @@ public abstract class MixinManaCapability {
             }
             return;
         }
+        if (!arsnspells$enterGuard(player, ManaAccessDirection.READ)) {
+            return;
+        }
         try {
-            arsnspells$enterGuard(player);
             cir.setReturnValue((int) BridgeManager.getBridge().getMaxMana(player));
         } finally {
-            arsnspells$exitGuard(player);
+            arsnspells$exitGuard(player, ManaAccessDirection.READ);
         }
     }
 
@@ -162,20 +179,20 @@ public abstract class MixinManaCapability {
     @Inject(method = "setMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$setMana(double amount, CallbackInfoReturnable<Double> cir) {
         if (!(entity instanceof Player player) || player.level().isClientSide() || !arsnspells$shouldIntercept()) return;
-        arsnspells$enterGuard(player);
+        if (!arsnspells$enterGuard(player, ManaAccessDirection.WRITE)) return;
         try {
             if (Double.isFinite(amount)) BridgeManager.getBridge().setMana(player,
                 (float) Math.max(0, Math.min(Float.MAX_VALUE, amount)));
             double result = BridgeManager.getBridge().getMana(player);
 
             cir.setReturnValue(result);
-        } finally { arsnspells$exitGuard(player); }
+        } finally { arsnspells$exitGuard(player, ManaAccessDirection.WRITE); }
     }
 
     @Inject(method = "addMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$addMana(double amount, CallbackInfoReturnable<Double> cir) {
         if (!(entity instanceof Player player) || player.level().isClientSide() || !arsnspells$shouldIntercept()) return;
-        arsnspells$enterGuard(player);
+        if (!arsnspells$enterGuard(player, ManaAccessDirection.WRITE)) return;
         try {
             boolean nativeRegen = com.otectus.arsnspells.bridge.ArsRegenTickScope.isInRegenTickFor(player.getUUID());
             if (!nativeRegen && Double.isFinite(amount)) BridgeManager.getBridge().addMana(player,
@@ -183,20 +200,20 @@ public abstract class MixinManaCapability {
             double result = BridgeManager.getBridge().getMana(player);
 
             cir.setReturnValue(result);
-        } finally { arsnspells$exitGuard(player); }
+        } finally { arsnspells$exitGuard(player, ManaAccessDirection.WRITE); }
     }
 
     @Inject(method = "removeMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$removeMana(double amount, CallbackInfoReturnable<Double> cir) {
         if (!(entity instanceof Player player) || player.level().isClientSide() || !arsnspells$shouldIntercept()) return;
-        arsnspells$enterGuard(player);
+        if (!arsnspells$enterGuard(player, ManaAccessDirection.WRITE)) return;
         try {
             if (Double.isFinite(amount) && amount > 0) BridgeManager.getBridge().addMana(player,
                 (float) -Math.min(Float.MAX_VALUE, amount));
             double result = BridgeManager.getBridge().getMana(player);
 
             cir.setReturnValue(result);
-        } finally { arsnspells$exitGuard(player); }
+        } finally { arsnspells$exitGuard(player, ManaAccessDirection.WRITE); }
     }
 
     @Inject(method = "setMaxMana", at = @At("HEAD"))
@@ -211,7 +228,10 @@ public abstract class MixinManaCapability {
      */
     @Unique
     private boolean arsnspells$shouldIntercept() {
-        if (entity instanceof Player player && arsnspells$isGuarded(player)) return false;
+        if (entity instanceof Player player && com.otectus.arsnspells.bridge.NativeManaAccess.active(
+                player, com.otectus.arsnspells.contract.ResourceUnit.ARS_MANA)) {
+            return false;
+        }
         if (!BridgeManager.isUnificationEnabled()) {
             return false;
         }

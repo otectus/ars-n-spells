@@ -38,8 +38,8 @@ class MixinManaCapabilityPerUuidGuardTest {
     @Test
     void guardHoldsASetOfUuids_notABoolean() throws IOException {
         String src = source();
-        assertTrue(src.contains("ThreadLocal<Set<UUID>> arsnspells$inBridgeCall"),
-            "the guard must hold a Set<UUID> (ANS-HIGH-010), not a thread-global flag");
+        assertTrue(src.contains("ThreadLocal<Map<UUID, EnumSet<ManaAccessDirection>>> arsnspells$inBridgeCall"),
+            "the guard must hold a Map<UUID, EnumSet<ManaAccessDirection>> (ANS-HIGH-010 + V06), not a thread-global flag");
         assertFalse(src.contains("ThreadLocal<Boolean> arsnspells$inBridgeCall"),
             "the thread-global boolean guard is the regressed form");
     }
@@ -63,8 +63,8 @@ class MixinManaCapabilityPerUuidGuardTest {
     @Test
     void everyGuardEntryHasAMatchingExit() throws IOException {
         String src = source();
-        int enters = countOccurrences(src, "arsnspells$enterGuard(player);");
-        int exits = countOccurrences(src, "arsnspells$exitGuard(player);");
+        int enters = countOccurrences(src, "arsnspells$enterGuard(player, ");
+        int exits = countOccurrences(src, "arsnspells$exitGuard(player, ");
         assertTrue(enters > 0, "expected the guard to be entered somewhere");
         if (enters != exits) {
             fail("every guard entry needs a matching exit or the player stays permanently "
@@ -78,7 +78,7 @@ class MixinManaCapabilityPerUuidGuardTest {
         // guard cannot be consulted before there is a player to key on. Getting this
         // backwards is how a mechanical migration from the boolean form fails.
         String src = source();
-        int firstCheck = src.indexOf("arsnspells$isGuarded(player)");
+        int firstCheck = src.indexOf("arsnspells$isGuarded(player, ");
         int firstPlayerBinding = src.indexOf("this.entity instanceof Player player");
         assertTrue(firstCheck > firstPlayerBinding && firstPlayerBinding > 0,
             "the per-player guard check must follow the player binding it keys on");

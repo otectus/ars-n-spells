@@ -363,4 +363,45 @@ public final class SpellLoomInscriptionGameTests {
         }
         helper.succeed();
     }
+
+    /** A1: Convert and Inscribe must refuse future schemas, mixed containers and corrupt containers without data loss. */
+    @GameTest(template = "platform", batch = "ans_loom")
+    public static void Loom_convertAndInscribePreserveUnsupportedTargets(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
+            return;
+        }
+        SpellLoomBlockEntity loom = placeLoom(helper);
+        ItemStack source = filledArsSpellBook(helper);
+
+        ItemStack future = IronsLoomFixtures.blankScroll();
+        future.setCount(3);
+        future.set(com.otectus.arsnspells.spell.ModDataComponents.SCHEMA_VERSION.get(),
+            CrossModSpellComponents.SCHEMA_VERSION + 2);
+
+        ItemStack mixed = IronsLoomFixtures.mixedContainerScroll();
+        ItemStack unreadable = IronsLoomFixtures.unreadableContainerScroll();
+
+        try {
+            for (ItemStack badTarget : new ItemStack[]{future, mixed, unreadable}) {
+                helper.assertTrue(ScrollKind.classify(badTarget) == ScrollKind.INVALID,
+                    "expected INVALID classification for unsupported scroll");
+                for (boolean convert : new boolean[]{false, true}) {
+                    seed(loom, source.copy(), badTarget.copy());
+                    String before = snapshot(loom);
+                    InscriptionPlan plan = convert ? LoomInscription.planConversion(loom) : LoomInscription.plan(loom);
+                    helper.assertTrue(!plan.isPermitted(),
+                        "unsupported target preview (convert=" + convert + ") must refuse");
+                    String applied = LoomInscription.apply(loom, convert);
+                    helper.assertTrue(!InscriptionPlan.REASON_OK.equals(applied),
+                        "unsupported target commit (convert=" + convert + ") must refuse");
+                    helper.assertTrue(before.equals(snapshot(loom)),
+                        "refused loom operation (convert=" + convert + ") must preserve every stack and count");
+                }
+            }
+        } finally {
+            // Clear synthetic non-serializable mock component before chunk save on shutdown.
+            seed(loom, ItemStack.EMPTY, ItemStack.EMPTY);
+        }
+        helper.succeed();
+    }
 }

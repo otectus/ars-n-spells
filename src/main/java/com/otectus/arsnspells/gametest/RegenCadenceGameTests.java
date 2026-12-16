@@ -254,7 +254,7 @@ public final class RegenCadenceGameTests {
                     double headroom = Math.min(Math.min(arsMax(arsBonus) - ars(arsBonus), arsMax(arsBridged) - ars(arsBridged)),
                         Math.min(ironsMax(ironsBridged) - irons(ironsBridged), ironsMax(ironsBonus) - irons(ironsBonus)));
                     System.out.println("ANS_REGEN_MEASURE scenario=" + scenario + " window=" + window + " arsInterval=" + arsInterval
-                        + " ironsMultiplier=" + ironsMultiplier + " arsEligibleTicks=" + ticks[1] + " arsHandlerCalls=" + (ticks[1] * 2)
+                        + " ironsMultiplier=" + ironsMultiplier + " arsEligibleTicks=" + ticks[1] + " arsHandlerCalls=" + ticks[1]
                         + " ironsCalls=" + ticks[2] + " arsControlDelta=" + ars(arsControl) + " ironsControlDelta=" + irons(ironsControl)
                         + " arsBonusDelta=" + arsNative + " ironsFromBridgedAttr(" + bridgedAttr + ")=" + ironsFromBridge
                         + " ironsBonusDelta=" + ironsNative + " arsFromBridgedNominal(" + bridgedNominal + ")=" + arsFromBridge

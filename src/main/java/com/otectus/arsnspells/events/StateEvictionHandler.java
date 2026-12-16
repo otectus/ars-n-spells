@@ -58,6 +58,7 @@ public final class StateEvictionHandler {
         ResonanceManager.clear(player);
         CrossCastContext.clear(player);
         CombatDebugState.clear(player.getUUID());
+        com.otectus.arsnspells.casting.AlternativePayment.forgetPlayer(player.getUUID());
     }
 
     @SubscribeEvent
@@ -83,6 +84,7 @@ public final class StateEvictionHandler {
         CrossCastContext.clearAll();
         CombatDebugState.clearAll();
         LogThrottle.clearAll();
+        com.otectus.arsnspells.casting.DenialFeedbackThrottle.clearAll();
         com.otectus.arsnspells.bridge.ManaTrace.clearAll();
     }
 }

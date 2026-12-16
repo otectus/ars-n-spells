@@ -73,6 +73,42 @@ public final class CreativeTabGameTests {
         helper.succeed();
     }
 
+    /**
+     * 3.4.0/3.4.8: imported Iron's glyphs belong in Ars's glyph tab and creative Search when Iron's
+     * is loaded (except dormant reserved levels above Iron's default max); without Iron's they are
+     * removed from both display and Search.
+     */
+    @GameTest(template = "platform")
+    public static void importedGlyphs_areInArsGlyphTabOnlyWithIrons(GameTestHelper helper) {
+        CreativeModeTab glyphs = com.hollingsworth.arsnouveau.setup.registry.CreativeTabRegistry.GLYPHS.get();
+        glyphs.buildContents(params(helper));
+        net.minecraft.world.item.Item firebolt = BuiltInRegistries.ITEM.get(
+            new com.otectus.arsnspells.glyph.ImportedGlyphKey(
+                ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "firebolt"), 1).itemId());
+        boolean listed = glyphs.getDisplayItems().stream().anyMatch(stack -> stack.is(firebolt));
+        boolean searchable = glyphs.getSearchTabDisplayItems().stream().anyMatch(stack -> stack.is(firebolt));
+        helper.assertTrue(listed == IronsCompat.isLoaded() && searchable == IronsCompat.isLoaded(),
+            "Firebolt I in Ars glyph tab display=" + listed + " search=" + searchable + ", expected " + IronsCompat.isLoaded());
+
+        var behavior = com.otectus.arsnspells.glyph.behavior.GlyphBehavior.current();
+        for (var entry : com.otectus.arsnspells.glyph.catalog.ImportedGlyphCatalog.get().entries()) {
+            boolean checkedReserved = false;
+            for (var key : entry.keys()) {
+                if (entry.reserved(key.baseLevel()) && !behavior.variant(key).available()) {
+                    net.minecraft.world.item.Item reservedItem = BuiltInRegistries.ITEM.get(key.itemId());
+                    boolean reservedDisplay = glyphs.getDisplayItems().stream().anyMatch(stack -> stack.is(reservedItem));
+                    boolean reservedSearch = glyphs.getSearchTabDisplayItems().stream().anyMatch(stack -> stack.is(reservedItem));
+                    helper.assertTrue(!reservedDisplay && !reservedSearch,
+                        "dormant reserved glyph " + key.itemId() + " must be absent from both display and Search");
+                    checkedReserved = true;
+                    break;
+                }
+            }
+            if (checkedReserved) break;
+        }
+        helper.succeed();
+    }
+
     /** Every item the mod publishes is in the tab, and nothing of ours is missing from it. */
     @GameTest(template = "platform")
     public static void ansTab_holdsEveryAnsItem(GameTestHelper helper) {

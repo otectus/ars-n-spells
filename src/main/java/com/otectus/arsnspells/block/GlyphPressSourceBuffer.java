@@ -58,12 +58,16 @@ final class GlyphPressSourceBuffer implements ISourceCap {
 
     @Override
     public int getSourceCapacity() {
-        return Math.max(0, press.sourceCapacity() - press.reservedSource());
+        return Math.max(free, press.sourceCapacity() - press.reservedSource());
     }
 
     @Override
     public void setSource(int amount) {
-        free = Math.max(0, Math.min(amount, press.sourceCapacity() - press.reservedSource()));
+        long target = Math.max(0L, (long) amount);
+        if (target > free) {
+            target = Math.min(target, (long) free + room());
+        }
+        free = (int) Math.min(GlyphPressBlockEntity.MAX_HELD_SOURCE, target);
         press.sourceChanged();
     }
 
@@ -74,7 +78,8 @@ final class GlyphPressSourceBuffer implements ISourceCap {
 
     @Override
     public int receiveSource(int amount, boolean simulate) {
-        int accepted = Math.max(0, Math.min(Math.min(amount, MAX_RECEIVE), room()));
+        int clean = Math.max(0, amount);
+        int accepted = (int) Math.max(0L, Math.min(Math.min((long) clean, MAX_RECEIVE), room()));
         if (!simulate && accepted > 0) {
             free += accepted;
             press.sourceChanged();

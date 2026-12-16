@@ -13,7 +13,7 @@ Ars 'n' Spells uses standard Forge / NeoForge TOML configuration files plus two 
 | **Client Glyph Browser** | Client only | `config/ars_n_spells/glyph_browser.json` (stores pinned glyph favorites) |
 | **Spell Loom Presets** | Client only | `config/ars_n_spells-loom-presets.json` (stores up to `5` custom name/icon/background presets) |
 
-- **Live Reload:** Nearly every server key reloads dynamically on config edit (and `/ans mode set` / `/ans mana setdefault` push live updates) without restarting Minecraft. The active server applies file edits on its next tick and synchronizes connected players using `SettingsSyncPayload`. Edits received while the server stops take effect at the next startup.
+- **Live Reload:** Nearly every server key reloads dynamically on config edit (and `/ans mode set` / `/ans mana setdefault` push live updates) without restarting Minecraft. The active server applies file edits on its next tick and synchronizes connected players (`SettingsSyncPacket` on `1.20.1` Forge; `SettingsSyncPayload` on `1.21.1` NeoForge), and (`3.4.8`) server config reloads also refresh JEI's Glyph Press recipe cache on Forge. Reload notifications received while a world is stopping are discarded (edits on disk take effect at the next startup).
 - **Startup-Only Constraints:** Adding/removing glyph catalog packages or registering new Iron's glyph IDs happens at startup only.
 
 ---
@@ -22,7 +22,8 @@ Ars 'n' Spells uses standard Forge / NeoForge TOML configuration files plus two 
 
 | Section | Key | Default | Valid Values | Effect |
 | --- | --- | --- | --- | --- |
-| `[spellbook]` | `iron_glyph_display_mode` | `"grouped"` | `"grouped"`, `"flat"`, `"hidden"` | Controls how imported Iron's glyphs display in Ars Nouveau's Spellbook crafting screen (`grouped` = collapsed by spell with level badges; `flat` = individual glyphs; `hidden` = hidden from picker while keeping saved spells castable) |
+| `[spellbook]` | `iron_glyph_display_mode` | `"grouped"` | `"grouped"`, `"flat"`, `"hidden"` | How imported (converted) Iron's glyphs appear in Ars Nouveau's spell book editors: `grouped` = kept out of the palette and browsed through the **Iron's glyphs** bookmark, one row per spell with a level chooser; `flat` = each available learned level in the ordinary palette; `hidden` = no imported palette entries, bookmark, library or Scribe's Table shortcuts. Saved spells, learned glyphs and casting are never changed. Does not affect the spells of a worn Iron's spellbook (see the next key). |
+| `[spellbook]` | `hide_irons_spell_bar_in_ars_books` | `true` | `true`, `false` | *(3.4.6)* Hides Iron's spell bar (the spells of the Iron's spellbook in your Curios spellbook slot) while an Ars spell book editor, its glyph library or its radial menu is open. Purely visual and client-side; Iron's own `spellBarDisplay` setting still controls the bar everywhere else. |
 
 ---
 

@@ -65,7 +65,9 @@ public class AffinityData {
             .optionalFieldOf("decay_remainders")
             .forGetter(d -> Optional.of(d.getDecayAccumulator())),
         Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("unresolved_legacy", Map.of())
-            .forGetter(d -> d.unresolvedLegacy)
+            .forGetter(d -> d.unresolvedLegacy),
+        Codec.INT.orElse(0).optionalFieldOf("decay_ticks", 0)
+            .forGetter(AffinityData::getDecayTicks)
     ).apply(inst, AffinityData::fromCurrent));
 
     /** Legacy shape: a bare {@code Map<enumName->level>} written by 2.0.x and earlier. */
@@ -101,7 +103,8 @@ public class AffinityData {
     }
 
     private static AffinityData fromCurrent(int version, Map<String, Integer> levels,
-                                            Optional<DecayAccumulator> decay, Map<String, Integer> unresolved) {
+                                            Optional<DecayAccumulator> decay, Map<String, Integer> unresolved,
+                                            int decayTicks) {
         // version is read for forward-compat; v1 levels are already canonical ids.
         AffinityData d = new AffinityData();
         levels.forEach((k, v) -> {
@@ -111,6 +114,7 @@ public class AffinityData {
         });
         d.unresolvedLegacy.putAll(unresolved);
         decay.ifPresent(acc -> acc.snapshot().forEach((k, r) -> d.decay.accrue(k, r)));
+        d.setDecayTicks(decayTicks);
         return d;
     }
 
@@ -139,6 +143,21 @@ public class AffinityData {
 
     public void addLevel(String schoolKey, int amount) {
         setLevel(schoolKey, getLevel(schoolKey) + amount);
+        if (amount > 0) {
+            decay.clear(schoolKey);
+        }
+    }
+
+    public int getDecayTicks() {
+        return decay.getDecayTicks();
+    }
+
+    public void setDecayTicks(int ticks) {
+        decay.setDecayTicks(ticks);
+    }
+
+    public int advanceDecayTicks(int interval) {
+        return decay.advanceDecayTicks(interval);
     }
 
     /** A copy of every tracked school's level. Safe to iterate while mutating the original. */

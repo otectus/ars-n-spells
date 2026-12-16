@@ -25,8 +25,13 @@ public final class ArsCastPayments {
         ResourceAccess access;
         boolean prepared;
         boolean committed;
+        final boolean quoteInvalid;
         List<ResourceAmount> reserved = List.of();
-        Plan(CostQuote quote) { this.quote = quote; }
+        Plan(CostQuote quote) { this(quote, false); }
+        Plan(CostQuote quote, boolean quoteInvalid) {
+            this.quote = quote;
+            this.quoteInvalid = quoteInvalid;
+        }
     }
 
     public static void quoteEvent(SpellCostCalcEvent event) {
@@ -38,11 +43,16 @@ public final class ArsCastPayments {
         Plan plan = PLANS.get(event.context);
         if (plan == null) {
             var carrier = cross ? CarrierPolicy.REUSABLE_BOOK_SEMANTICS : CarrierPolicy.NATIVE_ONLY;
-            CostQuote quote = QuoteService.quote(player, ResourceUnit.ARS_MANA, Math.max(0, event.currentCost),
-                QuoteService.currentRules(), carrier);
-            plan = new Plan(quote);
+            try {
+                CostQuote quote = QuoteService.quote(player, ResourceUnit.ARS_MANA, Math.max(0, event.currentCost),
+                    QuoteService.currentRules(), carrier);
+                plan = new Plan(quote, false);
+            } catch (IllegalArgumentException invalid) {
+                plan = new Plan(null, true);
+            }
             PLANS.put(event.context, plan);
         }
+        if (plan.quoteInvalid || plan.quote == null) return;
         // Ars's integer event remains in Ars spell units. The authoritative split lives
         // in the typed quote; enoughMana and spend read it directly instead of re-converting.
         if (cross) {
@@ -66,13 +76,18 @@ public final class ArsCastPayments {
         if (player.isCreative()) return true;
         if (plan == null) return BridgeManager.getNativeArsBridge().getMana(player) >= nativeCost;
         if (plan.prepared) return true;
+        if (plan.quoteInvalid || plan.quote == null) return false;
         return BridgeManager.canAffordQuote(player, plan.quote);
     }
 
     public static boolean prepare(Player player, SpellContext context) {
-        if (!PaymentRecovery.available() || CastLedger.blocksPayment(player)) return false;
+        if (!PaymentRecovery.available() || CastLedger.blocksPayment(player)) {
+            notifyPrepareRefused(player, "blocked", net.minecraft.network.chat.Component.translatable("message.ars_n_spells.cast.payment_failed"));
+            return false;
+        }
         Plan plan = PLANS.get(context);
         if (plan == null || player.isCreative() || plan.prepared) return true;
+        if (plan.quoteInvalid || plan.quote == null) return false;
         if (!BridgeManager.canAffordQuote(player, plan.quote)) return false;
         plan.access = CastLedger.forPlayer(player);
         plan.attempt = CastLedger.open(player.getUUID(), "ars-context:" + plan.id, 0, plan.quote,
@@ -80,6 +95,7 @@ public final class ArsCastPayments {
         List<ResourceAmount> reserved = CastLedger.reserve(plan.attempt, plan.access);
         if (!plan.attempt.paymentAccepted()) {
             CastLedger.fail(plan.attempt, plan.access);
+            notifyPrepareRefused(player, "reserve_failed", net.minecraft.network.chat.Component.translatable("message.ars_n_spells.cast.payment_failed"));
             return false;
         }
         plan.prepared = true;
@@ -90,6 +106,7 @@ public final class ArsCastPayments {
 
     /** True means ANS owns this exact expenditure, so only this native subtraction is suppressed. */
     public static boolean commit(Player player, SpellContext context) {
+        if (player != null) DenialFeedbackThrottle.clear(player.getUUID());
         Plan plan = PLANS.get(context);
         if (plan == null) return false;
         if (player.isCreative() || plan.committed) return true;
@@ -97,6 +114,13 @@ public final class ArsCastPayments {
         CastLedger.commitAndComplete(plan.attempt);
         plan.committed = true;
         return true;
+    }
+
+    private static void notifyPrepareRefused(Player player, String reason, net.minecraft.network.chat.Component message) {
+        if (player != null && !player.level().isClientSide()
+                && DenialFeedbackThrottle.allow(player.getUUID(), "ars_prepare", reason)) {
+            player.displayClientMessage(message.copy().withStyle(net.minecraft.ChatFormatting.RED), true);
+        }
     }
 
     public static void finish(SpellContext context) {
@@ -114,6 +138,7 @@ public final class ArsCastPayments {
     }
     @net.neoforged.bus.api.SubscribeEvent
     public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        DenialFeedbackThrottle.clear(event.getEntity().getUUID());
         for (var entry : List.copyOf(RESERVED.entrySet())) {
             if (entry.getValue().getUUID().equals(event.getEntity().getUUID())) finish(entry.getKey());
         }
@@ -122,5 +147,6 @@ public final class ArsCastPayments {
     public static void stop(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
         for (SpellContext context : List.copyOf(RESERVED.keySet())) finish(context);
         PLANS.clear();
+        DenialFeedbackThrottle.clearAll();
     }
 }

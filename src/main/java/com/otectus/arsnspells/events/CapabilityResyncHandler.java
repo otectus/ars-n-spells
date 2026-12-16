@@ -44,6 +44,9 @@ import java.util.Map;
 @EventBusSubscriber(modid = ArsNSpells.MODID)
 public final class CapabilityResyncHandler {
 
+    private static final java.util.concurrent.atomic.AtomicInteger SNAPSHOT_ID =
+        new java.util.concurrent.atomic.AtomicInteger(1);
+
     private CapabilityResyncHandler() {}
 
     @SubscribeEvent
@@ -68,18 +71,17 @@ public final class CapabilityResyncHandler {
         EquipmentIntegration.recomputeFor(player);
     }
 
-    private static void syncAffinity(ServerPlayer player) {
+    public static void syncAffinity(ServerPlayer player) {
         AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());
-        // One packet, not one per school. Affinity is keyed by full school id so addon
-        // schools are tracked, which makes the school count unbounded - and this resync runs
-        // on login, on respawn and on every dimension change.
         Map<String, Integer> tracked = new java.util.LinkedHashMap<>();
         data.getAllLevels().forEach((key, level) -> {
             if (AnsConfig.ENABLE_AFFINITY_SYSTEM.get() && level != null && level > 0) {
                 tracked.put(key, level);
             }
         });
-        PacketHandler.sendToClient(new AffinityBulkSyncPayload(tracked), player);
+        for (AffinityBulkSyncPayload payload : AffinityBulkSyncPayload.snapshot(SNAPSHOT_ID.getAndIncrement(), tracked)) {
+            PacketHandler.sendToClient(payload, player);
+        }
     }
 
     private static void syncCooldowns(ServerPlayer player) {

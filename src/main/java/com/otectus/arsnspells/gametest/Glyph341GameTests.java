@@ -2,13 +2,16 @@ package com.otectus.arsnspells.gametest;
 
 import com.google.gson.JsonParser;
 import com.hollingsworth.arsnouveau.api.spell.Spell;
+import com.hollingsworth.arsnouveau.api.spell.SpellCaster;
 import com.hollingsworth.arsnouveau.common.block.tile.RitualBrazierTile;
 import com.hollingsworth.arsnouveau.common.spell.augment.AugmentAmplify;
 import com.hollingsworth.arsnouveau.common.spell.effect.EffectHeal;
 import com.hollingsworth.arsnouveau.common.spell.effect.EffectLight;
 import com.hollingsworth.arsnouveau.common.spell.method.MethodSelf;
 import com.otectus.arsnspells.block.GlyphPressBlockEntity;
+import com.otectus.arsnspells.block.SpellLoomBlockEntity;
 import com.otectus.arsnspells.compat.IronsCompat;
+import com.otectus.arsnspells.contract.InscriptionPlan;
 import com.otectus.arsnspells.glyph.ImportedGlyphKey;
 import com.otectus.arsnspells.glyph.IronGlyphBridges;
 import com.otectus.arsnspells.glyph.RegistrationOrderProbe;
@@ -18,13 +21,22 @@ import com.otectus.arsnspells.glyph.behavior.GlyphMappings;
 import com.otectus.arsnspells.glyph.catalog.ImportedGlyphCatalog;
 import com.otectus.arsnspells.glyph.recipe.GlyphPressPlan;
 import com.otectus.arsnspells.glyph.runtime.GlyphSessions;
+import com.otectus.arsnspells.inscription.LoomInscription;
 import com.otectus.arsnspells.network.GlyphPressActionPayload;
+import com.otectus.arsnspells.registry.ModBlocksRegistry;
+import com.otectus.arsnspells.registry.ModItemsRegistry;
 import com.otectus.arsnspells.rituals.InscriptionInputs;
+import com.otectus.arsnspells.rituals.RitualFeedback;
 import com.otectus.arsnspells.rituals.SpellUninscriptionRitual;
 import com.otectus.arsnspells.rituals.SpellbookBindingRitual;
 import com.otectus.arsnspells.spell.ArsSpellExportUtil;
 import com.otectus.arsnspells.spell.CrossModSpellComponents;
+import com.otectus.arsnspells.spell.IronsSpellbookBinder;
+import com.otectus.arsnspells.spell.ModDataComponents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -34,6 +46,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -414,6 +429,492 @@ public final class Glyph341GameTests {
         helper.assertTrue(ItemStack.matches(expected, book.getItem()), "a refused ritual changes nothing");
         helper.assertTrue(entries(book) == 1, "the inscription is still there");
     }
+
+    /**
+     * Core issue #14 regression: 1 Ars spell, 0 native spells, 0 extra dropped items, bound via
+     * Loom + Inscription Table, Spellbook Binding ritual, and /ans bind route; uninscribed through
+     * real brazier, persisted across save/load, and reusable for rebinding and casting.
+     */
+    @GameTest(template = "platform", batch = "ans_rituals_uninscribe_single", timeoutTicks = 800)
+    public static void ironsLoaded_uninscription_singleArsSpellZeroNativesAllRoutesAndRebindCast(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        var registries = helper.getLevel().registryAccess();
+        // 1. Produce carrier scroll through a real placed Spell Loom.
+        BlockPos loomPos = new BlockPos(0, 2, 0);
+        helper.setBlock(loomPos, ModBlocksRegistry.SPELL_LOOM.get().defaultBlockState());
+        SpellLoomBlockEntity loom = (SpellLoomBlockEntity) helper.getBlockEntity(loomPos);
+        ItemStack arsSourceBook = new ItemStack(BuiltInRegistries.ITEM.get(
+            ResourceLocation.fromNamespaceAndPath("ars_nouveau", "novice_spell_book")));
+        new SpellCaster().setSpell(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE)).saveToStack(arsSourceBook);
+        loom.getItems().setStackInSlot(SpellLoomBlockEntity.SLOT_SOURCE, arsSourceBook);
+        loom.getItems().setStackInSlot(SpellLoomBlockEntity.SLOT_SCROLL, new ItemStack(ModItemsRegistry.blankScroll().get()));
+        helper.assertTrue(InscriptionPlan.REASON_OK.equals(LoomInscription.apply(loom, false)), "Loom creates a carrier scroll");
+        ItemStack loomCarrier = loom.getItems().getStackInSlot(SpellLoomBlockEntity.SLOT_OUTPUT).copy();
+        helper.assertTrue(!loomCarrier.isEmpty() && com.otectus.arsnspells.spell.IronsBookBindingUtil.extractSingleEntry(loomCarrier).isPresent(),
+            "Loom output is an ANS carrier scroll");
+
+        ServerPlayer player = ImportedGlyphGameTests.caster(helper, "single_uninscribe", GameType.CREATIVE);
+        BlockPos brazierPos = new BlockPos(2, 1, 2);
+        BlockPos absBrazier = helper.absolutePos(brazierPos);
+        String[] observed = {null};
+        RitualFeedback.setObserverForTesting((pos, key) -> { if (pos.equals(absBrazier)) observed[0] = key; });
+
+        // Route (a): Bind via real Inscription Table onto an empty book (0 native spells).
+        ItemStack tableBook = Glyph341IronsSupport.freshEmptySpellBook();
+        int baseCap = Glyph341IronsSupport.maxSpellCount(tableBook);
+        Object menu = IronsTableDriver.openTable(player);
+        IronsTableDriver.put(menu, IronsTableDriver.SLOT_BOOK, tableBook);
+        IronsTableDriver.put(menu, IronsTableDriver.SLOT_SCROLL, loomCarrier.copy());
+        helper.assertTrue(IronsTableDriver.click(menu, player, -1), "Inscription Table binds the single Ars spell");
+        ItemStack boundTable = ItemStack.parseOptional(registries, (CompoundTag) IronsTableDriver.item(menu, IronsTableDriver.SLOT_BOOK).save(registries));
+        helper.assertTrue(CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(boundTable)) == 1
+            && Glyph341IronsSupport.nativeSpells(boundTable).isEmpty()
+            && Glyph341IronsSupport.proxySlots(boundTable) == 1, "single Ars spell, 0 native spells after table bind");
+
+        // Verify the wheel entry casts before uninscription.
+        IronsProxyCastDriver.clearCooldowns(player);
+        player.setHealth(10.0f);
+        int poolTable = CrossModSpellComponents.usedProxyPoolIds(CrossModSpellComponents.get(boundTable)).iterator().next();
+        helper.assertTrue(IronsTableDriver.castBoundProxyFromMainHand(player, boundTable, poolTable)
+            && player.getHealth() > 10.0f, "single bound Ars spell casts from wheel before uninscription");
+
+        // Route (c): Bind via /ans command binder utility onto an empty book too.
+        ItemStack cmdBook = Glyph341IronsSupport.freshEmptySpellBook();
+        helper.assertTrue(IronsSpellbookBinder.bind(player, loomCarrier.copy(), cmdBook, IronsSpellbookBinder.Caller.COMMAND).wasAdded(),
+            "command route binds single Ars spell");
+        helper.assertTrue(CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(cmdBook)) == 1
+            && Glyph341IronsSupport.nativeSpells(cmdBook).isEmpty(), "command-bound book has 1 Ars spell, 0 natives");
+
+        // Route (b): Bind via real Spellbook Binding ritual on a brazier, then uninscribe EACH single-spell book.
+        ItemEntity[] entities = {null, null, null};
+        RitualBrazierTile[] tile = new RitualBrazierTile[4];
+        helper.startSequence()
+            .thenExecute(() -> {
+                observed[0] = null;
+                RitualLifecycleGameTests.clearNearbyItems(helper, brazierPos);
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 1.5), loomCarrier.copy());
+                entities[1] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), Glyph341IronsSupport.freshEmptySpellBook());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellbookBindingRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0] != null && tile[0].ritual == null && entries(entities[1]) == 1,
+                "binding ritual bound single Ars spell"))
+            .thenExecute(() -> {
+                observed[0] = null;
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                tile[1] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[1].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[1] != null && tile[1].ritual == null, "ritual-bound uninscription finished"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "ritual-bound uninscription emitted success, got " + observed[0]);
+                ItemStack cleanedRitual = ItemStack.parseOptional(registries, (CompoundTag) entities[1].getItem().save(registries));
+                helper.assertTrue(CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(cleanedRitual)) == 0
+                    && Glyph341IronsSupport.proxySlots(cleanedRitual) == 0
+                    && Glyph341IronsSupport.maxSpellCount(cleanedRitual) == baseCap, "ritual-bound book cleaned cleanly");
+                entities[1].discard();
+                entities[2] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), cmdBook);
+                observed[0] = null;
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                tile[2] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[2].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[2] != null && tile[2].ritual == null, "command-bound uninscription finished"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "command-bound uninscription emitted success, got " + observed[0]);
+                ItemStack cleaned = ItemStack.parseOptional(registries, (CompoundTag) entities[2].getItem().save(registries));
+                helper.assertTrue(CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(cleaned)) == 0
+                    && Glyph341IronsSupport.proxySlots(cleaned) == 0
+                    && Glyph341IronsSupport.maxSpellCount(cleaned) == baseCap, "command-bound book cleaned cleanly");
+                entities[2].discard();
+
+                // Now uninscribe ONLY the Inscription-Table-bound book (0 natives, no extra items).
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), boundTable);
+                observed[0] = null;
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                tile[3] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[3].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[3] != null && tile[3].ritual == null, "table-bound uninscription finished"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "single Ars spell uninscription must succeed, got " + observed[0]
+                        + " (item=" + entities[0].getItem() + ", status="
+                        + com.otectus.arsnspells.spell.IronsBookBindingUtil.teardownArsEntries(entities[0].getItem().copy()).status() + ")");
+                var remainingDrops = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(absBrazier).inflate(3), net.minecraft.world.entity.Entity::isAlive);
+                helper.assertTrue(remainingDrops.size() == 1 && remainingDrops.get(0) == entities[0]
+                    && entities[0].getItem().getCount() == 1, "no scroll returned; exactly one book remains: " + remainingDrops);
+                ItemStack cleaned = ItemStack.parseOptional(registries, (CompoundTag) entities[0].getItem().save(registries));
+                helper.assertTrue(CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(cleaned)) == 0
+                    && !CrossModSpellComponents.has(cleaned)
+                    && Glyph341IronsSupport.proxySlots(cleaned) == 0
+                    && Glyph341IronsSupport.maxSpellCount(cleaned) == baseCap,
+                    "all ANS entries & proxy slots cleared and capacity restored after save/load");
+                // Rebind a spell onto the cleaned book and confirm it casts again.
+                helper.assertTrue(IronsSpellbookBinder.bind(player, loomCarrier.copy(), cleaned, IronsSpellbookBinder.Caller.TABLE).wasAdded(),
+                    "rebind after uninscription succeeds");
+                int reboundPool = CrossModSpellComponents.usedProxyPoolIds(CrossModSpellComponents.get(cleaned)).iterator().next();
+                IronsProxyCastDriver.clearCooldowns(player);
+                player.setHealth(10.0f);
+                helper.assertTrue(IronsTableDriver.castBoundProxyFromMainHand(player, cleaned, reboundPool)
+                    && player.getHealth() > 10.0f, "rebound spell casts cleanly after uninscription");
+                if (entities[0] != null) entities[0].discard();
+                RitualFeedback.setObserverForTesting(null);
+            })
+            .thenSucceed();
+    }
+
+    /**
+     * A UniqueSpellBook (locked innate spells, zero removable spells) keeps its locked spells and
+     * capacity when bound (initialized before ISpellContainer.getOrCreate) and when uninscribed.
+     */
+    @GameTest(template = "platform", batch = "ans_rituals_uninscribe_unique", timeoutTicks = 400)
+    public static void ironsLoaded_uninscription_uniqueBookWithLockedInnateSpellsPreservesInnateAndMetadata(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ItemStack unique = Glyph341IronsSupport.uniqueSpellBook();
+        helper.assertTrue(!unique.isEmpty(), "fixture: a UniqueSpellBook with locked innate spells exists");
+        var unbreaking = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.UNBREAKING);
+        unique.set(DataComponents.CUSTOM_NAME, Component.literal("Unique Codex"));
+        unique.enchant(unbreaking, 2);
+        CompoundTag thirdParty = new CompoundTag();
+        thirdParty.putString("third_party_mod_key", "preserve_me");
+        CustomData.set(DataComponents.CUSTOM_DATA, unique, thirdParty);
+
+        ItemStack expectedInit = unique.copy();
+        IronsTableDriver.initializeNativeContainer(expectedInit);
+        List<String> lockedExpected = Glyph341IronsSupport.lockedNativeSpells(expectedInit);
+        int baseCap = Glyph341IronsSupport.maxSpellCount(expectedInit);
+        helper.assertTrue(!lockedExpected.isEmpty(), "fixture: UniqueSpellBook has locked innate spells");
+
+        ServerPlayer player = ImportedGlyphGameTests.caster(helper, "unique_uninscribe", GameType.CREATIVE);
+        ItemStack carrierScroll = carrier(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE));
+        helper.assertTrue(IronsSpellbookBinder.bind(player, carrierScroll, unique, IronsSpellbookBinder.Caller.TABLE).wasAdded(),
+            "bind onto uninitialized UniqueSpellBook");
+        helper.assertTrue(Glyph341IronsSupport.lockedNativeSpells(unique).equals(lockedExpected)
+            && Glyph341IronsSupport.maxSpellCount(unique) == baseCap + 1,
+            "binding must preserve innate locked spells and true capacity, got " + Glyph341IronsSupport.lockedNativeSpells(unique));
+
+        IronsProxyCastDriver.clearCooldowns(player);
+        player.setHealth(10.0f);
+        int pool = CrossModSpellComponents.usedProxyPoolIds(CrossModSpellComponents.get(unique)).iterator().next();
+        helper.assertTrue(IronsTableDriver.castBoundProxyFromMainHand(player, unique, pool)
+            && player.getHealth() > 10.0f, "bound Ars spell casts from UniqueSpellBook");
+
+        BlockPos brazierPos = new BlockPos(2, 1, 2);
+        BlockPos absBrazier = helper.absolutePos(brazierPos);
+        String[] observed = {null};
+        RitualFeedback.setObserverForTesting((pos, key) -> { if (pos.equals(absBrazier)) observed[0] = key; });
+        ItemEntity[] bookEntity = {null};
+        RitualBrazierTile[] tile = {null};
+        helper.startSequence()
+            .thenExecute(() -> {
+                bookEntity[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), unique);
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "unique book uninscription finished"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "expected success on UniqueSpellBook, got " + observed[0]);
+                ItemStack cleaned = bookEntity[0].getItem();
+                helper.assertTrue(CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(cleaned)) == 0
+                    && Glyph341IronsSupport.proxySlots(cleaned) == 0, "ANS inscription & proxy removed");
+                helper.assertTrue(Glyph341IronsSupport.lockedNativeSpells(cleaned).equals(lockedExpected),
+                    "locked innate spells stay intact: " + Glyph341IronsSupport.lockedNativeSpells(cleaned));
+                helper.assertTrue(Glyph341IronsSupport.maxSpellCount(cleaned) == baseCap,
+                    "original preset capacity restored: " + Glyph341IronsSupport.maxSpellCount(cleaned) + " vs " + baseCap);
+                helper.assertTrue("Unique Codex".equals(cleaned.getHoverName().getString()), "custom name kept");
+                helper.assertTrue(EnchantmentHelper.getItemEnchantmentLevel(unbreaking, cleaned) == 2, "enchantment kept");
+                CustomData preservedData = cleaned.get(DataComponents.CUSTOM_DATA);
+                helper.assertTrue(preservedData != null && "preserve_me".equals(preservedData.copyTag().getString("third_party_mod_key")),
+                    "third-party custom data kept");
+                if (bookEntity[0] != null) bookEntity[0].discard();
+                RitualFeedback.setObserverForTesting(null);
+            })
+            .thenSucceed();
+    }
+
+    /**
+     * Obstruction feedback & strict validation: native-only book, blank item, mixed no-inscribed,
+     * extra source/blank in both orders, multiple inscribed, future schema, and locked proxy slot.
+     */
+    @GameTest(template = "platform", batch = "ans_rituals_uninscribe_errors", timeoutTicks = 900)
+    public static void ironsLoaded_uninscription_refusalFeedbackMatrix(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = ImportedGlyphGameTests.caster(helper, "uninscribe_matrix", GameType.CREATIVE);
+        BlockPos brazierPos = new BlockPos(2, 1, 2);
+        BlockPos absBrazier = helper.absolutePos(brazierPos);
+        String[] observed = {null};
+        RitualFeedback.setObserverForTesting((pos, key) -> { if (pos.equals(absBrazier)) observed[0] = key; });
+
+        ItemStack bound = Glyph341IronsSupport.freshEmptySpellBook();
+        IronsSpellbookBinder.bind(player, carrier(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE)), bound, IronsSpellbookBinder.Caller.TABLE);
+        ItemStack nativeOnly = Glyph341IronsSupport.freshEmptySpellBook();
+        Glyph341IronsSupport.addNativeSpells(nativeOnly, new String[]{"irons_spellbooks:heal"}, new int[]{1});
+        ItemStack lockedProxyBook = bound.copy();
+        int lockedPool = CrossModSpellComponents.usedProxyPoolIds(CrossModSpellComponents.get(lockedProxyBook)).iterator().next();
+        helper.assertTrue(Glyph341IronsSupport.lockProxySlot(lockedProxyBook, lockedPool), "fixture: lock ANS proxy slot");
+        ItemStack futureBook = bound.copy();
+        futureBook.set(ModDataComponents.SCHEMA_VERSION.get(), CrossModSpellComponents.SCHEMA_VERSION + 1);
+
+        RitualBrazierTile[] tile = {null};
+        ItemEntity[] entities = {null, null};
+        ItemStack[] expected = {ItemStack.EMPTY};
+
+        helper.startSequence()
+            // 1. Native-only book alone
+            .thenExecute(() -> {
+                observed[0] = null;
+                expected[0] = nativeOnly.copy();
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), nativeOnly.copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 1 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.no_inscribed_only_sources".equals(observed[0]),
+                    "native-only book key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "native-only unchanged");
+                entities[0].discard();
+                // 2. Blank item alone
+                observed[0] = null;
+                expected[0] = Glyph341IronsSupport.freshEmptySpellBook();
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), expected[0].copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 2 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.no_inscribed_only_blanks".equals(observed[0]),
+                    "blank-only key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "blank unchanged");
+                entities[0].discard();
+                // 3. Native-only + blank (zero inscribed)
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), nativeOnly.copy());
+                entities[1] = RitualLifecycleGameTests.dropNear(helper, new Vec3(1.5, 2.25, 2.5), new ItemStack(Items.STICK));
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 3 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.no_inscribed".equals(observed[0]),
+                    "mixed zero-inscribed key: " + observed[0]);
+                entities[0].discard(); entities[1].discard();
+                // 4. Bound + extra source (source first)
+                observed[0] = null;
+                expected[0] = bound.copy();
+                entities[1] = RitualLifecycleGameTests.dropNear(helper, new Vec3(1.5, 2.25, 2.5), nativeOnly.copy());
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), bound.copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 4 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.unexpected_source".equals(observed[0]),
+                    "extra source (source first) key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "bound unchanged");
+                entities[0].discard(); entities[1].discard();
+                // 5. Bound + extra source (bound first)
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), bound.copy());
+                entities[1] = RitualLifecycleGameTests.dropNear(helper, new Vec3(1.5, 2.25, 2.5), nativeOnly.copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 5 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.unexpected_source".equals(observed[0]),
+                    "extra source (bound first) key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "bound unchanged");
+                entities[0].discard(); entities[1].discard();
+                // 6. Bound + extra blank
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), bound.copy());
+                entities[1] = RitualLifecycleGameTests.dropNear(helper, new Vec3(1.5, 2.25, 2.5), new ItemStack(Items.BOOK));
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 6 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.unexpected_blank".equals(observed[0]),
+                    "extra blank key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "bound unchanged");
+                entities[0].discard(); entities[1].discard();
+                // 7. Two bound books
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), bound.copy());
+                entities[1] = RitualLifecycleGameTests.dropNear(helper, new Vec3(1.5, 2.25, 2.5), bound.copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 7 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.multiple_inscribed".equals(observed[0]),
+                    "multiple inscribed key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "two bound unchanged");
+                entities[0].discard(); entities[1].discard();
+                // 8. Future schema (with v1 sidecar)
+                observed[0] = null;
+                expected[0] = futureBook.copy();
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), futureBook.copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 8 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.future_format".equals(observed[0]),
+                    "future schema key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "future schema unchanged");
+                entities[0].discard();
+                // 9. Locked ANS proxy slot
+                observed[0] = null;
+                expected[0] = lockedProxyBook.copy();
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), lockedProxyBook.copy());
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "step 9 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.locked_proxy".equals(observed[0]),
+                    "locked proxy key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "locked proxy left book atomically untouched");
+                entities[0].discard();
+                RitualFeedback.setObserverForTesting(null);
+            })
+            .thenSucceed();
+    }
+
+    /**
+     * Edge recovery & safety: future schema without v1 sidecar, legacy schema 0 item, orphan proxy
+     * recovery, duplicate proxy slots cleanup vs selective extraction refusal, and Transcription
+     * source-first precedence.
+     */
+    @GameTest(template = "platform", batch = "ans_rituals_uninscribe_recovery", timeoutTicks = 600)
+    public static void ironsLoaded_uninscription_recoveryAndSafetyEdgeCases(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        ServerPlayer player = ImportedGlyphGameTests.caster(helper, "uninscribe_recovery", GameType.CREATIVE);
+        BlockPos brazierPos = new BlockPos(2, 1, 2);
+        BlockPos absBrazier = helper.absolutePos(brazierPos);
+        String[] observed = {null};
+        RitualFeedback.setObserverForTesting((pos, key) -> { if (pos.equals(absBrazier)) observed[0] = key; });
+
+        // Transcription source-first precedence remains intact on a mixed book.
+        ItemStack mixedForClassify = Glyph341IronsSupport.freshEmptySpellBook();
+        Glyph341IronsSupport.addNativeSpells(mixedForClassify, new String[]{"irons_spellbooks:heal"}, new int[]{1});
+        IronsSpellbookBinder.bind(player, carrier(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE)),
+            mixedForClassify, IronsSpellbookBinder.Caller.TABLE);
+        ItemEntity mixedEntity = RitualLifecycleGameTests.dropNear(helper, new Vec3(0.5, 2.25, 0.5), mixedForClassify);
+        InscriptionInputs transInputs = InscriptionInputs.classify(List.of(mixedEntity), InscriptionInputs.Operation.TRANSCRIPTION);
+        helper.assertTrue(transInputs.sources.size() == 1 && transInputs.inscribed.isEmpty(),
+            "Transcription keeps source-first precedence on mixed books");
+        mixedEntity.discard();
+
+        // Selective extraction refuses duplicate native proxy slots without mutation.
+        ItemStack dupExtract = Glyph341IronsSupport.freshEmptySpellBook();
+        IronsSpellbookBinder.bind(player, carrier(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE)), dupExtract, IronsSpellbookBinder.Caller.TABLE);
+        int dupPool = CrossModSpellComponents.usedProxyPoolIds(CrossModSpellComponents.get(dupExtract)).iterator().next();
+        helper.assertTrue(Glyph341IronsSupport.addDuplicateProxySlot(dupExtract, dupPool), "fixture: add duplicate proxy slot");
+        helper.assertTrue("message.ars_n_spells.extract.duplicate".equals(
+            Glyph341IronsSupport.tableExtractionPreviewKey(dupExtract, IronsTableDriver.proxySlotIndex(dupExtract, dupPool))),
+            "selective extraction refuses duplicate native proxy slots");
+
+        // Future schema without v1 sidecar
+        ItemStack futureNoSidecar = new ItemStack(Items.BOOK);
+        futureNoSidecar.set(ModDataComponents.SCHEMA_VERSION.get(), CrossModSpellComponents.SCHEMA_VERSION + 2);
+        // Legacy v0 sidecar-only item (no proxy slots)
+        ItemStack legacyBook = new ItemStack(Items.BOOK);
+        CompoundTag spellTag = new CompoundTag();
+        spellTag.putString("recipe", "legacy_test");
+        CrossModSpellComponents.addArsEntryWithMeta(legacyBook,
+            ResourceLocation.fromNamespaceAndPath("ars_n_spells", "gametest"), 1, spellTag,
+            CrossModSpellComponents.NO_PROXY_POOL_ID, "Legacy", "", "");
+        legacyBook.remove(ModDataComponents.SCHEMA_VERSION.get());
+        // Orphan proxy book (native proxy slot + native spell, sidecar lost)
+        ItemStack orphanBook = Glyph341IronsSupport.freshEmptySpellBook();
+        Glyph341IronsSupport.addNativeSpells(orphanBook, new String[]{"irons_spellbooks:heal"}, new int[]{2});
+        IronsSpellbookBinder.bind(player, carrier(new Spell(MethodSelf.INSTANCE, EffectHeal.INSTANCE)), orphanBook, IronsSpellbookBinder.Caller.TABLE);
+        CrossModSpellComponents.clearPayloadOnly(orphanBook);
+
+        RitualBrazierTile[] tile = {null};
+        ItemEntity[] entities = {null};
+        ItemStack[] expected = {ItemStack.EMPTY};
+
+        helper.startSequence()
+            // 1. Future schema without sidecar -> future_format
+            .thenExecute(() -> {
+                observed[0] = null;
+                expected[0] = futureNoSidecar.copy();
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), futureNoSidecar);
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 1 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.future_format".equals(observed[0]),
+                    "future without sidecar key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(expected[0], entities[0].getItem()), "future without sidecar unchanged");
+                entities[0].discard();
+                // 2. Legacy sidecar-only (schema 0) -> success
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), legacyBook);
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 2 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "legacy schema 0 key: " + observed[0]);
+                helper.assertTrue(ItemStack.matches(new ItemStack(Items.BOOK), entities[0].getItem()), "legacy book completely clean");
+                entities[0].discard();
+                // 3. Orphan proxy -> success + keeps native spell
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), orphanBook);
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 3 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "orphan proxy key: " + observed[0]);
+                helper.assertTrue(Glyph341IronsSupport.proxySlots(entities[0].getItem()) == 0
+                    && Glyph341IronsSupport.nativeSpells(entities[0].getItem()).equals(List.of("irons_spellbooks:heal@2")),
+                    "orphan proxy cleared and native spell kept");
+                entities[0].discard();
+                // 4. Duplicate native proxy slots -> success clears ALL duplicate slots
+                observed[0] = null;
+                entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), dupExtract);
+                tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                tile[0].startRitual(null);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 4 done"))
+            .thenExecute(() -> {
+                helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
+                    "duplicate proxy key: " + observed[0]);
+                helper.assertTrue(Glyph341IronsSupport.proxySlots(entities[0].getItem()) == 0
+                    && CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(entities[0].getItem())) == 0,
+                    "both duplicate proxy slots & sidecar cleared");
+                entities[0].discard();
+                RitualFeedback.setObserverForTesting(null);
+            })
+            .thenSucceed();
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "ans_rituals_uninscribe_single")
+    public static void afterUninscribeSingleBatch(net.minecraft.server.level.ServerLevel level) { RitualFeedback.setObserverForTesting(null); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "ans_rituals_uninscribe_unique")
+    public static void afterUninscribeUniqueBatch(net.minecraft.server.level.ServerLevel level) { RitualFeedback.setObserverForTesting(null); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "ans_rituals_uninscribe_errors")
+    public static void afterUninscribeErrorsBatch(net.minecraft.server.level.ServerLevel level) { RitualFeedback.setObserverForTesting(null); }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "ans_rituals_uninscribe_recovery")
+    public static void afterUninscribeRecoveryBatch(net.minecraft.server.level.ServerLevel level) { RitualFeedback.setObserverForTesting(null); }
 
     private static int entries(ItemEntity entity) {
         return CrossModSpellComponents.countArsEntries(CrossModSpellComponents.get(entity.getItem()));

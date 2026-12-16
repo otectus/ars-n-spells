@@ -24,8 +24,14 @@ public interface ResourceAccess {
     /** Native representable subtraction; float-backed adapters override this operation. */
     default double expectedAfterDebit(double before, double amount) { return before - amount; }
 
+    /** Native representable addition; float-backed adapters override this operation. */
+    default double expectedAfterCredit(double before, double amount) { return before + amount; }
+
     /** Whether the recipient and provider are available for a compensation write. */
     default boolean canCredit(UUID player, ResourceUnit unit) { return true; }
+
+    /** True only when remaining credit cannot fit in a capped provider pool and must not be deferred. */
+    default boolean refundCapped(UUID player, ResourceUnit unit) { return false; }
 
     default ResourceMovement observeDebit(UUID player, ResourceUnit unit, double amount) {
         return ResourceMovement.observe(amount, () -> current(player, unit), () -> debit(player, unit, amount));
@@ -36,11 +42,20 @@ public interface ResourceAccess {
     default double expectedAfterDebit(ResourceUnit unit, double before, double amount) {
         return expectedAfterDebit(before, amount);
     }
+    default double expectedAfterCredit(ResourceUnit unit, double before, double amount) {
+        return expectedAfterCredit(before, amount);
+    }
     default boolean acceptsDebit(ResourceUnit unit, ResourceMovement move) {
         double expected = expectedAfterDebit(unit, move.before(), move.requested());
         return move.error() == null && move.known() && Double.isFinite(move.reported()) && move.reported() >= 0 && move.before() >= move.requested()
             && (move.requested() == 0 || (move.reported() > 0 && expected < move.before() && move.debited() > 0))
             && move.after() == expected;
+    }
+    default boolean settlesCredit(ResourceUnit unit, ResourceMovement move) {
+        if (!move.known()) return false;
+        double expected = expectedAfterCredit(unit, move.before(), move.requested());
+        if (!Double.isFinite(expected)) return false;
+        return move.after() >= expected && (expected > move.before() || move.error() == null);
     }
 
 

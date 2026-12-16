@@ -5,6 +5,7 @@ import com.hollingsworth.arsnouveau.setup.registry.BlockRegistry;
 import com.hollingsworth.arsnouveau.setup.registry.CapabilityRegistry;
 import com.hollingsworth.arsnouveau.setup.registry.ItemsRegistry;
 import com.mojang.authlib.GameProfile;
+import com.otectus.arsnspells.ArsNSpells;
 import com.otectus.arsnspells.block.GlyphPressBlockEntity;
 import com.otectus.arsnspells.compat.IronsCompat;
 import com.otectus.arsnspells.config.AnsConfig;
@@ -17,6 +18,7 @@ import com.otectus.arsnspells.glyph.behavior.GlyphMappings;
 import com.otectus.arsnspells.glyph.behavior.VariantBehavior;
 import com.otectus.arsnspells.glyph.catalog.ImportedGlyphCatalog;
 import com.otectus.arsnspells.glyph.recipe.GlyphPressPlan;
+import com.otectus.arsnspells.glyph.recipe.GlyphPressRecipes;
 import com.otectus.arsnspells.menu.GlyphPressMenu;
 import com.otectus.arsnspells.network.GlyphPressActionPayload;
 import com.otectus.arsnspells.network.GlyphPressRequestHandler;
@@ -25,6 +27,7 @@ import com.otectus.arsnspells.registry.ModBlocksRegistry;
 import com.otectus.arsnspells.registry.ModItemsRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -33,8 +36,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeManager;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
@@ -61,6 +68,34 @@ public final class GlyphPressGameTests {
     private static final ResourceLocation FIREBOLT = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "firebolt");
 
     private GlyphPressGameTests() {
+    }
+
+    // ---- Menu Parity ----
+
+    @GameTest(template = "platform", batch = "ans_glyph_press")
+    public static void clientMenuWithoutBlockEntityMatchesServerSlotCount(GameTestHelper helper) {
+        GlyphPressBlockEntity press = press(helper);
+        ServerPlayer player = player(helper, "press_menu_slots");
+        GlyphPressMenu serverMenu = new GlyphPressMenu(1, player.getInventory(), press, UUID.randomUUID());
+        GlyphPressMenu clientFallbackMenu = new GlyphPressMenu(2, player.getInventory(), null, UUID.randomUUID());
+        int expected = GlyphPressBlockEntity.SLOT_COUNT + 36;
+        helper.assertTrue(serverMenu.slots.size() == expected,
+            "server GlyphPressMenu expected " + expected + " slots, got " + serverMenu.slots.size());
+        helper.assertTrue(clientFallbackMenu.slots.size() == expected && clientFallbackMenu.press() == null,
+            "null-BlockEntity client fallback GlyphPressMenu expected " + expected + " slots, got "
+                + clientFallbackMenu.slots.size());
+        helper.assertTrue(serverMenu.getSlot(GlyphPressBlockEntity.SLOT_SCROLL).getMaxStackSize() == 1
+            && clientFallbackMenu.getSlot(GlyphPressBlockEntity.SLOT_SCROLL).getMaxStackSize() == 1,
+            "scroll slot stack limit must be 1 on both server and client");
+        helper.assertTrue(GlyphPressRequestHandler.revision(clientFallbackMenu).equals(GlyphPressRequestHandler.revision(serverMenu))
+            && GlyphPressRequestHandler.revision(clientFallbackMenu).length() == 64,
+            "client menu without block entity must compute the exact same non-empty 64-char revision as server");
+        helper.assertTrue(serverMenu.stillValid(player), "server menu valid before block replacement");
+        helper.setBlock(PRESS, net.minecraft.world.level.block.Blocks.AIR);
+        helper.setBlock(PRESS, ModBlocksRegistry.GLYPH_PRESS.get());
+        helper.assertTrue(!serverMenu.stillValid(player),
+            "detached press menu must fail stillValid even after placing an identical press at the same pos");
+        helper.succeed();
     }
 
     // ---- Conversion ----
@@ -548,6 +583,116 @@ public final class GlyphPressGameTests {
         helper.succeed();
     }
 
+    /**
+     * Survival crafting recipes resolve across both Iron's states, including NeoForge's
+     * #c:gems/source and #c:planks/archwood ingredients on glyph_press.
+     */
+    @GameTest(template = "platform", batch = "ans_glyph_press")
+    public static void recipes_pressPlateLoomScrollAndTabletsResolvePerProfile(GameTestHelper helper) {
+        var level = helper.getLevel();
+        RecipeManager recipes = level.getRecipeManager();
+
+        ResourceLocation pressId = ResourceLocation.fromNamespaceAndPath(ArsNSpells.MODID, "glyph_press");
+        helper.assertTrue(recipes.byKey(pressId).isPresent() == IronsCompat.isLoaded(),
+            "glyph_press recipe present must equal ironsLoaded (" + IronsCompat.isLoaded() + ")");
+        if (IronsCompat.isLoaded()) {
+            ItemStack gold = new ItemStack(Items.GOLD_INGOT);
+            ItemStack gem = new ItemStack(ItemsRegistry.SOURCE_GEM.get());
+            ItemStack archwood = new ItemStack(BuiltInRegistries.ITEM.get(
+                ResourceLocation.fromNamespaceAndPath("ars_nouveau", "archwood_planks")));
+            ItemStack lectern = new ItemStack(Items.LECTERN);
+            ItemStack obsidian = new ItemStack(Items.OBSIDIAN);
+            CraftingInput pressGrid = CraftingInput.of(3, 3, List.of(
+                gold.copy(), gem.copy(), gold.copy(),
+                archwood.copy(), lectern, archwood.copy(),
+                obsidian.copy(), obsidian.copy(), obsidian.copy()));
+            var match = recipes.getRecipeFor(RecipeType.CRAFTING, pressGrid, level);
+            helper.assertTrue(match.isPresent() && match.get().id().equals(pressId),
+                "glyph_press grid with #c:gems/source and #c:planks/archwood must match ars_n_spells:glyph_press");
+            ItemStack craftedPress = match.get().value().assemble(pressGrid, level.registryAccess());
+            helper.assertTrue(craftedPress.is(ModBlocksRegistry.GLYPH_PRESS_ITEM.get()) && craftedPress.getCount() == 1,
+                "glyph_press recipe produces 1x Glyph Press, got " + craftedPress);
+        }
+
+        CraftingInput plateGrid = CraftingInput.of(3, 1, List.of(
+            new ItemStack(Items.SMOOTH_STONE),
+            new ItemStack(Items.GOLD_NUGGET),
+            new ItemStack(Items.AMETHYST_SHARD)));
+        var plateMatch = recipes.getRecipeFor(RecipeType.CRAFTING, plateGrid, level);
+        helper.assertTrue(plateMatch.isPresent()
+            && plateMatch.get().value().assemble(plateGrid, level.registryAccess()).is(ModItemsRegistry.blankGlyphPlate().get())
+            && plateMatch.get().value().assemble(plateGrid, level.registryAccess()).getCount() == 2,
+            "blank_glyph_plate recipe must always craft 2x plates");
+
+        CraftingInput loomGrid = CraftingInput.of(3, 3, List.of(
+            ItemStack.EMPTY, new ItemStack(Items.GOLD_INGOT), ItemStack.EMPTY,
+            new ItemStack(Items.LAPIS_LAZULI), new ItemStack(Items.BOOK), new ItemStack(Items.LAPIS_LAZULI),
+            new ItemStack(Items.OBSIDIAN), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.OBSIDIAN)));
+        var loomMatch = recipes.getRecipeFor(RecipeType.CRAFTING, loomGrid, level);
+        helper.assertTrue(loomMatch.isPresent()
+            && loomMatch.get().value().assemble(loomGrid, level.registryAccess()).is(ModBlocksRegistry.SPELL_LOOM_ITEM.get()),
+            "spell_loom recipe must always craft 1x Spell Loom");
+
+        CraftingInput scrollGrid = CraftingInput.of(2, 1, List.of(
+            new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("ars_nouveau", "blank_parchment"))),
+            new ItemStack(ItemsRegistry.SOURCE_GEM.get())));
+        var scrollMatch = recipes.getRecipeFor(RecipeType.CRAFTING, scrollGrid, level);
+        helper.assertTrue(scrollMatch.isPresent()
+            && scrollMatch.get().value().assemble(scrollGrid, level.registryAccess()).is(ModItemsRegistry.blankScroll().get()),
+            "blank_scroll recipe must always craft 1x Blank Scroll");
+
+        helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(ArsNSpells.MODID, "apparatus/spell_uninscription")).isPresent(),
+            "spell_uninscription apparatus recipe must always load");
+        for (String path : new String[]{"apparatus/spell_transcription", "apparatus/spellbook_binding",
+                "apparatus/mana_infusion", "apparatus/mana_well"}) {
+            helper.assertTrue(recipes.byKey(ResourceLocation.fromNamespaceAndPath(ArsNSpells.MODID, path)).isPresent() == IronsCompat.isLoaded(),
+                path + " recipe presence must match ironsLoaded (" + IronsCompat.isLoaded() + ")");
+        }
+        helper.succeed();
+    }
+
+    /** Placing the Glyph Press, checking name/menu, and mining with pickaxe vs bare hand. */
+    @GameTest(template = "platform", batch = "ans_glyph_press")
+    public static void press_placeOpenAndRecoverWithPickaxe(GameTestHelper helper) {
+        GlyphPressBlockEntity press = press(helper);
+        ServerPlayer player = player(helper, "press_mine");
+        helper.assertTrue(ModBlocksRegistry.GLYPH_PRESS.get().getName().getString().equals("Glyph Press")
+            || ModBlocksRegistry.GLYPH_PRESS.get().getName().toString().contains("block.ars_n_spells.glyph_press"),
+            "Glyph Press block exposes its translation name");
+        GlyphPressMenu menu = open(player, press);
+        helper.assertTrue(menu.slots.size() == GlyphPressBlockEntity.SLOT_COUNT + 36, "Press menu exposes 4+36 slots");
+
+        // Bare hand must NOT drop the block (requiresCorrectToolForDrops), while contents drop.
+        press.getItems().setStackInSlot(GlyphPressBlockEntity.SLOT_PLATE, new ItemStack(ModItemsRegistry.blankGlyphPlate().get(), 1));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        helper.assertTrue(player.gameMode.destroyBlock(helper.absolutePos(PRESS)), "survival bare hand breaks press");
+        List<ItemEntity> bareDrops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(PRESS)).inflate(3));
+        int barePress = 0, barePlates = 0;
+        for (ItemEntity d : bareDrops) {
+            if (d.getItem().is(ModBlocksRegistry.GLYPH_PRESS_ITEM.get())) barePress += d.getItem().getCount();
+            if (d.getItem().is(ModItemsRegistry.blankGlyphPlate().get())) barePlates += d.getItem().getCount();
+        }
+        helper.assertTrue(barePress == 0 && barePlates == 1,
+            "bare hand drops no press block but drops stored plate once: press=" + barePress + ", plates=" + barePlates);
+        bareDrops.forEach(ItemEntity::discard);
+
+        // Pickaxe MUST drop both the Glyph Press and its contents.
+        GlyphPressBlockEntity rePlaced = press(helper);
+        rePlaced.getItems().setStackInSlot(GlyphPressBlockEntity.SLOT_PLATE, new ItemStack(ModItemsRegistry.blankGlyphPlate().get(), 1));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+        helper.assertTrue(player.gameMode.destroyBlock(helper.absolutePos(PRESS)), "survival pickaxe breaks press");
+        List<ItemEntity> pickDrops = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(PRESS)).inflate(3));
+        int pickPress = 0, pickPlates = 0;
+        for (ItemEntity d : pickDrops) {
+            if (d.getItem().is(ModBlocksRegistry.GLYPH_PRESS_ITEM.get())) pickPress += d.getItem().getCount();
+            if (d.getItem().is(ModItemsRegistry.blankGlyphPlate().get())) pickPlates += d.getItem().getCount();
+        }
+        helper.assertTrue(pickPress == 1 && pickPlates == 1,
+            "pickaxe drops 1x Glyph Press and 1x plate: press=" + pickPress + ", plates=" + pickPlates);
+        pickDrops.forEach(ItemEntity::discard);
+        helper.succeed();
+    }
+
     // ---- Server settings (own batch: they change shared state) ----
 
     /** Turning the Press off refuses new jobs and cancels a running one with everything returned. */
@@ -577,6 +722,27 @@ public final class GlyphPressGameTests {
             }
             helper.succeed();
         });
+    }
+
+    /** JEI/viewer Press recipe listing must respect enable_glyph_press = false (matching Forge). */
+    @GameTest(template = "platform", batch = "ans_glyph_press_jei_gate")
+    public static void ironsLoaded_jeiPressRecipesRespectPressEnabledConfig(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        boolean before = AnsConfig.ENABLE_GLYPH_PRESS.get();
+        try {
+            TestConfig.set(AnsConfig.ENABLE_GLYPH_PRESS, true);
+            GlyphBehavior.rebuild();
+            helper.assertTrue(!GlyphPressRecipes.entries().isEmpty(),
+                "with enable_glyph_press=true, Press viewer recipes are populated");
+            TestConfig.set(AnsConfig.ENABLE_GLYPH_PRESS, false);
+            GlyphBehavior.rebuild();
+            helper.assertTrue(GlyphPressRecipes.entries().isEmpty(),
+                "with enable_glyph_press=false, Press viewer recipes must be empty");
+        } finally {
+            TestConfig.set(AnsConfig.ENABLE_GLYPH_PRESS, before);
+            GlyphBehavior.rebuild();
+        }
+        helper.succeed();
     }
 
     /**
@@ -688,6 +854,116 @@ public final class GlyphPressGameTests {
             }
             helper.succeed();
         });
+    }
+
+    /** B2: Stale cancel captured on job 1 cannot cancel job 2, progress ticks keep revision valid, and learning invalidates immediately. */
+    @GameTest(template = "platform", batch = "ans_glyph_press_b2", timeoutTicks = 240)
+    public static void ironsLoaded_twoViewersStaleCancelAndLearningInvalidation(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        GlyphPressBlockEntity press = press(helper);
+        ServerPlayer a = player(helper, "press_b2_a");
+        ServerPlayer b = player(helper, "press_b2_b");
+        ResourceLocation abyssal = ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "abyssal_shroud");
+        ImportedGlyphKey abyssalKey = new ImportedGlyphKey(abyssal, 1);
+        VariantBehavior terms = GlyphBehavior.current().variant(abyssalKey);
+        load(press, IronGlyphBridges.get().scrollStack(abyssal, 1), 2, Math.max(2, terms.pressGems() * 2));
+        fillSource(press, 4000);
+        GlyphPressMenu menuA = new GlyphPressMenu(62, a.getInventory(), press, UUID.randomUUID());
+        GlyphPressMenu menuB = new GlyphPressMenu(63, b.getInventory(), press, UUID.randomUUID());
+        a.containerMenu = menuA;
+        b.containerMenu = menuB;
+
+        helper.assertTrue(menuA.reason() == GlyphPressPlan.Reason.NOT_LEARNED,
+            "unlearned spell must show NOT_LEARNED initially, got " + menuA.reason());
+        IronsProxyCastDriver.learnSpell(a, abyssal.toString());
+        helper.assertTrue(menuA.reason() == GlyphPressPlan.Reason.OK,
+            "learning the spell elsewhere must invalidate ServerData plan immediately, got " + menuA.reason());
+        IronsProxyCastDriver.learnSpell(b, abyssal.toString());
+
+        LoomRequestContext staleStartCtx = context(menuA);
+        String started = GlyphPressRequestHandler.execute(a, context(menuA), GlyphPressActionPayload.ACTION_INSCRIBE);
+        helper.assertTrue(GlyphPressPlan.Reason.OK.translationKey().equals(started), "job 1 must start, got " + started);
+        LoomRequestContext job1CancelCtx = context(menuA);
+        int reservedAfterJob1 = press.reservedSource();
+
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(job1CancelCtx.revision().equals(GlyphPressRequestHandler.revision(menuA)),
+                "progress ticks must not expire an active cancel revision");
+            String unknown = GlyphPressRequestHandler.execute(a, context(menuA), 99);
+            helper.assertTrue(GlyphPressRequestHandler.REJECTED.equals(unknown) && press.job() != null,
+                "unknown action must return REJECTED without cancelling job 1, got " + unknown);
+            String cancel1 = GlyphPressRequestHandler.execute(b, context(menuB), GlyphPressActionPayload.ACTION_CANCEL);
+            helper.assertTrue(GlyphPressRequestHandler.CANCELLED.equals(cancel1), "viewer B cancels job 1, got " + cancel1);
+            String staleStart = GlyphPressRequestHandler.execute(a, staleStartCtx, GlyphPressActionPayload.ACTION_INSCRIBE);
+            helper.assertTrue(GlyphPressRequestHandler.STALE.equals(staleStart),
+                "stale start captured before job 1 must return STALE after start/cancel, got " + staleStart);
+            String start2 = GlyphPressRequestHandler.execute(b, context(menuB), GlyphPressActionPayload.ACTION_INSCRIBE);
+            helper.assertTrue(GlyphPressPlan.Reason.OK.translationKey().equals(start2),
+                "viewer B starts job 2 with identical inputs, got " + start2);
+            int reservedAfterJob2 = press.reservedSource();
+            String delayedCancel = GlyphPressRequestHandler.execute(a, job1CancelCtx, GlyphPressActionPayload.ACTION_CANCEL);
+            helper.assertTrue(GlyphPressRequestHandler.STALE.equals(delayedCancel),
+                "delayed cancel captured for job 1 must return STALE against job 2, got " + delayedCancel);
+            helper.assertTrue(press.job() != null && press.reservedSource() == reservedAfterJob2
+                && reservedAfterJob2 == reservedAfterJob1,
+                "job 2 and its reserved Source must stay intact after stale cancel");
+            press.cancel("test_done");
+            helper.succeed();
+        });
+    }
+
+    /** B3: Incompatible output components pause completion, over-capacity Source survives, and corrupt RUNNING jobs cancel on reload. */
+    @GameTest(template = "platform", batch = "ans_glyph_press_b3", timeoutTicks = 200)
+    public static void ironsLoaded_preservesIncompatibleOutputAndOvercapacityBuffer(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        GlyphPressBlockEntity press = press(helper);
+        ServerPlayer player = player(helper, "press_b3");
+        int prevCap = AnsConfig.GLYPH_PRESS_SOURCE_CAPACITY.get();
+        try {
+            TestConfig.set(AnsConfig.GLYPH_PRESS_SOURCE_CAPACITY, 4000);
+            fillSource(press, 3000);
+            TestConfig.set(AnsConfig.GLYPH_PRESS_SOURCE_CAPACITY, 500);
+            press.source().setSource(press.freeSource());
+            helper.assertTrue(press.freeSource() == 3000 && press.source().getSourceCapacity() >= 3000,
+                "lowered capacity + setSource must preserve valid over-capacity balance, got " + press.freeSource());
+        } finally {
+            TestConfig.set(AnsConfig.GLYPH_PRESS_SOURCE_CAPACITY, prevCap);
+        }
+
+        // Renamed glyph in output must refuse at plan and block completion instead of overwriting custom name.
+        ImportedGlyphKey key = new ImportedGlyphKey(FIREBOLT, 1);
+        load(press, IronGlyphBridges.get().scrollStack(FIREBOLT, 1), 1, GlyphBehavior.current().variant(key).pressGems());
+        ItemStack customOutput = new ItemStack(ImportedGlyphRegistration.effect(key).getGlyph(), 1);
+        customOutput.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+            net.minecraft.network.chat.Component.literal("Custom Named Glyph"));
+        press.getItems().setStackInSlot(GlyphPressBlockEntity.SLOT_OUTPUT, customOutput);
+        helper.assertTrue(press.plan(player).reason() == GlyphPressPlan.Reason.OUTPUT_FULL,
+            "component-mismatched output glyph must report OUTPUT_FULL, got " + press.plan(player).reason());
+
+        // Corrupt RUNNING job saved with reserved < source cost cancels cleanly on reload and returns validated reserve.
+        CompoundTag saved = press.saveWithFullMetadata(helper.getLevel().registryAccess());
+        CompoundTag fakeJob = new CompoundTag();
+        fakeJob.putUUID("id", UUID.randomUUID());
+        fakeJob.putUUID("starter", player.getUUID());
+        fakeJob.putString("spell", FIREBOLT.toString());
+        fakeJob.putInt("level", 1);
+        fakeJob.putInt("tier", 1);
+        fakeJob.putInt("gems", 1);
+        fakeJob.putInt("source", 1000);
+        fakeJob.putInt("ticks", 20);
+        fakeJob.putString("catalyst", "ars_nouveau:source_gem");
+        fakeJob.putString("fingerprint", "abc");
+        fakeJob.putString("digest", "def");
+        fakeJob.putString("phase", GlyphPressBlockEntity.Phase.RUNNING.name());
+        fakeJob.putInt("progress", 5);
+        fakeJob.putInt("reserved", 100);
+        saved.putInt("source", 50);
+        saved.put("job", fakeJob);
+        press.loadWithComponents(saved, helper.getLevel().registryAccess());
+        helper.assertTrue(press.job() == null && press.phase() == GlyphPressBlockEntity.Phase.NONE
+            && press.freeSource() == 150 && press.reservedSource() == 0,
+            "corrupt RUNNING job with short reservation must cancel on reload and refund cleanly");
+        helper.succeed();
     }
 
     // ---- Fixtures ----

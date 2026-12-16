@@ -93,4 +93,65 @@ public final class UninscribeTeardownGameTests {
         }
         helper.succeed();
     }
+
+    /** Custom names, enchantments, and third-party custom data survive teardown untouched. */
+    @GameTest(template = "platform")
+    public static void teardown_preservesNameEnchantmentsAndThirdPartyData(GameTestHelper helper) {
+        ItemStack stack = inscribed();
+        var unbreaking = helper.getLevel().registryAccess()
+            .lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+            .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING);
+        stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+            net.minecraft.network.chat.Component.literal("Preserved Grimoire"));
+        stack.enchant(unbreaking, 3);
+        CompoundTag custom = new CompoundTag();
+        custom.putString("external_mod_marker", "keep_value");
+        net.minecraft.world.item.component.CustomData.set(
+            net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, custom);
+
+        IronsBookBindingUtil.removeAllArsEntries(stack);
+
+        var keptCustom = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        helper.assertTrue(keptCustom != null && "keep_value".equals(keptCustom.copyTag().getString("external_mod_marker")),
+            "third-party custom data must survive teardown");
+        helper.assertTrue("Preserved Grimoire".equals(stack.getHoverName().getString()),
+            "custom name must survive teardown");
+        helper.assertTrue(net.minecraft.world.item.enchantment.EnchantmentHelper.getItemEnchantmentLevel(unbreaking, stack) == 3,
+            "enchantments must survive teardown");
+        helper.assertTrue(!CrossModSpellComponents.has(stack)
+            && !stack.has(ModDataComponents.EXPORT_MODE.get())
+            && !stack.has(ModDataComponents.SCHEMA_VERSION.get()),
+            "ANS components must be completely removed");
+        helper.succeed();
+    }
+
+    /** Future-schema stacks are refused atomically by both teardown and binding. */
+    @GameTest(template = "platform")
+    public static void teardown_andBindRefuseFutureSchemaWithoutMutation(GameTestHelper helper) {
+        ItemStack future = inscribed();
+        future.set(ModDataComponents.SCHEMA_VERSION.get(), CrossModSpellComponents.SCHEMA_VERSION + 1);
+        ItemStack expected = future.copy();
+        helper.assertTrue(IronsBookBindingUtil.removeAllArsEntries(future) == 0,
+            "teardown must return 0 on future-schema stack");
+        helper.assertTrue(ItemStack.matches(expected, future),
+            "teardown must leave future-schema stack untouched");
+
+        CompoundTag payload = new CompoundTag();
+        payload.putString("recipe", "another_spell");
+        var bindResult = IronsBookBindingUtil.appendArsSpellToBook(future, payload, "Other", "", "", 8);
+        helper.assertTrue(bindResult == IronsBookBindingUtil.AppendResult.FAILED,
+            "appendArsSpellToBook must refuse future-schema stack, got " + bindResult);
+        helper.assertTrue(ItemStack.matches(expected, future),
+            "refused future-schema bind must leave stack completely untouched");
+        helper.succeed();
+    }
+
+    /** A2: Mixed native+Ars book teardown clears duplicates and orphans while keeping post-bind capacity upgrades. */
+    @GameTest(template = "platform")
+    public static void teardown_preservesNativeSpellsAndPostBindCapacityWhileClearingDuplicatesAndOrphans(GameTestHelper helper) {
+        if (OptionalModGate.skipIfAbsent(helper, com.otectus.arsnspells.compat.IronsCompat.MODID)) {
+            return;
+        }
+        IronsLoomFixtures.assertMixedBookTeardownAndUpgradePreserved(helper);
+    }
 }

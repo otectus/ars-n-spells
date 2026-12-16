@@ -118,4 +118,14 @@ class IronsBookBindingPlanTest {
         assertEquals(Optional.of("ice"), entry.get().nature());
         assertEquals(Optional.of("moon"), entry.get().iconSymbol());
     }
+
+    @Test
+    void planAppend_respectsAdditionalReservedNativePoolIds() {
+        var plan = IronsBookBindingUtil.planAppend(bookWith("a"), arsPayload("b"), null, 8, java.util.Set.of(2));
+        assertEquals(IronsBookBindingUtil.AppendResult.ADDED, plan.result());
+        assertEquals(3, plan.poolId());
+
+        var full = IronsBookBindingUtil.planAppend(bookWith("a"), arsPayload("b"), null, 2, java.util.Set.of(2));
+        assertEquals(IronsBookBindingUtil.AppendResult.BOOK_FULL, full.result());
+    }
 }

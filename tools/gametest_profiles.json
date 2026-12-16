@@ -1,8 +1,8 @@
 {
   "absent": {
-    "required": 532,
+    "required": 560,
     "executed": 1,
-    "skipped": 458,
+    "skipped": 477,
     "absent": [
       "irons_spellbooks",
       "ars_elemental",
@@ -18,21 +18,23 @@
       "gtbcs_geomancy_plus",
       "alshanex_familiars",
       "darkdoppelganger",
-      "hazennstuff"
+      "hazennstuff",
+      "legendary_spellbooks"
     ],
     "versions": {},
     "scenarios": {
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "skipped",
       "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "skipped",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "skipped",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
       "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "skipped"
     }
   },
   "loaded": {
-    "required": 532,
-    "executed": 412,
-    "skipped": 47,
+    "required": 560,
+    "executed": 428,
+    "skipped": 50,
     "absent": [
       "ars_affinity",
       "wind_spellbooks",
@@ -44,7 +46,8 @@
       "gtbcs_geomancy_plus",
       "alshanex_familiars",
       "darkdoppelganger",
-      "hazennstuff"
+      "hazennstuff",
+      "legendary_spellbooks"
     ],
     "versions": {
       "irons_spellbooks": "1.21.1-3.16.3",
@@ -56,20 +59,22 @@
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
       "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "executed",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
       "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
     }
   },
   "addons": {
-    "required": 532,
-    "executed": 421,
-    "skipped": 38,
+    "required": 560,
+    "executed": 437,
+    "skipped": 41,
     "absent": [
       "ars_elemental",
       "ars_zero",
       "ars_elemancy",
       "ars_affinity",
-      "hazennstuff"
+      "hazennstuff",
+      "legendary_spellbooks"
     ],
     "versions": {
       "irons_spellbooks": "1.21.1-3.16.4",
@@ -87,14 +92,15 @@
       "ProfileIdentityGameTests#arsNouveau_isThePinnedAuditVersion": "executed",
       "ImportedGlyphPaymentGameTests#ironsLoaded_secondGlyphLevelFailureReturnsFirstHold": "executed",
       "ImportedGlyphGameTests#ironsLoaded_touchDigKeepsNativeBreakPermissionAndOwner": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "executed",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "executed",
       "ProxyCarrierGameTests#wornBookNamesTheSharedWheelEntry": "executed"
     }
   },
   "hazennstuff": {
-    "required": 607,
-    "executed": 474,
-    "skipped": 60,
+    "required": 635,
+    "executed": 490,
+    "skipped": 63,
     "absent": [
       "ars_elemental",
       "ars_zero",
@@ -108,7 +114,8 @@
       "iss_magicfromtheeast",
       "gtbcs_geomancy_plus",
       "alshanex_familiars",
-      "darkdoppelganger"
+      "darkdoppelganger",
+      "legendary_spellbooks"
     ],
     "versions": {
       "irons_spellbooks": "1.21.1-3.16.4",
@@ -121,7 +128,8 @@
       "ImportedGlyphSmokeGameTests#glyph_smoke_hazennstuff_call_forth_terraprisma_max": "executed",
       "LevelEnvelopeGameTests#envelope15_aLevelXVScrollPressesTeachesAndCasts": "skipped",
       "HazenNStuffGameTests#hnsRemoved_retainedIdentitiesStayRegisteredDormantAndDecodable": "skipped",
-      "HazenNStuffGameTests#hnsLoaded_heldWeaponLevelBonusFollowsIronsOwnLevelRule": "executed"
+      "HazenNStuffGameTests#hnsLoaded_heldWeaponLevelBonusFollowsIronsOwnLevelRule": "executed",
+      "ImportedGlyphGameTests#ironsLoaded_recastSpell_followsTheNativeStageMachine": "executed"
     }
   }
 }

@@ -63,6 +63,10 @@ public abstract class MixinGuiSpellBookGlyphBrowser extends SpellSlottedScreen i
     @Unique private BrowserController arsnspells$browser;
     @Unique private Button arsnspells$bookmark;
     @Unique private int arsnspells$hotbarSlot;
+    @Unique private String arsnspells$curioSlotId;
+    @Unique private int arsnspells$curioSlotIndex = -1;
+    @Unique private ItemStack arsnspells$curioIdentity = ItemStack.EMPTY;
+    @Unique private boolean arsnspells$curioNeedsRebind;
     @Unique private String arsnspells$draftName;
     @Unique private int arsnspells$draftOffset;
     @Unique private Component arsnspells$bookmarkLabel;
@@ -73,9 +77,10 @@ public abstract class MixinGuiSpellBookGlyphBrowser extends SpellSlottedScreen i
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void arsnspells$constructBrowser(InteractionHand hand, CallbackInfo ci) {
+        String className = getClass().getName();
         // A subclass may replace init, the palette, or insertion independently, so it keeps its own
         // palette and has no library. Hidden is still honoured, before its first layout reads it.
-        if (!getClass().equals(GuiSpellBook.class)) {
+        if (!com.otectus.arsnspells.client.glyph.CurioEditorSupport.isSupportedEditorClass(className)) {
             if (!com.otectus.arsnspells.client.glyph.BrowserModel.inUnsupportedEditorPalette(
                     com.otectus.arsnspells.config.AnsClientConfig.mode())) {
                 unlockedSpells = unlockedSpells.stream()
@@ -86,14 +91,68 @@ public abstract class MixinGuiSpellBookGlyphBrowser extends SpellSlottedScreen i
             return;
         }
         arsnspells$hotbarSlot = player.getInventory().selected;
+        if (com.otectus.arsnspells.client.glyph.CurioEditorSupport.isCurioSpellBookEditorClass(className)) {
+            // CurioSpellBookScreen populates bookStack/unlockedSpells after super(MAIN_HAND).
+            arsnspells$curioNeedsRebind = true;
+            arsnspells$browser = new BrowserController(this);
+            return;
+        }
+        arsnspells$bindCurioIfNeeded(hand);
         arsnspells$browser = new BrowserController(this);
         // Apply the local default before the first layout. Controller refreshes rebuild from live knowledge.
         unlockedSpells = arsnspells$paletteCandidates();
         displayedGlyphs = new ArrayList<>(unlockedSpells);
     }
 
+    @Unique
+    private void arsnspells$bindCurioIfNeeded(InteractionHand sourceHand) {
+        if (player == null || bookStack == null || bookStack.isEmpty()) {
+            return;
+        }
+        boolean isCurioClass = com.otectus.arsnspells.client.glyph.CurioEditorSupport.isCurioSpellBookEditorClass(
+            getClass().getName());
+        ItemStack held = player.getItemInHand(sourceHand);
+        if (!isCurioClass && ItemStack.matches(held, bookStack)) {
+            return;
+        }
+        var matched = com.otectus.arsnspells.compat.curios.CuriosAccess.findMatchingCurio(
+            player,
+            stack -> ItemStack.matches(stack, bookStack),
+            com.otectus.arsnspells.compat.curios.CuriosAccess.ARS_SPELLBOOK_SLOTS.toArray(String[]::new)
+        );
+        if (matched.isEmpty() && isCurioClass) {
+            matched = com.otectus.arsnspells.compat.curios.CuriosAccess.findEquippedArsSpellBook(player);
+        }
+        if (matched.isPresent()) {
+            var slot = matched.get();
+            arsnspells$curioSlotId = slot.slotId();
+            arsnspells$curioSlotIndex = slot.index();
+            arsnspells$curioIdentity = bookStack.copy();
+        }
+    }
+
     @Inject(method = "init", at = @At("HEAD"))
     private void arsnspells$captureLayout(CallbackInfo ci) {
+        if (!com.otectus.arsnspells.client.glyph.CurioEditorSupport.isSupportedEditorClass(getClass().getName())) {
+            if (!com.otectus.arsnspells.client.glyph.BrowserModel.inUnsupportedEditorPalette(
+                    com.otectus.arsnspells.config.AnsClientConfig.mode())) {
+                unlockedSpells = unlockedSpells.stream()
+                    .filter(part -> !(part instanceof com.otectus.arsnspells.glyph.ImportedIronEffect))
+                    .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+                displayedGlyphs = new ArrayList<>(unlockedSpells);
+            }
+            return;
+        }
+        if (arsnspells$curioNeedsRebind) {
+            arsnspells$curioNeedsRebind = false;
+            arsnspells$bindCurioIfNeeded(hand);
+            unlockedSpells = arsnspells$paletteCandidates();
+            displayedGlyphs = new ArrayList<>(unlockedSpells);
+        } else if (arsnspells$curioSlotId != null) {
+            arsnspells$curioIdentity = com.otectus.arsnspells.client.glyph.CurioEditorSupport
+                .advanceCurioIdentityIfSynced(
+                    player, arsnspells$curioSlotId, arsnspells$curioSlotIndex, arsnspells$curioIdentity, bookStack);
+        }
         if (arsnspells$browser == null) return;
         arsnspells$draftName = spellNameBox == null ? null : spellNameBox.getValue();
         arsnspells$draftOffset = spellWindowOffset;
@@ -154,6 +213,15 @@ public abstract class MixinGuiSpellBookGlyphBrowser extends SpellSlottedScreen i
 
     @Override public boolean browserOwnsBook() {
         if (player == null || Minecraft.getInstance().player != player || !player.isAlive()) return false;
+        if (arsnspells$curioSlotId != null) {
+            arsnspells$curioIdentity = com.otectus.arsnspells.client.glyph.CurioEditorSupport
+                .advanceCurioIdentityIfSynced(
+                    player, arsnspells$curioSlotId, arsnspells$curioSlotIndex, arsnspells$curioIdentity, bookStack);
+            ItemStack worn = com.otectus.arsnspells.compat.curios.CuriosAccess.getCurioStack(
+                player, arsnspells$curioSlotId, arsnspells$curioSlotIndex);
+            return com.otectus.arsnspells.client.glyph.CurioEditorSupport.matchesLiveCurio(
+                worn, arsnspells$curioIdentity, bookStack);
+        }
         if (hand == InteractionHand.MAIN_HAND && player.getInventory().selected != arsnspells$hotbarSlot) return false;
         ItemStack held = player.getItemInHand(hand);
         return !held.isEmpty() && ItemStack.matches(held, bookStack);

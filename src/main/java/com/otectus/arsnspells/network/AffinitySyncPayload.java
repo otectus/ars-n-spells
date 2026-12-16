@@ -13,25 +13,23 @@ import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * Server → client sync of one affinity school's level. {@code typeName} is the
+ * Server -> client sync of one affinity school's level. {@code typeName} is the
  * full school id (e.g. {@code "irons_spellbooks:fire"}); the client mirrors
  * whatever key it receives, so it needs no school registry and no Iron's classes.
  */
 public record AffinitySyncPayload(String typeName, int level) implements CustomPacketPayload {
 
-    /**
-     * Wire cap for the school id (ANS-MED-016). A full school id is
-     * {@code namespace:path} and comfortably under this; the default cap on an unbounded
-     * string read is {@code Short.MAX_VALUE}, i.e. 32 KB allocated per packet on demand.
-     */
-    private static final int MAX_ID_LENGTH = 128;
+    /** Wire cap for the school id (ANS-MED-016), aligned with Loom school id limits. */
+    public static final int MAX_ID_LENGTH = AffinitySnapshotAssembler.MAX_ID_LENGTH;
 
     /** Affinity is defined on [0,100]; anything else is a malformed or hostile packet. */
-    private static final int MAX_LEVEL = 100;
+    private static final int MAX_LEVEL = AffinitySnapshotAssembler.MAX_LEVEL;
 
     /** Clamp at construction so nothing downstream has to trust the wire (ANS-MED-016). */
     public AffinitySyncPayload {
-        typeName = typeName == null ? "" : typeName;
+        if (typeName == null || typeName.length() > MAX_ID_LENGTH) {
+            typeName = "";
+        }
         level = Math.max(0, Math.min(MAX_LEVEL, level));
     }
 
@@ -55,6 +53,9 @@ public record AffinitySyncPayload(String typeName, int level) implements CustomP
     @OnlyIn(Dist.CLIENT)
     private static final class ClientHandler {
         static void apply(AffinitySyncPayload p, IPayloadContext ctx) {
+            if (p.typeName().isEmpty()) {
+                return;
+            }
             net.minecraft.world.entity.player.Player player = ctx.player();
             if (player == null) return;
             AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());

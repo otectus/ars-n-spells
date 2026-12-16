@@ -85,10 +85,11 @@ public class CrossCastingHandler {
     // -------------------------------------------------------------------------
 
     /** Inscribe an Ars Nouveau spell onto a stack. */
-    public static void addCrossModSpell(ItemStack stack, Spell spell) {
-        if (spell == null) return;
+    public static boolean addCrossModSpell(ItemStack stack, Spell spell) {
+        if (spell == null || stack == null || stack.isEmpty()) return false;
         CompoundTag arsTag = encodeArsSpell(spell);
-        CrossModSpellComponents.addCrossModSpell(
+        if (arsTag == null || arsTag.isEmpty()) return false;
+        return CrossModSpellComponents.addCrossModSpell(
             stack,
             CrossModSpellComponents.ARS_PLACEHOLDER_ID,
             1,
@@ -109,14 +110,14 @@ public class CrossCastingHandler {
     }
 
     /** Inscribe a foreign-mod spell by id + level + type. */
-    public static void addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
-                                        CrossSpellType type) {
-        addCrossModSpell(stack, spellId, spellLevel, type, null);
+    public static boolean addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
+                                           CrossSpellType type) {
+        return addCrossModSpell(stack, spellId, spellLevel, type, null);
     }
 
-    public static void addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
-                                        CrossSpellType type, CompoundTag arsSpellTag) {
-        CrossModSpellComponents.addCrossModSpell(stack, spellId, spellLevel, type, arsSpellTag);
+    public static boolean addCrossModSpell(ItemStack stack, ResourceLocation spellId, int spellLevel,
+                                           CrossSpellType type, CompoundTag arsSpellTag) {
+        return CrossModSpellComponents.addCrossModSpell(stack, spellId, spellLevel, type, arsSpellTag);
     }
 
     /** Strip every inscription artifact from a stack. */
@@ -270,18 +271,19 @@ public class CrossCastingHandler {
             CrossCastTrace.Stage.DESCRIPTOR_VALIDATED,
             "type", entry.typeName(), "index", index, "spellId", entry.spellId());
 
-        boolean castOk;
         if (CrossSpellType.ARS_NOUVEAU.name().equals(entry.typeName())) {
-            castOk = castArsSpell(player, item, entry, attemptId, hand, hint);
-        } else if (CrossSpellType.IRONS_SPELLBOOKS.name().equals(entry.typeName())) {
-            castOk = castIronsSpell(player, item, entry, attemptId);
-        } else {
-            return false;
+            boolean castOk = castArsSpell(player, item, entry, attemptId, hand, hint);
+            if (castOk) {
+                AdvancementUtil.grant(player, "first_cross_cast");
+            }
+            return castOk;
         }
-        if (castOk) {
-            AdvancementUtil.grant(player, "first_cross_cast");
+        if (CrossSpellType.IRONS_SPELLBOOKS.name().equals(entry.typeName())) {
+            // Iron's cross-casts grant first_cross_cast in IronsCastLifecycle.startEffect
+            // once a cast (instant, charged, or channelled) actually reaches its effect.
+            return castIronsSpell(player, item, entry, attemptId);
         }
-        return castOk;
+        return false;
     }
 
     /** Capture the final native cost after upstream modifiers, then apply the cross-cast premium once. */
@@ -491,10 +493,11 @@ public class CrossCastingHandler {
             // String castingEquipmentSlot): the boolean starts the native cooldown on completion; it
             // is not a mana switch (Iron's charges by CastSource).
             boolean ok = spell.attemptInitiateCast(stack, level, player.level(), player, source, true, "");
-            if (!ok) {
+            if (!ok || (player instanceof ServerPlayer sp && com.otectus.arsnspells.casting.IronsCastLifecycle.aborted(sp))) {
                 CrossCastContext.clear(player);
+                return false;
             }
-            return ok;
+            return true;
         } catch (Throwable t) {
             LOGGER.warn("Iron's cross-cast failed for {}: {}", entry.spellId(), t.toString());
             CrossCastContext.clear(player);

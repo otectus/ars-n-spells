@@ -159,6 +159,7 @@ neoForge {
             systemProperty 'ans.gametest.expected.alshanex_familiars', project.hasProperty('withAlshanexFamiliars').toString()
             systemProperty 'ans.gametest.expected.darkdoppelganger', project.hasProperty('withDarkDoppelganger').toString()
             systemProperty 'ans.gametest.expected.hazennstuff', project.hasProperty('withHazenNStuff').toString()
+            systemProperty 'ans.gametest.expected.legendary_spellbooks', project.hasProperty('withLegendarySpellbooks').toString()
             // -PglyphCatalogDump=<file>: write the loaded Iron's spell inventory, the input of
             // tools/generate_iron_glyph_catalog.py, which regenerates the shipped glyph catalog.
             systemProperty 'ans.glyphCatalogDump', (project.findProperty('glyphCatalogDump') ?: '').toString()
@@ -303,6 +304,10 @@ dependencies {
     if (project.hasProperty('withDarkDoppelganger')) {
         runtimeOnly "curse.maven:dark-doppelganger-1110803:9676803"
         runtimeOnly "curse.maven:azurelib-817423:9880523"
+    }
+    if (project.hasProperty('withLegendarySpellbooks')) {
+        runtimeOnly "curse.maven:legendary-spellbooks-1478875:10053502"
+        runtimeOnly "curse.maven:legendary-monsters-944035:9301784"
     }
     if (project.hasProperty('withChronomancy')) {
         runtimeOnly "curse.maven:irons-spells-n-spellbooks-chronomancy-1726665:10069265"

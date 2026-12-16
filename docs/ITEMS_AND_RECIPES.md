@@ -77,7 +77,9 @@ All ritual tablets are crafted at Ars Nouveau's **Enchanting Apparatus** (`ars_n
 | **Mana Well** (`ars_n_spells:mana_well`) | **Yes** | `ars_nouveau:blank_parchment` | `ars_nouveau:source_gem_block`, `irons_spellbooks:arcane_essence`, `minecraft:water_bucket`, Archwood Log (`#forge:logs/archwood` / `#c:logs/archwood`) | `2,000` |
 
 > [!TIP]
-> All five tablets also appear under the **Ars 'n' Spells** category inside Ars Nouveau's **Worn Notebook** in-game.
+> In-game documentation inside Ars Nouveau's **Worn Notebook**:
+> - **1.20.1 Forge:** Includes `7` Patchouli entries (`binding`, `glyph_press`, `imported_glyphs`, `loom`, `rules`, `transcription`, `unbind`) under the **Ars 'n' Spells** category covering all five tablets, the workstations, and imported glyphs.
+> - **1.21.1 NeoForge:** Registers **Glyph Press** and **Blank Glyph Plate** under **Crafting** (`3.4.7`, updated in `3.4.8` to note Source Gems and Archwood Planks alongside `#c:gems/source` and `#c:planks/archwood`), plus auto-generated glyph documentation pages for imported Iron's glyphs alongside the `7` Patchouli **Ars 'n' Spells** category entries.
 
 ---
 
@@ -103,4 +105,4 @@ Ars 'n' Spells includes **4 progression advancements** (`advancements/` on 1.20.
 | `ars_n_spells:craft_spell_loom` | **Warp and Weft** | Task | Obtain a `Spell Loom` (`ars_n_spells:spell_loom`) in your inventory |
 | `ars_n_spells:transcribe_spell` | **Written in Starlight** | Task | Use the Spell Loom to inscribe an Ars spell onto a Blank Scroll or blank Iron's scroll |
 | `ars_n_spells:bind_spell` | **A Foreign Chapter** | Goal | Bind an inscribed scroll into an Iron's spellbook (Inscription Table, Spellbook Binding ritual, or command) |
-| `ars_n_spells:first_cross_cast` | **Two Schools, One Voice** | Challenge | Cast an Ars Nouveau spell through Iron's Spellbooks (inscribed scroll or bound spellbook) |
+| `ars_n_spells:first_cross_cast` | **Two Schools, One Voice** | Challenge | Cast a spell across mods (an Ars Nouveau spell through Iron's Spellbooks, or an Iron's spell from an inscribed Ars 'n' Spells item) |

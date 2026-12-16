@@ -31,7 +31,7 @@ public final class IronsCastPayments {
     private static Outcome exempt(Plan plan) { return new Outcome(true, true, plan.carrier != CarrierPolicy.NATIVE_ONLY, "exempt", null); }
     private static final Map<MagicData, Plan> PLANS = Collections.synchronizedMap(new WeakHashMap<>());
     private record Plan(String spellId, CostRules rules, CarrierPolicy carrier, CostQuote quote,
-                        double arsMax, double ironsMax, boolean charge) {}
+                        double arsMax, double ironsMax, boolean charge, TransactionSnapshot.Reason quoteFailure) {}
 
     private static Plan quote(Player player, AbstractSpell spell, int level, CastSource source, MagicData data) {
         var context = CrossCastContext.peek(player);
@@ -41,10 +41,16 @@ public final class IronsCastPayments {
         int cost = spell.getManaCost(level);
         double arsMax = BridgeManager.getNativeArsBridge().transactionMax(player);
         double ironsMax = BridgeManager.getNativeIronsBridge().transactionMax(player);
-        CostQuote mana = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, cost),
-            rules, carrier, arsMax, ironsMax);
+        CostQuote mana = null;
+        TransactionSnapshot.Reason quoteFailure = null;
+        try {
+            mana = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, cost),
+                rules, carrier, arsMax, ironsMax);
+        } catch (IllegalArgumentException invalid) {
+            quoteFailure = TransactionSnapshot.Reason.CEILING_INCONSISTENT;
+        }
         return new Plan(spell.getSpellId(), rules, carrier, mana, arsMax, ironsMax,
-            shouldCharge(player, spell, source, data));
+            shouldCharge(player, spell, source, data), quoteFailure);
     }
 
     public static boolean shouldCharge(Player player, AbstractSpell spell, CastSource source, MagicData data) {
@@ -63,7 +69,8 @@ public final class IronsCastPayments {
     }
 
     private static boolean affordable(Player player, Plan plan) {
-        return !plan.charge || BridgeManager.canAffordQuote(player, plan.quote);
+        if (!plan.charge) return true;
+        return plan.quoteFailure == null && plan.quote != null && BridgeManager.canAffordQuote(player, plan.quote);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -114,12 +121,20 @@ public final class IronsCastPayments {
             stateNativeCost(event, null);
             return exempt(plan);
         }
+        if (plan.quoteFailure != null || plan.quote == null) {
+            return Outcome.refused(UUID.randomUUID(),
+                plan.quoteFailure != null ? plan.quoteFailure : TransactionSnapshot.Reason.CEILING_INCONSISTENT);
+        }
         CostQuote finalQuote = plan.quote;
         if (event.getManaCost() != spell.getManaCost(level)) {
             // Upstream cost-event adjustments are the final pricing boundary. Mode and
             // configured conversion remain the initiation snapshot, never live-onCast values.
-            finalQuote = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, Math.max(0, event.getManaCost())),
-                plan.rules, plan.carrier, plan.arsMax, plan.ironsMax);
+            try {
+                finalQuote = StandardQuotePolicy.INSTANCE.quote(new ResourceAmount(ResourceUnit.IRONS_MANA, Math.max(0, event.getManaCost())),
+                    plan.rules, plan.carrier, plan.arsMax, plan.ironsMax);
+            } catch (IllegalArgumentException invalid) {
+                return Outcome.refused(UUID.randomUUID(), TransactionSnapshot.Reason.CEILING_INCONSISTENT);
+            }
         }
         IronsCastLifecycle.Frame frame = IronsCastLifecycle.current();
         if (frame != null) frame.quote = finalQuote;

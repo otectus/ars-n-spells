@@ -410,7 +410,8 @@ public class ArsNSpellsCommands {
             return 0;
         }
 
-        net.minecraft.world.item.ItemStack source = player.getMainHandItem();
+        net.minecraft.world.item.ItemStack source =
+            com.otectus.arsnspells.compat.curios.CuriosAccess.mainHandOrEquippedArsSpellBook(player);
         java.util.Optional<com.hollingsworth.arsnouveau.api.spell.Spell> spell =
             com.otectus.arsnspells.spell.ArsSpellExportUtil.extractArsSpell(source);
         if (spell.isEmpty()) {

@@ -13,14 +13,14 @@ The **Spell Loom** is crafted unconditionally (even without Iron's Spellbooks in
 | Slot | Role | Automation Side | Rules |
 | --- | --- | --- | --- |
 | **Slot `0` (Top-Left)** | **Source** (Ars Spell Book, Spell Parchment, or Focus) | **Top** (`UP`) | Holds the Ars spell you want to read (`Inscribe` / `Convert`). Unused during `Apply`. |
-| **Slot `1` (Bottom-Left)** | **Target** (Blank Scroll, Iron's Scroll, or Carrier Item) | **Horizontal sides** (`NORTH`, `SOUTH`, `EAST`, `WEST`) | Accepts `Blank Scroll`, uninscribed `Iron's Scroll`, generic blank/inscribed items, or an already-inscribed `Ars Scroll` (for `Apply`). |
-| **Slot `2` (Right)** | **Output** | **Bottom** (`DOWN`) | Holds the finished `Ars Scroll` or inscribed target. Unsided pipe connections access both inputs and the output. |
+| **Slot `1` (Bottom-Left)** | **Target** (Blank Scroll or Iron's Scroll) | **Horizontal sides** (`NORTH`, `SOUTH`, `EAST`, `WEST`) | Accepts `Blank Scroll` (`ars_n_spells:blank_scroll`) or `Iron's Scroll` (`irons_spellbooks:scroll` — blank, filled native for `Convert`, or an intact ANS carrier scroll for `Apply` / `Convert`). Arbitrary generic items are inscribed through the **Spell Transcription** ritual instead. Future schemas, undecodable containers, and mixed native+ANS scrolls are refused without mutation. |
+| **Slot `2` (Right)** | **Output** | **Bottom** (`DOWN`) | Holds the finished `Ars Scroll`. Unsided pipe connections access both inputs and the output. |
 
 ### Actions: `Inscribe`, `Convert`, and `Apply`
 
-- **Inscribe:** Reads the active spell from the **Source** slot and weaves it onto a **Blank Scroll**, blank **Iron's Scroll**, or blank target item into the Output slot. Consumes the blank target item (your Ars Spell Book / Parchment source stays intact unless configured/ritual-consumed; Loom preserves your Spell Book!).
-- **Convert:** Overwrites an already-filled **Iron's Spellbooks Scroll** in the Target slot with the selected Ars Nouveau spell.
-- **Apply:** Updates the mechanical school, custom name, icon, or background on an already-inscribed **Carrier Scroll** sitting in the Target slot — **no Source item or new resources consumed**.
+- **Inscribe:** Reads the active spell from the **Source** slot and weaves it onto an uninscribed **Blank Scroll** or blank **Iron's Scroll** into the Output slot. Reusable sources (**Ars Spell Book**, **Caster Tome / Focus**) stay intact (`0` consumed), while consumable **Spell Parchment** sources consume `1` parchment per inscribed scroll.
+- **Convert:** Explicitly overwrites an already-filled supported **Iron's Spellbooks Scroll** in the Target slot with a newly built carrier scroll for the selected Ars Nouveau spell. Schema, container readability, and blacklisted glyphs are validated before consuming or replacing anything.
+- **Apply:** Updates **only the mechanical spell school** (`applySchoolChange`) on an already-inscribed intact **Carrier Scroll** sitting in the Target slot — leaving the spell, custom name, icon, background, native container, and stack size untouched, and consuming nothing. Custom name, icon, and background choices apply when running `Inscribe` or `Convert`.
 
 > [!NOTE]
 > Glyphs tagged in `#ars_n_spells:cross_cast_blacklist` (such as Ars Zero's phase-control glyphs: `temporal_context_form`, `anchor_effect`, `select_effect`, `sustain_effect`, `discard_effect`) cannot be exported through the Spell Loom or Spell Transcription because they require an Ars Spell Staff context to run.
@@ -57,14 +57,15 @@ Once you have an inscribed **Ars Scroll** (`ars_n_spells:transcribed_ars_scroll`
 ### Proxy Slots, Caps & Cooldowns
 
 - **8-Slot Proxy Pool (`ars_cross_1` – `ars_cross_8`):** Each Iron's spellbook can hold up to **8** distinct cross-bound Ars spells alongside native Iron's spells. Servers can enforce a lower cap via `max_ars_cross_spells_per_irons_spellbook` (default `-1` = unlimited up to `8`) or disable binding via `allow_ars_spells_in_irons_spellbooks = false`.
-- **Automatic Deduplication:** Binding an Ars spell with the same glyph sequence and school into the same book won't consume a second proxy slot.
+- **Preserving `UniqueSpellBook` & Uninitialized Books (`3.4.8`):** When binding onto an uninitialized preset book (such as a `UniqueSpellBook` or fresh tiered Iron's `SpellBook`), Ars 'n' Spells initializes its preset container (`IPresetSpellContainer.initializeSpellContainer`) before calling `ISpellContainer.getOrCreate`, keeping innate preset spells and true slot capacity intact instead of collapsing to a generic 1-slot container.
+- **Automatic Deduplication & Duplicate Safety:** Binding an Ars spell with the same glyph sequence and school into the same book won't consume a second proxy slot. If a legacy or edited book contains a duplicate proxy ID on the same slot, Iron's Inscription Table extraction (`IronsTableExtraction.preview`) refuses safely with `message.ars_n_spells.extract.duplicate` without modifying the book and directs you to **Spell Uninscription**.
 - **Cooldowns:** Casting a bound Ars spell starts Iron's native cooldown (`inscribed_ars_default_cooldown_ticks`, default `40` ticks = `2 seconds` on fresh configs) on that proxy slot (`ars_cross_N`). Cooldown reduction gear reduces this timer, and the cooldown ring displays directly on Iron's Spell Wheel. Books sharing the same proxy slot share that slot's cooldown.
 
 ---
 
 ## Cross-Casting on Generic Items & Uninscription
 
-Besides scrolls and Iron's spellbooks, you can bind spells onto arbitrary compatible items (wands, swords, utility items) using the **Spell Transcription (`ars_n_spells:spell_transcription`)** ritual or Spell Loom:
+To inscribe spells onto arbitrary compatible items (wands, swords, utility items) instead of scrolls, use the **Spell Transcription (`ars_n_spells:spell_transcription`)** ritual (the Spell Loom accepts scrolls only). Transcription stages changes on a working copy and verifies the written payload before publishing the result or consuming the source, refusing future/unsupported schemas and undecodable containers without mutating any stack.
 
 ### Using Inscribed Items
 
@@ -77,9 +78,14 @@ Besides scrolls and Iron's spellbooks, you can bind spells onto arbitrary compat
 
 Drop a single inscribed item (with **no** blank items or spell sources within 3 blocks) near a Ritual Brazier holding **Spell Uninscription (`ars_n_spells:spell_uninscription`)** and ignite it:
 
-- Strips all Ars 'n' Spells cross-cast payloads (`arsnspells:cross_spells`) and cleans up any `ars_cross_*` Iron's proxy slots.
+- **Hardened Atomic Cleanup (`3.4.8` / `3.5.0`):** Routed through `IronsBookBindingUtil.removeAllArsEntries`, Uninscription operates on a working copy with **zero partial edits** — stripping all Ars 'n' Spells cross-cast payloads (`arsnspells:cross_spells` / `ars_n_spells:cross_spells`) and every matching `ars_cross_*` Iron's proxy slot (including duplicate or orphaned ANS proxy entries) and only the capacity explicitly tracked as added by ANS (`ANS_ADDED_CAPACITY`), so post-bind Arcane Anvil capacity upgrades survive unbinding. Changes commit only when every verification check succeeds.
 - **Safe:** Keeps native Iron's spells, custom item names, and enchantments intact, and works even if Iron's Spellbooks has been uninstalled.
-- *(Note: If an item was inscribed with a newer format version than your installed mod build supports, Uninscription refuses safely rather than risking data corruption.)*
+- **Lang-Keyed Safety Refusals:** Rather than silently stripping native spells or corrupting unknown formats, the ritual refuses cleanly without modifying any item when encountering:
+  - `error.no_inscribed_only_sources` — dropped native spell container(s) carrying no ANS cross-cast inscription
+  - `error.no_inscribed_only_blanks` — dropped blank target item(s) carrying no ANS inscription
+  - `error.future_format` — an item inscribed by a newer ANS schema version than your installed build supports
+  - `error.unreadable_data` — corrupt or undecodable ANS cross-spell payload data
+  - `error.locked_proxy` — a locked `ars_cross_*` wheel slot that cannot be removed (`!canRemove()`)
 
 ---
 

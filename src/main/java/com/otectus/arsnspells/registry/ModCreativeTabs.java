@@ -9,15 +9,18 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The mod's own creative tab. Until 3.2.0 Ars 'n' Spells shipped no tab and its items were
@@ -121,17 +124,47 @@ public final class ModCreativeTabs {
         if (!ARS_NOUVEAU.equals(event.getTabKey().location().getNamespace())) {
             return;
         }
-        // Collected before removal: getParentEntries() is an unmodifiable view over the live
-        // backing set, so removing during iteration would still be a concurrent modification.
-        List<ItemStack> ours = new ArrayList<>();
+        // Collected before removal: getParentEntries()/getSearchEntries() are unmodifiable views
+        // over the backing sets, so removing during iteration would fail.
+        // 3.4.0/3.4.8: imported Iron's glyphs are real Ars glyphs and stay in Ars's glyph tab and
+        // search while Iron's is installed (matching Forge); without Iron's they are dormant and
+        // hidden from both parent display and creative Search. Reserved levels above Iron's default
+        // maximum that are dormant are also hidden from both display and Search.
+        boolean keepImportedGlyphs = com.otectus.arsnspells.compat.IronsCompat.isLoaded();
+        List<ItemStack> parentOnly = new ArrayList<>();
+        Set<ItemStack> parentAndSearch = ItemStackLinkedSet.createTypeAndComponentsSet();
         for (ItemStack stack : event.getParentEntries()) {
-            if (isOurs(stack)) {
-                ours.add(stack);
-            }
+            classifyArsNouveauTabEntry(stack, keepImportedGlyphs, parentOnly, parentAndSearch);
         }
-        for (ItemStack stack : ours) {
-            // PARENT_TAB_ONLY: drop it from Ars's visible tab, leave the search index alone.
+        for (ItemStack stack : event.getSearchEntries()) {
+            classifyArsNouveauTabEntry(stack, keepImportedGlyphs, null, parentAndSearch);
+        }
+        for (ItemStack stack : parentOnly) {
+            // PARENT_TAB_ONLY: drop non-glyph ANS items from Ars's visible tab, keep search via MAIN.
             event.remove(stack, CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
+        }
+        for (ItemStack stack : parentAndSearch) {
+            event.remove(stack, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+        }
+    }
+
+    private static void classifyArsNouveauTabEntry(ItemStack stack, boolean keepImportedGlyphs,
+                                                   @Nullable List<ItemStack> parentOnly,
+                                                   Set<ItemStack> parentAndSearch) {
+        if (!isOurs(stack)) {
+            return;
+        }
+        if (stack.getItem() instanceof com.otectus.arsnspells.glyph.ImportedGlyphItem glyph) {
+            boolean hide = !keepImportedGlyphs
+                || (glyph.effect().entry().reserved(glyph.effect().key().baseLevel())
+                    && !glyph.effect().behavior().available());
+            if (hide) {
+                parentAndSearch.add(stack);
+            }
+            return;
+        }
+        if (parentOnly != null) {
+            parentOnly.add(stack);
         }
     }
 

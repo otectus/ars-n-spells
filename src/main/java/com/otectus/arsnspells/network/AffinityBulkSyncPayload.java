@@ -28,31 +28,31 @@ import java.util.Map;
  * <p>{@link AffinitySyncPayload} stays for single-school deltas, which is what the cast and
  * decay handlers actually produce.
  */
-public record AffinityBulkSyncPayload(Map<String, Integer> levels) implements CustomPacketPayload {
+public record AffinityBulkSyncPayload(int snapshotId, int partIndex, int totalParts, Map<String, Integer> levels)
+        implements CustomPacketPayload {
 
-    /**
-     * Wire cap for the school id. A full id is {@code namespace:path} and comfortably under
-     * this; an unbounded string read defaults to {@code Short.MAX_VALUE}, i.e. 32 KB allocated
-     * per string on demand.
-     */
-    private static final int MAX_ID_LENGTH = 128;
+    /** Wire cap for the school id, aligned with Loom and Forge affinity sync limits. */
+    public static final int MAX_ID_LENGTH = AffinitySnapshotAssembler.MAX_ID_LENGTH;
 
     /** Affinity is defined on [0,100]; anything else is malformed or hostile. */
-    private static final int MAX_LEVEL = 100;
+    private static final int MAX_LEVEL = AffinitySnapshotAssembler.MAX_LEVEL;
 
-    /**
-     * Wire cap on the number of tracked schools. Iron's ships nine and this mod adds three;
-     * the slack is for addon schools, which is the whole reason the map is keyed by id. It is
-     * still a bound, which an unbounded map codec is not.
-     */
-    private static final int MAX_SCHOOLS = 256;
+    /** Maximum entries carried per snapshot chunk. */
+    private static final int MAX_SCHOOLS = AffinitySnapshotAssembler.CHUNK_SIZE;
+
+    public AffinityBulkSyncPayload(Map<String, Integer> levels) {
+        this(0, 0, 1, levels);
+    }
 
     /** Sanitize at construction so nothing downstream has to trust the wire (ANS-MED-016). */
     public AffinityBulkSyncPayload {
+        totalParts = Math.max(1, Math.min(AffinitySnapshotAssembler.MAX_PARTS, totalParts));
+        partIndex = Math.max(0, Math.min(totalParts - 1, partIndex));
         Map<String, Integer> clean = new LinkedHashMap<>();
         if (levels != null) {
             levels.forEach((key, level) -> {
-                if (key == null || key.isEmpty() || level == null || clean.size() >= MAX_SCHOOLS) {
+                if (key == null || key.isEmpty() || key.length() > MAX_ID_LENGTH
+                        || level == null || clean.size() >= MAX_SCHOOLS) {
                     return;
                 }
                 clean.put(key, Math.max(0, Math.min(MAX_LEVEL, level)));
@@ -61,16 +61,29 @@ public record AffinityBulkSyncPayload(Map<String, Integer> levels) implements Cu
         levels = Map.copyOf(clean);
     }
 
+    public static java.util.List<AffinityBulkSyncPayload> snapshot(int snapshotId, Map<String, Integer> levels) {
+        java.util.List<AffinitySnapshotAssembler.Part> parts = AffinitySnapshotAssembler.split(snapshotId, levels);
+        java.util.List<AffinityBulkSyncPayload> out = new java.util.ArrayList<>(parts.size());
+        for (AffinitySnapshotAssembler.Part part : parts) {
+            out.add(new AffinityBulkSyncPayload(part.snapshotId(), part.partIndex(), part.totalParts(), part.entries()));
+        }
+        return java.util.List.copyOf(out);
+    }
+
     public static final Type<AffinityBulkSyncPayload> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath(ArsNSpells.MODID, "affinity_bulk_sync"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, AffinityBulkSyncPayload> STREAM_CODEC =
         StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AffinityBulkSyncPayload::snapshotId,
+            ByteBufCodecs.VAR_INT, AffinityBulkSyncPayload::partIndex,
+            ByteBufCodecs.VAR_INT, AffinityBulkSyncPayload::totalParts,
             ByteBufCodecs.map(
                 size -> new LinkedHashMap<>(Math.min(size, MAX_SCHOOLS)),
                 ByteBufCodecs.stringUtf8(MAX_ID_LENGTH),
                 ByteBufCodecs.VAR_INT,
-                MAX_SCHOOLS),                       AffinityBulkSyncPayload::levels,
+                MAX_SCHOOLS),
+            AffinityBulkSyncPayload::levels,
             AffinityBulkSyncPayload::new
         );
 
@@ -82,14 +95,27 @@ public record AffinityBulkSyncPayload(Map<String, Integer> levels) implements Cu
     }
 
     @OnlyIn(Dist.CLIENT)
+    public static void resetClientAssembler() {
+        ClientHandler.reset();
+    }
+
+    @OnlyIn(Dist.CLIENT)
     private static final class ClientHandler {
+        private static final AffinitySnapshotAssembler ASSEMBLER = new AffinitySnapshotAssembler();
+
+        static void reset() {
+            ASSEMBLER.reset();
+        }
+
         static void apply(AffinityBulkSyncPayload p, IPayloadContext ctx) {
             net.minecraft.world.entity.player.Player player = ctx.player();
             if (player == null) {
                 return;
             }
-            AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());
-            data.replaceLevels(p.levels());
+            ASSEMBLER.accept(p.snapshotId(), p.partIndex(), p.totalParts(), p.levels()).ifPresent(complete -> {
+                AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());
+                data.replaceLevels(complete);
+            });
         }
     }
 }

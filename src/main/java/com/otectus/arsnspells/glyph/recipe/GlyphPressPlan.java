@@ -72,7 +72,13 @@ public final class GlyphPressPlan {
      */
     public record Inputs(ScrollReading scroll, boolean plate, int catalystCount, Predicate<String> catalystInTag,
                          @Nullable ResourceLocation outputItem, int outputCount, int outputMax,
-                         @Nullable Boolean learned, int sourceCapacity) {
+                         @Nullable Boolean learned, int sourceCapacity, boolean outputCompatible) {
+        public Inputs(ScrollReading scroll, boolean plate, int catalystCount, Predicate<String> catalystInTag,
+                      @Nullable ResourceLocation outputItem, int outputCount, int outputMax,
+                      @Nullable Boolean learned, int sourceCapacity) {
+            this(scroll, plate, catalystCount, catalystInTag, outputItem, outputCount, outputMax,
+                learned, sourceCapacity, true);
+        }
     }
 
     /** The outcome, with the conversion's terms whenever the scroll named a catalogued spell level. */
@@ -129,7 +135,8 @@ public final class GlyphPressPlan {
             return new Plan(Reason.NEEDS_CATALYST, key, entry, behavior);
         }
         if (behavior.pressSource() > in.sourceCapacity()) return new Plan(Reason.SOURCE_OVER_CAPACITY, key, entry, behavior);
-        if (in.outputItem() != null && (!in.outputItem().equals(key.itemId()) || in.outputCount() >= in.outputMax())) {
+        if (in.outputItem() != null
+                && (!in.outputCompatible() || !in.outputItem().equals(key.itemId()) || in.outputCount() >= in.outputMax())) {
             return new Plan(Reason.OUTPUT_FULL, key, entry, behavior);
         }
         return new Plan(Reason.OK, key, entry, behavior);

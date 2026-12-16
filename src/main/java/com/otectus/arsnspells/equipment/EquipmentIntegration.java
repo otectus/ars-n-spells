@@ -85,18 +85,16 @@ public final class EquipmentIntegration {
             clearAll(player);
             return;
         }
-        if (!AnsConfig.respectArmorBonuses.get() && !mode.isHybrid()) {
+        if (!AnsConfig.respectArmorBonuses.get() && !mode.isHybrid() && !mode.isArsPrimary()) {
             clearAll(player);
             return;
         }
         if (mode.isArsPrimary() || mode.isHybrid()) {
             syncIronsMaxToArs(player, arsRealMaxMana(player));
-            if (mode.isHybrid()) {
-                if (AnsConfig.respectArmorBonuses.get()) {
-                    applyArsRegenBonusToIrons(player, AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get());
-                } else {
-                    clearArsRegenBonusFromIrons(player);
-                }
+            if (mode.isHybrid() && AnsConfig.respectArmorBonuses.get()) {
+                applyArsRegenBonusToIrons(player, AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get());
+            } else {
+                clearArsRegenBonusFromIrons(player);
             }
         } else if (mode.isIssPrimary()) {
             applyArsBonusesToIrons(player, AnsConfig.CONVERSION_RATE_ARS_TO_IRON.get());

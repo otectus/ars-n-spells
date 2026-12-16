@@ -1,0 +1,17 @@
+{
+ "adapters": "adapters.json",
+ "description": "Imported glyphs for Legendary Spellbooks (legendary_spellbooks) v0.4.0: 29 supported, 0 dormant, 1 restricted.",
+ "envelope": 10,
+ "inventory": "inventory.json",
+ "mod_id": "ans_catalog_legendary_spellbooks",
+ "mod_version": "3.4.9",
+ "name": "legendary_spellbooks",
+ "namespaces": [
+  "legendary_spellbooks"
+ ],
+ "strict": true,
+ "verified_mod_versions": [
+  "0.4.0"
+ ],
+ "when_mod_loaded": "legendary_spellbooks"
+}

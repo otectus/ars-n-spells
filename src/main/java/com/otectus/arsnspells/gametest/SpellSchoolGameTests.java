@@ -709,6 +709,7 @@ public final class SpellSchoolGameTests {
     @GameTest(template = "platform", timeoutTicks = 200, batch = "ans_school_ritual")
     public static void ironsLoaded_schoolChoice_ritualBindKeepsTheSchool(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
+        RitualLifecycleGameTests.clearNearbyItems(helper, new BlockPos(2, 1, 2));
         RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 1.3, 1.5), carrier(helper, heal(), ICE));
         ItemEntity book = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 1.3, 3.5), IronsTableDriver.freshBook());
         RitualBrazierTile tile = RitualLifecycleGameTests.lightAnsBrazier(helper, new BlockPos(2, 1, 2),

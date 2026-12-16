@@ -1,0 +1,1231 @@
+{
+ "_comment": "Extracted from live NeoForge 1.21.1 GameTest glyph-inventory dump for Legendary Spellbooks (legendary_spellbooks 0.4.0), trimmed to legendary_spellbooks.",
+ "mod_id": "irons_spellbooks",
+ "mod_version": "1.21.1-3.16.3",
+ "spells": [
+  {
+   "spell": "legendary_spellbooks:ambush_thorns",
+   "name": "Ambush Thorns",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 10,
+   "native_min_level": 1,
+   "native_max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    65,
+    70,
+    75,
+    80,
+    85,
+    90,
+    95,
+    100,
+    105,
+    110
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/ambush_thorns.png"
+  },
+  {
+   "spell": "legendary_spellbooks:annihilation_arrow",
+   "name": "Annihilation Arrow",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 8,
+   "native_min_level": 1,
+   "native_max_level": 8,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    80,
+    90,
+    100,
+    110,
+    120,
+    130,
+    140,
+    150
+   ],
+   "cast_time": [
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "cooldown_ticks": 200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/annihilation_arrow.png"
+  },
+  {
+   "spell": "legendary_spellbooks:annihilation_beam",
+   "name": "Annihilation Beam",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "native_min_level": 1,
+   "native_max_level": 3,
+   "rarity": [
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    200,
+    250,
+    300
+   ],
+   "cast_time": [
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 900,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/annihilation_beam.png"
+  },
+  {
+   "spell": "legendary_spellbooks:annihilation_bomb",
+   "name": "Annihilation Bomb",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "native_min_level": 1,
+   "native_max_level": 6,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    125,
+    140,
+    155,
+    170,
+    185,
+    200
+   ],
+   "cast_time": [
+    27,
+    27,
+    27,
+    27,
+    27,
+    27
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/annihilation_bomb.png"
+  },
+  {
+   "spell": "legendary_spellbooks:annihilation_geyser",
+   "name": "Annihilation Geyser",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 1,
+   "native_min_level": 1,
+   "native_max_level": 1,
+   "rarity": [
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    500
+   ],
+   "cast_time": [
+    120
+   ],
+   "cooldown_ticks": 1200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/annihilation_geyser.png"
+  },
+  {
+   "spell": "legendary_spellbooks:annihilation_resonance",
+   "name": "Annihilation Resonance",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "native_min_level": 1,
+   "native_max_level": 6,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    120,
+    140,
+    160,
+    180,
+    200,
+    220
+   ],
+   "cast_time": [
+    35,
+    35,
+    35,
+    35,
+    35,
+    35
+   ],
+   "cooldown_ticks": 3600,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/annihilation_resonance.png"
+  },
+  {
+   "spell": "legendary_spellbooks:annihilation_shockwave",
+   "name": "Annihilation Shockwave",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "native_min_level": 1,
+   "native_max_level": 6,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    120,
+    130,
+    140,
+    150,
+    160,
+    170
+   ],
+   "cast_time": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
+   ],
+   "cooldown_ticks": 320,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/annihilation_shockwave.png"
+  },
+  {
+   "spell": "legendary_spellbooks:cloud_rail",
+   "name": "Cloud Rail",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 10,
+   "native_min_level": 1,
+   "native_max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    65
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 120,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/cloud_rail.png"
+  },
+  {
+   "spell": "legendary_spellbooks:cloud_ring",
+   "name": "Cloud Ring",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "native_min_level": 1,
+   "native_max_level": 5,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    60,
+    70,
+    80,
+    90,
+    100
+   ],
+   "cast_time": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 300,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/cloud_ring.png"
+  },
+  {
+   "spell": "legendary_spellbooks:collapsed_kingdoms_legion",
+   "name": "Collapsed Kingdom's Legion",
+   "school": "irons_spellbooks:evocation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "native_min_level": 1,
+   "native_max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    180,
+    220,
+    260
+   ],
+   "cast_time": [
+    45,
+    45,
+    45
+   ],
+   "cooldown_ticks": 2400,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/collapsed_kingdoms_legion.png"
+  },
+  {
+   "spell": "legendary_spellbooks:cumulo_charge",
+   "name": "Cumulo Charge",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "native_min_level": 1,
+   "native_max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    200,
+    250,
+    300
+   ],
+   "cast_time": [
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 300,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/cumulo_charge.png"
+  },
+  {
+   "spell": "legendary_spellbooks:energy_beam",
+   "name": "Energy Beam",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "native_min_level": 1,
+   "native_max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    400,
+    450,
+    500
+   ],
+   "cast_time": [
+    45,
+    45,
+    45
+   ],
+   "cooldown_ticks": 900,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/energy_beam.png"
+  },
+  {
+   "spell": "legendary_spellbooks:flame_eater",
+   "name": "Flame Eater",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 6,
+   "native_min_level": 1,
+   "native_max_level": 6,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    120,
+    140,
+    160,
+    180,
+    200
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 200,
+   "recast_count_at_max": 7,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/flame_eater.png"
+  },
+  {
+   "spell": "legendary_spellbooks:flame_sector",
+   "name": "Flame Sector",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "native_min_level": 1,
+   "native_max_level": 4,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    80,
+    100,
+    120,
+    140
+   ],
+   "cast_time": [
+    18,
+    18,
+    18,
+    18
+   ],
+   "cooldown_ticks": 300,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/flame_sector.png"
+  },
+  {
+   "spell": "legendary_spellbooks:flameborn_drift",
+   "name": "Flameborn Drift",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 7,
+   "native_min_level": 1,
+   "native_max_level": 7,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    120,
+    130,
+    140,
+    150,
+    160,
+    170,
+    180
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 160,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/flameborn_drift.png"
+  },
+  {
+   "spell": "legendary_spellbooks:fossilized_fury",
+   "name": "Fossilized Fury",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 6,
+   "native_min_level": 1,
+   "native_max_level": 6,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    135,
+    170,
+    205,
+    240,
+    275
+   ],
+   "cast_time": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+   ],
+   "cooldown_ticks": 3600,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/fossilized_fury.png"
+  },
+  {
+   "spell": "legendary_spellbooks:glacier_eruption",
+   "name": "Glacier Eruption",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "INSTANT",
+   "min_level": 1,
+   "max_level": 7,
+   "native_min_level": 1,
+   "native_max_level": 7,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60
+   ],
+   "cast_time": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "cooldown_ticks": 120,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/glacier_eruption.png"
+  },
+  {
+   "spell": "legendary_spellbooks:glacier_ringburst",
+   "name": "Glacier Ringburst",
+   "school": "irons_spellbooks:ice",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "native_min_level": 1,
+   "native_max_level": 4,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    100,
+    110,
+    120,
+    130
+   ],
+   "cast_time": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "cooldown_ticks": 240,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/glacier_ringburst.png"
+  },
+  {
+   "spell": "legendary_spellbooks:hematite_trishula",
+   "name": "Hematite Trishula",
+   "school": "irons_spellbooks:blood",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "native_min_level": 1,
+   "native_max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    200,
+    250,
+    300
+   ],
+   "cast_time": [
+    60,
+    60,
+    60
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/hematite_trishula.png"
+  },
+  {
+   "spell": "legendary_spellbooks:nimbus_array",
+   "name": "Nimbus Array",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 7,
+   "native_min_level": 1,
+   "native_max_level": 7,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    80,
+    90,
+    100,
+    110,
+    120,
+    130,
+    140
+   ],
+   "cast_time": [
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18
+   ],
+   "cooldown_ticks": 200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/nimbus_array.png"
+  },
+  {
+   "spell": "legendary_spellbooks:overgrown_shockwave",
+   "name": "Overgrown Shockwave",
+   "school": "irons_spellbooks:nature",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "native_min_level": 1,
+   "native_max_level": 4,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    150,
+    165,
+    180,
+    195
+   ],
+   "cast_time": [
+    18,
+    18,
+    18,
+    18
+   ],
+   "cooldown_ticks": 600,
+   "recast_count_at_max": 4,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/overgrown_shockwave.png"
+  },
+  {
+   "spell": "legendary_spellbooks:possessed_soul_blade",
+   "name": "Possessed Soul Blade",
+   "school": "irons_spellbooks:evocation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 4,
+   "native_min_level": 1,
+   "native_max_level": 4,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    125,
+    150,
+    175,
+    200
+   ],
+   "cast_time": [
+    35,
+    35,
+    35,
+    35
+   ],
+   "cooldown_ticks": 400,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/possessed_soul_blade.png"
+  },
+  {
+   "spell": "legendary_spellbooks:possessed_wing",
+   "name": "Possessed Wings",
+   "school": "irons_spellbooks:blood",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 2,
+   "native_min_level": 1,
+   "native_max_level": 2,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    250,
+    275
+   ],
+   "cast_time": [
+    20,
+    20
+   ],
+   "cooldown_ticks": 4800,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/possessed_wing.png"
+  },
+  {
+   "spell": "legendary_spellbooks:quad_tornado",
+   "name": "Quad Tornado",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "native_min_level": 1,
+   "native_max_level": 5,
+   "rarity": [
+    "EPIC",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    120,
+    130,
+    140,
+    150,
+    160
+   ],
+   "cast_time": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "cooldown_ticks": 240,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/quad_tornado.png"
+  },
+  {
+   "spell": "legendary_spellbooks:release_riftwalker_predator",
+   "name": "Release Riftwalker Predator",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 3,
+   "native_min_level": 1,
+   "native_max_level": 3,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    700,
+    750,
+    800
+   ],
+   "cast_time": [
+    100,
+    100,
+    100
+   ],
+   "cooldown_ticks": 10000,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/release_riftwalker_predator.png"
+  },
+  {
+   "spell": "legendary_spellbooks:sentinel_saturation",
+   "name": "Sentinel Saturation",
+   "school": "irons_spellbooks:fire",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 2,
+   "native_min_level": 1,
+   "native_max_level": 2,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    400,
+    500
+   ],
+   "cast_time": [
+    60,
+    60
+   ],
+   "cooldown_ticks": 1200,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/sentinel_saturation.png"
+  },
+  {
+   "spell": "legendary_spellbooks:summon_flameborn_knights",
+   "name": "Summon Flameborn Knights",
+   "school": "legendary_spellbooks:annihilation",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "native_min_level": 1,
+   "native_max_level": 5,
+   "rarity": [
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    250,
+    300,
+    350,
+    400,
+    450
+   ],
+   "cast_time": [
+    60,
+    60,
+    60,
+    60,
+    60
+   ],
+   "cooldown_ticks": 4800,
+   "recast_count_at_max": 2,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/summon_flameborn_knights.png"
+  },
+  {
+   "spell": "legendary_spellbooks:thunder_fanburst",
+   "name": "Thunder Fanburst",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 10,
+   "native_min_level": 1,
+   "native_max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    55,
+    60,
+    65,
+    70,
+    75,
+    80,
+    85,
+    90,
+    95,
+    100
+   ],
+   "cast_time": [
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18,
+    18
+   ],
+   "cooldown_ticks": 160,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/thunder_fanburst.png"
+  },
+  {
+   "spell": "legendary_spellbooks:tornado",
+   "name": "Tornado",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 10,
+   "native_min_level": 1,
+   "native_max_level": 10,
+   "rarity": [
+    "COMMON",
+    "COMMON",
+    "COMMON",
+    "UNCOMMON",
+    "UNCOMMON",
+    "RARE",
+    "RARE",
+    "EPIC",
+    "EPIC",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    60,
+    65,
+    70,
+    75,
+    80,
+    85,
+    90,
+    95,
+    100,
+    105
+   ],
+   "cast_time": [
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25,
+    25
+   ],
+   "cooldown_ticks": 120,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": true,
+   "allow_looting": true,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/tornado.png"
+  },
+  {
+   "spell": "legendary_spellbooks:triple_nimbus_array",
+   "name": "Triple Nimbus Array",
+   "school": "irons_spellbooks:lightning",
+   "cast_type": "LONG",
+   "min_level": 1,
+   "max_level": 5,
+   "native_min_level": 1,
+   "native_max_level": 5,
+   "rarity": [
+    "RARE",
+    "RARE",
+    "EPIC",
+    "LEGENDARY",
+    "LEGENDARY"
+   ],
+   "mana_cost": [
+    140,
+    160,
+    180,
+    200,
+    220
+   ],
+   "cast_time": [
+    18,
+    18,
+    18,
+    18,
+    18
+   ],
+   "cooldown_ticks": 300,
+   "recast_count_at_max": 0,
+   "requires_learning": false,
+   "enabled": true,
+   "allow_crafting": false,
+   "allow_looting": false,
+   "none": false,
+   "ans_proxy": false,
+   "icon": "legendary_spellbooks:textures/gui/spell_icons/triple_nimbus_array.png"
+  }
+ ]
+}

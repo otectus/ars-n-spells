@@ -5,7 +5,11 @@ import com.otectus.arsnspells.contract.InscriptionPlanner;
 import com.otectus.arsnspells.inscription.InscriptionOutcome;
 import com.otectus.arsnspells.inscription.StackInscriptionView;
 import com.otectus.arsnspells.spell.CrossCastingHandler;
+import com.otectus.arsnspells.spell.CrossModSpell;
+import com.otectus.arsnspells.spell.CrossModSpellComponents;
+import com.otectus.arsnspells.spell.CrossModSpellList;
 import com.otectus.arsnspells.spell.CrossSpellType;
+import com.otectus.arsnspells.spell.IronsBookBindingUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -93,6 +97,28 @@ public class SpellTranscriptionRitual extends AnsRitual {
         ItemStack sourceStack = sourceEntity.getItem();
         ItemStack targetStack = targetEntity.getItem();
 
+        if (CrossModSpellComponents.hasUnsupportedFormat(targetStack)) {
+            error(LANG_PREFIX + "error.unsupported_target",
+                targetStack.getHoverName().getString());
+            return;
+        }
+        if (CrossModSpellComponents.has(targetStack)) {
+            error(LANG_PREFIX + "error.refused.not_blank",
+                targetStack.getHoverName().getString());
+            return;
+        }
+        if (IronsBookBindingUtil.isIronsSpellBook(targetStack)
+            || IronsBookBindingUtil.isIronsScroll(targetStack)) {
+            error(LANG_PREFIX + "error.unsupported_target",
+                targetStack.getHoverName().getString());
+            return;
+        }
+        if (CrossModSpellComponents.hasUnsupportedFormat(sourceStack)) {
+            error(LANG_PREFIX + "error.source_parse_failed",
+                sourceStack.getHoverName().getString());
+            return;
+        }
+
         // Defensive pass for decision 5: classification routes filled Ars items
         // into sources, so this only fires if an item has partial Ars NBT at
         // root that the source parser didn't recognize as filled but would
@@ -112,6 +138,12 @@ public class SpellTranscriptionRitual extends AnsRitual {
             return;
         }
         if (source.type == CrossSpellType.ARS_NOUVEAU) {
+            net.minecraft.nbt.CompoundTag serializedSource = CrossCastingHandler.encodeArsSpell(source.arsSpell);
+            if (!com.otectus.arsnspells.util.ArsSpellIntegrity.isIntact(serializedSource)) {
+                error(LANG_PREFIX + "error.source_parse_failed",
+                    sourceStack.getHoverName().getString());
+                return;
+            }
             // Caster-bound addon glyphs (ModTags.CROSS_CAST_BLACKLIST) would inscribe fine and
             // then do nothing - or not what the player built - when cast without their caster.
             java.util.List<String> blacklisted =
@@ -145,42 +177,67 @@ public class SpellTranscriptionRitual extends AnsRitual {
             return;
         }
 
-        // Validation complete -- mutation begins here.
+        // Validation complete -- stage on a copy and verify readback before touching world entities.
         ItemStack inscribed = targetStack.copyWithCount(outcome.transformedTargets());
-        switch (source.type) {
-            case ARS_NOUVEAU:
-                CrossCastingHandler.addCrossModSpell(inscribed, source.arsSpell);
-                break;
-            case IRONS_SPELLBOOKS:
-                CrossCastingHandler.addCrossModSpell(inscribed, source.spellId,
-                    source.spellLevel, CrossSpellType.IRONS_SPELLBOOKS);
-                break;
+        boolean wrote = switch (source.type) {
+            case ARS_NOUVEAU -> CrossCastingHandler.addCrossModSpell(inscribed, source.arsSpell);
+            case IRONS_SPELLBOOKS -> CrossCastingHandler.addCrossModSpell(inscribed, source.spellId,
+                source.spellLevel, CrossSpellType.IRONS_SPELLBOOKS);
+        };
+        if (!wrote || !verifyTranscribedOutput(inscribed, source)) {
+            error(LANG_PREFIX + "error.write_failed", targetStack.getHoverName().getString());
+            return;
         }
         // Split the untouched remainder back into the world instead of transforming it.
         if (outcome.targetRemainder() > 0) {
             // EntityJoinLevelEvent may refuse a new entity. Never remove the paid target or
             // source until its output has actually entered the world.
             if (!dropBeside(level, targetEntity, inscribed)) {
-                error(LANG_PREFIX + "error.refused.unknown");
+                error(LANG_PREFIX + "error.refused.unknown", targetStack.getHoverName().getString());
                 return;
             }
             targetEntity.setItem(targetStack.copyWithCount(outcome.targetRemainder()));
         } else {
-            targetEntity.setItem(inscribed);
+            targetEntity.setItem(inscribed.copy());
         }
         // A reusable book or focus is read, not eaten: the plan says zero units for one, and
         // InscriptionPlan refuses to be constructed saying otherwise.
         if (outcome.consumedFromSource() > 0) {
-            sourceStack.shrink(outcome.consumedFromSource());
-            if (sourceStack.isEmpty()) {
+            ItemStack remainingSource = sourceStack.copy();
+            remainingSource.shrink(outcome.consumedFromSource());
+            if (remainingSource.isEmpty()) {
                 sourceEntity.discard();
             } else {
-                sourceEntity.setItem(sourceStack);
+                sourceEntity.setItem(remainingSource);
             }
         }
 
         playInscribeEffects(level, pos);
         success(LANG_PREFIX + "success", sourceLabel(source));
+    }
+
+    private static boolean verifyTranscribedOutput(ItemStack inscribed, InscriptionSource source) {
+        if (inscribed == null || inscribed.isEmpty()
+            || CrossModSpellComponents.hasUnsupportedFormat(inscribed)
+            || !CrossModSpellComponents.has(inscribed)) {
+            return false;
+        }
+        CrossModSpellList list = CrossModSpellComponents.get(inscribed);
+        if (list.isEmpty()) {
+            return false;
+        }
+        CrossModSpell written = list.spells().get(list.size() - 1);
+        if (!source.type.name().equals(written.typeName())) {
+            return false;
+        }
+        return switch (source.type) {
+            case ARS_NOUVEAU -> written.arsSpellTag()
+                .filter(IronsBookBindingUtil::isCastableArsPayload)
+                .isPresent();
+            case IRONS_SPELLBOOKS -> source.spellId != null
+                && source.spellId.equals(written.spellId())
+                && written.level() == source.spellLevel;
+        };
     }
 
     /**

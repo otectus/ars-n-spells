@@ -89,7 +89,8 @@ class PacketHandlerDirectionGuardsTest {
     void protocolVersionIsDeclared() throws IOException {
         // A payload set change without a protocol bump lets a mismatched client connect and
         // then desync; the version is what makes negotiation refuse it up front.
-        assertTrue(source().contains("PROTOCOL_VERSION"),
-            "PacketHandler must declare a protocol version for channel negotiation");
+        String src = source();
+        assertTrue(src.contains("PROTOCOL_VERSION = \"15\""),
+            "PacketHandler must bump PROTOCOL_VERSION to 15 when 3.5.0 payload/sync contracts change");
     }
 }

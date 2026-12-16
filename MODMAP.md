@@ -25,10 +25,10 @@ com.otectus.arsnspells                               1 file
 com.otectus.arsnspells.affinity                      4 files
 com.otectus.arsnspells.augmentation                  2 files
 com.otectus.arsnspells.block                         6 files
-com.otectus.arsnspells.bridge                        15 files
-com.otectus.arsnspells.casting                       14 files
+com.otectus.arsnspells.bridge                        16 files
+com.otectus.arsnspells.casting                       15 files
 com.otectus.arsnspells.client                        13 files
-com.otectus.arsnspells.client.glyph                  16 files
+com.otectus.arsnspells.client.glyph                  17 files
 com.otectus.arsnspells.client.icons                  5 files
 com.otectus.arsnspells.client.screen                 13 files
 com.otectus.arsnspells.combat                        4 files
@@ -44,7 +44,7 @@ com.otectus.arsnspells.cooldown                      4 files
 com.otectus.arsnspells.data                          7 files
 com.otectus.arsnspells.equipment                     3 files
 com.otectus.arsnspells.events                        17 files
-com.otectus.arsnspells.gametest                      74 files
+com.otectus.arsnspells.gametest                      78 files
 com.otectus.arsnspells.glyph                         13 files
 com.otectus.arsnspells.glyph.behavior                7 files
 com.otectus.arsnspells.glyph.catalog                 8 files
@@ -58,7 +58,7 @@ com.otectus.arsnspells.mixin                         1 file
 com.otectus.arsnspells.mixin.ars                     11 files
 com.otectus.arsnspells.mixin.gametest                1 file
 com.otectus.arsnspells.mixin.irons                   18 files
-com.otectus.arsnspells.network                       22 files
+com.otectus.arsnspells.network                       23 files
 com.otectus.arsnspells.progression                   2 files
 com.otectus.arsnspells.registry                      8 files
 com.otectus.arsnspells.rituals                       12 files
@@ -68,7 +68,7 @@ com.otectus.arsnspells.spell.target                  3 files
 com.otectus.arsnspells.util                          17 files
 ```
 
-## Registered content (19 entries)
+## Registered content (20 entries)
 
 ### Blocks (2)
 
@@ -112,10 +112,11 @@ com.otectus.arsnspells.util                          17 files
 |---|---|---|---|
 | `blank_scroll` | `BLANK_SCROLL` | `MapCodec<? extends IGlobalLootModifier>, ...` | src/main/java/com/otectus/arsnspells/registry/ModLootModifiersRegistry.java |
 
-### Data components (4)
+### Data components (5)
 
 | id | field | type | declared in |
 |---|---|---|---|
+| `ans_added_capacity` | `ANS_ADDED_CAPACITY` | `DataComponentType<?>, DataComponentType<I...` | src/main/java/com/otectus/arsnspells/spell/ModDataComponents.java |
 | `cross_spells` | `CROSS_SPELLS` | `DataComponentType<?>, DataComponentType<C...` | src/main/java/com/otectus/arsnspells/spell/ModDataComponents.java |
 | `export_mode` | `EXPORT_MODE` | `DataComponentType<?>, DataComponentType<S...` | src/main/java/com/otectus/arsnspells/spell/ModDataComponents.java |
 | `native_base_capacity` | `NATIVE_BASE_CAPACITY` | `DataComponentType<?>, DataComponentType<I...` | src/main/java/com/otectus/arsnspells/spell/ModDataComponents.java |
@@ -156,9 +157,14 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
 
 
+
+
+
+
+
 ## Current focus
 
-3.4.5 NeoForge 1.21.1 parity release (matching Forge 1.20.1 `3.4.5`): hardens `/ans glyph inventory export` and `IronsSpellInventory`, adds dedicated NeoForge integration across nine Iron's Spellbooks addons (`ChronomancyCompat`, `DiscerningEldritchCompat`, `MixinClipContextGlyph`, plus `Wind's Spellbooks`, `Cataclysm: Spellbooks`, `darkermagic`, `Magic From The East`, `GTBC's Geomancy Plus`, `Alshanex's Familiars v5.1`, and `Dark Doppelganger`), and merges all optional addon catalogs + opt-in `irons_envelope_15` directly into the single main jar (`ars_n_spells/bundled_catalogs/` + `config/ars_n_spells/bundled_catalogs.json`, zero companion `ans_catalog_*.jar` mods needed). `update.json` names `3.4.5` for both `1.20.1` and `1.21.1` (protocol `13`, unchanged). Config reference: `docs/CONFIGURATION.md`.
+3.5.0 NeoForge 1.21.1 release (dated `2026-12-16`, matching Forge 1.20.1 `3.5.0`, network protocol `15`; Forge protocol `13`): adds full **Ars Curio Spellbook** (`ars_curio_spellbook`) integration (`CuriosAccess` slot discovery & empty-main-hand fallback, `CurioEditorSupport` + `MixinGuiSpellBookGlyphBrowser` Glyph Library support in `CurioSpellBookScreen` and Curios-backed `GuiSpellBook`, `IronsSpellBarVisibility` radial spell-bar hiding, `CompatibilityScreen` & `/ans` commands, and GameTests), plus Loom/Transcription (`A1`), atomic Uninscription (`A2` / `#14`), payment ledger & recovery (`A3–A6`), `GlyphPressMenu` (`B1–B3`), `StandardQuotePolicy` / native settlement / throttled denial (`C1–C3` / `#7`), affinity chunking / reload safety (`C4`), hardened `verify_gametest_log.py` (`D2`), and full loader parity (`D1`, `D3`). `update.json` promotes `3.5.0` on both lines. Config reference: `docs/CONFIGURATION.md`.
 
 ## Roadmap
 

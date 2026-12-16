@@ -89,7 +89,7 @@ class BundledCatalogsTest {
             null,
             "irons_envelope_15",
             null);
-        assertEquals(11, bundled.size(), "expected all 11 NeoForge bundled catalogs");
+        assertEquals(12, bundled.size(), "expected all 12 NeoForge bundled catalogs");
         all.addAll(bundled);
 
         ImportedGlyphCatalog assembled = ImportedGlyphCatalog.assemble(all, ImportedGlyphCatalog.ledger());
@@ -101,6 +101,9 @@ class BundledCatalogsTest {
         assertNotNull(assembled.entry(ResourceLocation.fromNamespaceAndPath("chronomancy", "temporal_stasis_beam")));
         assertNotNull(assembled.entry(ResourceLocation.fromNamespaceAndPath("discerning_the_eldritch", "silence")));
         assertEquals(10, assembled.entry(ResourceLocation.fromNamespaceAndPath("hazennstuff", "syringe_barrage")).registeredMax());
+        assertEquals(10, assembled.entry(ResourceLocation.fromNamespaceAndPath("legendary_spellbooks", "annihilation_arrow")).registeredMax());
+        assertNull(assembled.entry(ResourceLocation.fromNamespaceAndPath("legendary_spellbooks", "annihilation_geyser")));
+        assertNotNull(assembled.restricted(ResourceLocation.fromNamespaceAndPath("legendary_spellbooks", "annihilation_geyser")));
         assertNotNull(assembled.restricted(ResourceLocation.fromNamespaceAndPath("alshanex_familiars", "switcheroo")));
     }
 }

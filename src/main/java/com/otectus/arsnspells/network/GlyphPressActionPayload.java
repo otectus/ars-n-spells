@@ -15,10 +15,6 @@ public record GlyphPressActionPayload(int action, LoomRequestContext context) im
         (buffer, value) -> { buffer.writeVarInt(value.action); value.context.write(buffer); },
         buffer -> new GlyphPressActionPayload(buffer.readVarInt(), LoomRequestContext.read(buffer)));
 
-    public GlyphPressActionPayload {
-        if (action != ACTION_CANCEL) action = ACTION_INSCRIBE;
-    }
-
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;

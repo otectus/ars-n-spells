@@ -117,7 +117,6 @@ public class ArsNSpells {
         // @SubscribeEvent methods, so we only register classes that
         // actually have at least one.
         NeoForge.EVENT_BUS.register(new CooldownHandler());
-        NeoForge.EVENT_BUS.register(new AffinityHandler());
         NeoForge.EVENT_BUS.register(new AffinityDecayHandler());
         NeoForge.EVENT_BUS.register(new AffinitySyncOnLoginHandler());
         NeoForge.EVENT_BUS.register(ArsNSpellsCommands.class);

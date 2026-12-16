@@ -3,9 +3,12 @@ package com.otectus.arsnspells.casting;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.otectus.arsnspells.contract.AttemptLedger;
+import com.otectus.arsnspells.contract.CompatibilityStatus;
+import com.otectus.arsnspells.contract.PaymentOpenFailurePolicy;
 import com.otectus.arsnspells.contract.ResourceAccess;
 import com.otectus.arsnspells.contract.ResourceAmount;
 import com.otectus.arsnspells.contract.ResourceUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,6 +23,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PaymentRecoveryJournalTest {
     @TempDir Path temp;
+
+    @AfterEach
+    void resetRecoveryState() {
+        PaymentRecovery.resetForTest();
+        CastLedger.providerInstalledOverrideForTest = null;
+    }
 
     @Test
     void replacementRefusalPreservesMeasuredCreditAcrossRestarts() throws IOException {
@@ -112,6 +121,106 @@ class PaymentRecoveryJournalTest {
 
         assertTrue(CastLedger.blocksPayment(ledger, player, () -> access));
         assertEquals(List.of(debt), ledger.openFor(player).get(0).remainingRefunds());
+    }
+
+    @Test
+    void a6_paginationPlayerFilterLiveAlternativeAndRollbackAcrossServerTransitions() throws IOException {
+        Path worldDir = temp.resolve("world");
+        Path journal = worldDir.resolve("data/ars_n_spells-payment-recovery.json");
+        PaymentRecovery.initJournal(journal, null);
+
+        UUID playerA = UUID.fromString("10000000-0000-0000-0000-000000000001");
+        UUID playerB = UUID.fromString("20000000-0000-0000-0000-000000000002");
+        CastLedger.providerInstalledOverrideForTest = unit -> unit == ResourceUnit.ARS_MANA;
+
+        // Seed 35 quarantined entries (25 for playerA, 10 for playerB) plus native & alternative legs (>32 rows total).
+        for (int i = 0; i < 35; i++) {
+            UUID id = new UUID(0L, i + 1L);
+            UUID who = i < 25 ? playerA : playerB;
+            CastLedger.ledger().restore(id, who, List.of(), Set.of(ResourceUnit.ARS_MANA));
+        }
+
+        UUID retryableNativeId = UUID.fromString("aaaaaaaa-0000-0000-0000-000000000001");
+        CastLedger.ledger().restore(retryableNativeId, playerA, List.of(new ResourceAmount(ResourceUnit.ARS_MANA, 12)), Set.of());
+
+        UUID removedIronsId = UUID.fromString("bbbbbbbb-0000-0000-0000-000000000001");
+        CastLedger.ledger().restore(removedIronsId, playerA, List.of(new ResourceAmount(ResourceUnit.IRONS_MANA, 15)), Set.of());
+
+        UUID mixedId = UUID.fromString("cccccccc-0000-0000-0000-000000000001");
+        CastLedger.ledger().restore(mixedId, playerB, List.of(
+            new ResourceAmount(ResourceUnit.ARS_MANA, 8),
+            new ResourceAmount(ResourceUnit.IRONS_MANA, 5)), Set.of(ResourceUnit.IRONS_MANA));
+
+        // Live unresolved alternative leg with unavailable provider credit.
+        UUID altId = UUID.fromString("dddddddd-0000-0000-0000-000000000001");
+        double[] lpBal = {100};
+        ResourceAccess unavailableAlt = new ResourceAccess() {
+            @Override public boolean canCredit(UUID id, ResourceUnit unit) { return false; }
+            @Override public double current(UUID id, ResourceUnit unit) { return lpBal[0]; }
+            @Override public double max(UUID id, ResourceUnit unit) { return 100; }
+            @Override public double debit(UUID id, ResourceUnit unit, double amount) { lpBal[0] -= amount; return amount; }
+            @Override public double credit(UUID id, ResourceUnit unit, double amount) { return 0; }
+        };
+        assertTrue(AlternativePayment.reserve(altId, playerB, ResourceUnit.LP, 10, unavailableAlt,
+            CompatibilityStatus.verified("lp"), PaymentOpenFailurePolicy.REFUSE).allowsCast());
+        assertEquals(0.0d, AlternativePayment.release(altId, unavailableAlt));
+
+        PaymentRecovery.StatusPage page1 = PaymentRecovery.statusReport(null, null, 1);
+        PaymentRecovery.StatusPage page2 = PaymentRecovery.statusReport(null, null, 2);
+        assertEquals(39, page1.totalCount());
+        assertEquals(2, page1.totalPages());
+        assertEquals(32, page1.items().size());
+        assertEquals(7, page2.items().size(), "entries 33-39 must be accessible via pagination");
+
+        PaymentRecovery.StatusPage filteredB = PaymentRecovery.statusReport(null, playerB, 1);
+        assertEquals(12, filteredB.totalCount());
+        assertTrue(filteredB.items().stream().anyMatch(item -> item.attemptId().equals(altId)
+            && "alternative".equals(item.source()) && "PROVIDER_UNAVAILABLE".equals(item.reason())));
+
+        // Healthy retryable known debt (ARS_MANA) must NOT be erased blindly.
+        assertFalse(PaymentRecovery.acknowledgeInternal("op", null, retryableNativeId).success());
+
+        // Removed Iron's known debt, live unavailable alternative leg, and mixed leg's unknown part CAN be reconciled.
+        assertTrue(PaymentRecovery.acknowledgeInternal("op", null, removedIronsId).success());
+        assertTrue(PaymentRecovery.acknowledgeInternal("op", null, altId).success());
+        assertNull(AlternativePayment.peek(altId));
+
+        assertTrue(PaymentRecovery.acknowledgeInternal("op", null, mixedId).success());
+        var survivingMixed = CastLedger.ledger().openFor(playerB).stream()
+            .filter(a -> a.attemptId().equals(mixedId)).findFirst().orElseThrow();
+        assertTrue(survivingMixed.unknownUnits().isEmpty());
+        assertEquals(List.of(new ResourceAmount(ResourceUnit.ARS_MANA, 8)), survivingMixed.remainingRefunds());
+
+        // Write failure during acknowledge rolls back the removal across all stores.
+        UUID rollbackId = new UUID(0L, 1L);
+        Path altSlot = journal.resolveSibling("ars_n_spells-payment-recovery.json.alternate");
+        Path emergencySlot = worldDir.resolve("ars_n_spells-payment-recovery.json.emergency");
+        Files.deleteIfExists(journal);
+        Files.deleteIfExists(altSlot);
+        Files.createDirectory(journal);
+        Files.createDirectory(altSlot);
+        Files.createDirectory(emergencySlot);
+        assertFalse(PaymentRecovery.acknowledgeInternal("op", null, rollbackId).success());
+        assertTrue(CastLedger.ledger().openFor(playerA).stream().anyMatch(a -> a.attemptId().equals(rollbackId)),
+            "failed acknowledge checkpoint must roll back the open attempt");
+        Files.deleteIfExists(journal);
+        Files.deleteIfExists(altSlot);
+        Files.deleteIfExists(emergencySlot);
+
+        // Damaged slot heal + server-to-server isolation:
+        assertTrue(PaymentRecovery.acknowledgeInternal("op", null, rollbackId).success());
+        Files.writeString(altSlot, "{\"version\":2}");
+        assertTrue(PaymentRecoveryJournal.load(journal).damagedSlot());
+        PaymentRecovery.initJournal(journal, null);
+        assertFalse(PaymentRecoveryJournal.load(journal).damagedSlot(), "damaged slot must be repaired on restart checkpoint");
+        PaymentRecovery.resetForTest();
+        assertTrue(PaymentRecovery.collectObligations(null).isEmpty(), "server stop must isolate state from next server");
+
+        Path badDir = temp.resolve("bad-world/data/ars_n_spells-payment-recovery.json");
+        Files.createDirectories(badDir.getParent());
+        Files.writeString(badDir, "{\"version\":99,\"obligations\":[]}");
+        PaymentRecovery.initJournal(badDir, null);
+        assertFalse(PaymentRecovery.available());
     }
 
     private static JsonArray obligation(double amount, boolean uncertain) {
