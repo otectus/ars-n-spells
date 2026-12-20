@@ -18,6 +18,8 @@ The **Spell Loom** is crafted unconditionally (even without Iron's Spellbooks in
 
 ### Actions: `Inscribe`, `Convert`, and `Apply`
 
+![Spell Loom GUI displaying spell name field, source and catalyst slots, Inscribe button, and Convert button](/screenshots/docs/ars-n-spells/spell-loom-inscribe-screen.webp "Spell Loom interface for naming, schooling, and inscribing Ars Nouveau spells.")
+
 - **Inscribe:** Reads the active spell from the **Source** slot and weaves it onto an uninscribed **Blank Scroll** or blank **Iron's Scroll** into the Output slot. Reusable sources (**Ars Spell Book**, **Caster Tome / Focus**) stay intact (`0` consumed), while consumable **Spell Parchment** sources consume `1` parchment per inscribed scroll.
 - **Convert:** Explicitly overwrites an already-filled supported **Iron's Spellbooks Scroll** in the Target slot with a newly built carrier scroll for the selected Ars Nouveau spell. Schema, container readability, and blacklisted glyphs are validated before consuming or replacing anything.
 - **Apply:** Updates **only the mechanical spell school** (`applySchoolChange`) on an already-inscribed intact **Carrier Scroll** sitting in the Target slot — leaving the spell, custom name, icon, background, native container, and stack size untouched, and consuming nothing. Custom name, icon, and background choices apply when running `Inscribe` or `Convert`.
@@ -29,6 +31,8 @@ The **Spell Loom** is crafted unconditionally (even without Iron's Spellbooks in
 
 The Loom's **School Picker** defaults to **Automatic**, resolving the school from your spell's glyphs and active datapacks. With `allow_spell_school_override = true` (default), you can override it to any supported Iron's school (`fire`, `ice`, `lightning`, `holy`, `ender`, `blood`, `evocation`, `nature`, `eldritch`, plus registered addon schools that declare a Spell Power attribute).
 
+![Spell Icon Library modal browsing 274 elemental glyphs across 7 pages with Fire frame preview](/screenshots/docs/ars-n-spells/spell-icon-library-picker.webp "Built-in icon library lets players assign custom frames and symbols to woven spells.")
+
 - **What changes:** Which Iron's Spell Power attribute scales the spell, which school receives Affinity & Progression credit, and whether school-matched curio discounts apply.
 - **What never changes:** The actual Ars glyph effects, visuals, and elemental damage types stay identical.
 - If a server disables `allow_spell_school_override = false`, custom choices stay stored safely on the item while casts fall back to **Automatic** until re-enabled.
@@ -36,6 +40,8 @@ The Loom's **School Picker** defaults to **Automatic**, resolving the school fro
 ### Customization & Local Presets
 
 Inside the Spell Loom UI you can style each scroll cleanly before output:
+
+![Spell Loom Details modal showing synchronized inventory preview and local cosmetic preset slots](/screenshots/docs/ars-n-spells/spell-loom-details-presets.webp "Local cosmetic presets save custom names and icons without altering server rules.")
 
 - **Name:** Custom spell name up to **40 characters**.
 - **Icons:** Browse and search **274** built-in spell icons.

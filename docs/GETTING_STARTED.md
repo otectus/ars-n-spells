@@ -14,8 +14,8 @@
 
 | Platform / Dependency | Side | Required? | Supported Versions & Notes |
 | --- | --- | --- | --- |
-| **Minecraft 1.20.1 + Forge** | Client & Server | Release target A | Built against Forge `47.4.10` (`[47,)`), Java 17, mod version `3.4.9`, network protocol `12` |
-| **Minecraft 1.21.1 + NeoForge** | Client & Server | Release target B | Separate NeoForge build (`21.1.248`, `[21.1.0,21.2)`), Java 21, mod version `3.4.9`, network protocol `14` |
+| **Minecraft 1.20.1 + Forge** | Client & Server | Release target A | Built against Forge `47.4.10` (`[47,)`), Java 17, mod version `3.5.0`, network protocol `13` |
+| **Minecraft 1.21.1 + NeoForge** | Client & Server | Release target B | Separate NeoForge build (`21.1.248`, `[21.1.0,21.2)`), Java 21, mod version `3.5.0`, network protocol `15` |
 | **Ars Nouveau** | Client & Server | **Mandatory** | Forge 1.20.1: `[4.12.7,4.13)` · NeoForge 1.21.1: `[5.13,6.0)` (includes GeckoLib & Curios runtime dependencies) |
 | **Iron's Spellbooks** | Client & Server | **Optional** (Core bridge) | Forge 1.20.1: `[1.20.1-3.15.0,1.20.1-4.0.0)` (tested on `3.15.0`, `3.16.2`, `3.16.3`, `3.16.4`) · NeoForge 1.21.1: `[1.21.1-3.15.0,1.21.1-4.0.0)` (tested on `3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, `3.16.4`). Without Iron's installed, the Spell Loom and cross-cast inscription onto items still work cleanly. |
 | **JEI / EMI** | Client (mostly) | Optional | JEI `15.49+` (1.20.1) / `19.44+` (1.21.1) shows custom Glyph Press conversion recipes |
@@ -50,6 +50,8 @@ Ars 'n' Spells registers **zero custom keybinds**, relying directly on vanilla c
 Follow either track below depending on which direction you want to explore first. You can also open the **Ars 'n' Spells** chapter inside Ars Nouveau's **Worn Notebook** in-game at any time.
 
 ### Track A: Weave Ars Nouveau Spells into Iron's Gear
+
+![Spell Loom workstation block placed outdoors on grass with amethyst corner posts and gold filigree](/screenshots/docs/ars-n-spells/spell-loom-workstation-world.webp "The Spell Loom block weaves Ars Nouveau spells onto Iron's scrolls and spellbooks.")
 
 1. **Craft a Spell Loom (`ars_n_spells:spell_loom`):** Combine `1 Gold Ingot`, `2 Lapis Lazuli`, `1 Book`, and `3 Obsidian` on a crafting table (see [Items, Recipes & Advancements](ITEMS_AND_RECIPES.md) for the exact grid).
 2. **Prepare a Blank Scroll:** Find a **Blank Scroll (`ars_n_spells:blank_scroll`)** in dungeon/stronghold/Iron's structure chests, craft one from `Blank Parchment` + `Source Gem`, or grab an uninscribed **Iron's Scroll** (`irons_spellbooks:scroll`).

@@ -20,6 +20,8 @@ Ars 'n' Spells uses standard Forge / NeoForge TOML configuration files plus two 
 
 ## Client Configuration (`ars_n_spells-client.toml`)
 
+![In-game Ars 'n' Spells configuration screen toggling Mana Unification, Resonance, Cooldowns, and Progression](/screenshots/docs/ars-n-spells/client-config-screen.webp "In-game config menu for toggling core cross-mod magic systems and compatibility.")
+
 | Section | Key | Default | Valid Values | Effect |
 | --- | --- | --- | --- | --- |
 | `[spellbook]` | `iron_glyph_display_mode` | `"grouped"` | `"grouped"`, `"flat"`, `"hidden"` | How imported (converted) Iron's glyphs appear in Ars Nouveau's spell book editors: `grouped` = kept out of the palette and browsed through the **Iron's glyphs** bookmark, one row per spell with a level chooser; `flat` = each available learned level in the ordinary palette; `hidden` = no imported palette entries, bookmark, library or Scribe's Table shortcuts. Saved spells, learned glyphs and casting are never changed. Does not affect the spells of a worn Iron's spellbook (see the next key). |
