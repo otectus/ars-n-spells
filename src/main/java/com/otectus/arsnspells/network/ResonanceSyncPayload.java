@@ -47,13 +47,16 @@ public record ResonanceSyncPayload(float resonance) implements CustomPacketPaylo
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
     public static void handleOnClient(ResonanceSyncPayload p, IPayloadContext ctx) {
-        ClientHandler.apply(p);
+        long capturedEpoch = com.otectus.arsnspells.client.ClientConnectionEpoch.current();
+        ctx.enqueueWork(() -> ClientHandler.apply(p, capturedEpoch));
     }
 
     @OnlyIn(Dist.CLIENT)
     private static final class ClientHandler {
-        static void apply(ResonanceSyncPayload p) {
-            com.otectus.arsnspells.augmentation.ResonanceManager.setClientResonance(p.resonance());
+        static void apply(ResonanceSyncPayload p, long capturedEpoch) {
+            if (com.otectus.arsnspells.client.ClientConnectionEpoch.isCurrent(capturedEpoch)) {
+                com.otectus.arsnspells.augmentation.ResonanceManager.setClientResonance(p.resonance());
+            }
         }
     }
 }

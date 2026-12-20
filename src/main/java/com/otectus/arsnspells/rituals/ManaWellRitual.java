@@ -24,11 +24,44 @@ public class ManaWellRitual extends AbstractRitual {
         AABB area = new AABB(this.getPos()).inflate(range);
         float regenRate = AnsConfig.MANA_WELL_REGEN_RATE.get().floatValue();
 
-        for (Player p : this.getWorld().players()) {
-            if (area.intersects(p.getBoundingBox())) {
-                BridgeManager.getBridge().addMana(p, regenRate);
-            }
+        applyWellRegen(
+            this.getWorld().players(),
+            area,
+            regenRate,
+            com.otectus.arsnspells.compat.ChronomancyCompat::isManaRegenFrozen,
+            (player, rate) -> BridgeManager.getBridge().addMana(player, rate)
+        );
+    }
+
+    /**
+     * ANS-17: periodic Mana Well regeneration participates in mana-regen stasis (Chronomancy
+     * freeze) while leaving unfrozen recipients and one-shot Mana Infusion unaffected.
+     */
+    static <P> void applyWellRegen(Iterable<? extends P> players,
+                                   java.util.function.Predicate<P> inRange,
+                                   float regenRate,
+                                   java.util.function.Predicate<P> isFrozen,
+                                   java.util.function.BiConsumer<P, Float> credit) {
+        if (players == null || !Float.isFinite(regenRate) || regenRate <= 0.0f) {
+            return;
         }
+        for (P player : players) {
+            if (player == null || !inRange.test(player)) {
+                continue;
+            }
+            if (isFrozen != null && isFrozen.test(player)) {
+                continue;
+            }
+            credit.accept(player, regenRate);
+        }
+    }
+
+    static void applyWellRegen(Iterable<? extends Player> players,
+                               AABB area,
+                               float regenRate,
+                               java.util.function.Predicate<Player> isFrozen,
+                               java.util.function.BiConsumer<Player, Float> credit) {
+        applyWellRegen(players, p -> area != null && area.intersects(p.getBoundingBox()), regenRate, isFrozen, credit);
     }
 
     @Override

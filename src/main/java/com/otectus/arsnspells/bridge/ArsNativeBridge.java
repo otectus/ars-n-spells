@@ -19,10 +19,23 @@ import net.minecraft.world.entity.player.Player;
  * the mixin's HEAD intercepts no-op so native ManaCap behavior wins.
  */
 public class ArsNativeBridge implements IManaBridge {
+    @Override public java.util.Optional<PoolReading> readCheckedPool(Player player) {
+        if (player == null) return java.util.Optional.empty();
+        try {
+            ManaCap cap = CapabilityRegistry.getMana(player);
+            if (cap == null) return java.util.Optional.empty();
+            PoolReading reading = new PoolReading(cap.getCurrentMana(), cap.getMaxMana());
+            return reading.isValid() ? java.util.Optional.of(reading) : java.util.Optional.empty();
+        } catch (RuntimeException | LinkageError failure) {
+            return java.util.Optional.empty();
+        }
+    }
     @Override public double transactionMana(Player player) {
+        if (player == null) throw new IllegalStateException("Ars mana unavailable");
         return java.util.Objects.requireNonNull(CapabilityRegistry.getMana(player), "Ars mana unavailable").getCurrentMana();
     }
     @Override public double transactionMax(Player player) {
+        if (player == null) throw new IllegalStateException("Ars mana unavailable");
         return java.util.Objects.requireNonNull(CapabilityRegistry.getMana(player), "Ars mana unavailable").getMaxMana();
     }
     @Override public boolean transactionDebit(Player player, double amount) {

@@ -58,42 +58,106 @@ public final class ModeChangeCleanup {
 
     /** removeAll, recompute, clamp, synchronize - for one player. */
     public static void reconcile(ServerPlayer player) {
-        clampAndSynchronize(player, rebuild(player));
-        NativeManaSync.send(player);
+        int removed = rebuildLocal(player);
+        if (clampAndSynchronize(player, removed)) {
+            NativeManaSync.send(player);
+        }
+        CapabilityResyncHandler.syncSnapshotsIfChanged(player, true);
+    }
+
+    /**
+     * Delayed login pass at tick-1 end (ANS-24): rebuilds local modifiers after vanilla equipment
+     * attributes settle, clamps and syncs native mana, and resends client snapshots ONLY if their
+     * values actually changed since the initial login snapshot.
+     */
+    public static void reconcileLoginDeferred(ServerPlayer player) {
+        int removed = rebuildLocal(player);
+        if (clampAndSynchronize(player, removed)) {
+            NativeManaSync.send(player);
+        }
+        CapabilityResyncHandler.syncSnapshotsIfChanged(player, false);
     }
 
     /**
      * removeAll and recompute, without the clamp: steps 1 and 2 only. A login runs this, and the
-     * full {@link #reconcile} at the player's first tick end, because vanilla applies equipment
-     * attribute modifiers in that tick; a maximum read at login lacks every gear contribution.
+     * deferred {@link #reconcileLoginDeferred} at the player's first tick end, because vanilla
+     * applies equipment attribute modifiers in that tick; a maximum read at login lacks every gear
+     * contribution. Sends initial snapshots once (including cooldowns) without duplicating packets
+     * already sent by dedicated login handlers (ANS-24).
      *
      * @return the number of stale ANS modifiers removed
      */
     public static int rebuild(ServerPlayer player) {
+        int removed = rebuildLocal(player);
+        CapabilityResyncHandler.syncSnapshotsIfChanged(player, false);
+        return removed;
+    }
+
+    private static int rebuildLocal(ServerPlayer player) {
         int removed = AnsFeatureCleanup.removeAll(player);
-        // Replays live equipment, progression and the client snapshots.
-        CapabilityResyncHandler.resync(player);
+        CapabilityResyncHandler.rebuildLocal(player);
         if (com.otectus.arsnspells.compat.IronsCompat.isLoaded()) {
             com.otectus.arsnspells.equipment.PotionContributions.reconcile(player);
         }
         return removed;
     }
 
-    private static void clampAndSynchronize(ServerPlayer player, int removedModifiers) {
+    private static boolean clampAndSynchronize(ServerPlayer player, int removedModifiers) {
         ResourceUnit unit = BridgeManager.getRoutingSnapshot().authoritativeUnit();
-        IManaBridge bridge = BridgeManager.getBridge();
-        float current = bridge.getMana(player);
-        float max = bridge.getMaxMana(player);
-        if (!Float.isFinite(current) || !Float.isFinite(max) || max <= 0.0f) {
-            return;
+        if (unit == null) {
+            return false;
         }
-        float clamped = Math.max(0.0f, Math.min(current, max));
-        if (Math.abs(clamped - current) >= CLAMP_LOG_THRESHOLD) {
+        IManaBridge bridge = BridgeManager.getBridge();
+        return clampChecked(bridge, player, unit, removedModifiers);
+    }
+
+    static boolean clampChecked(IManaBridge bridge, net.minecraft.world.entity.player.Player player,
+                                ResourceUnit unit, int removedModifiers) {
+        if (bridge == null || player == null || unit == null) {
+            return false;
+        }
+        return clampChecked(
+            () -> bridge.readCheckedPool(player),
+            clamped -> bridge.setMana(player, (float) clamped),
+            unit,
+            player.getName().getString(),
+            removedModifiers
+        );
+    }
+
+    /** Bootstrap-free core of ANS-11 checked mode-change clamping. */
+    public static boolean clampChecked(
+            java.util.function.Supplier<java.util.Optional<IManaBridge.PoolReading>> reader,
+            java.util.function.DoubleConsumer writer,
+            ResourceUnit unit,
+            String playerName,
+            int removedModifiers) {
+        if (reader == null || writer == null || unit == null) {
+            return false;
+        }
+        java.util.Optional<IManaBridge.PoolReading> opt;
+        try {
+            opt = reader.get();
+        } catch (RuntimeException | LinkageError failure) {
+            return false;
+        }
+        if (opt == null || opt.isEmpty() || !opt.get().isValid()) {
+            return false;
+        }
+        double current = opt.get().current();
+        double max = opt.get().max();
+        double clampedDouble = Math.max(0.0, Math.min(current, max));
+        float clamped = (float) clampedDouble;
+        if (!Float.isFinite(clamped)) {
+            return false;
+        }
+        if (Math.abs(clampedDouble - current) >= CLAMP_LOG_THRESHOLD) {
             LOGGER.info("Mode/config change clamped {}'s {} pool from {} to {} (new max {}, "
                     + "delta {}); {} stale ANS modifier(s) were removed first",
-                player.getName().getString(), unit, current, clamped, max, clamped - current,
+                playerName, unit, current, clamped, max, clampedDouble - current,
                 removedModifiers);
         }
-        bridge.setMana(player, clamped);
+        writer.accept(clamped);
+        return true;
     }
 }

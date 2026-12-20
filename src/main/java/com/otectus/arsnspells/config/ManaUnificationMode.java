@@ -78,16 +78,60 @@ public enum ManaUnificationMode {
         return description;
     }
     
+    private static final java.util.Set<String> WARNED_INVALID =
+        java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final int MAX_WARNED_DISTINCT = 64;
+
     /**
-     * Get mode from config string value
+     * Parse a configured or requested mode string using {@link java.util.Locale#ROOT},
+     * trimming whitespace and accepting canonical names plus recognized aliases, or {@code null}
+     * if unrecognized.
      */
-    public static ManaUnificationMode fromString(String value) {
+    public static ManaUnificationMode parseOrNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalized.isEmpty()) {
+            return null;
+        }
         for (ManaUnificationMode mode : values()) {
-            if (mode.configName.equalsIgnoreCase(value)) {
+            if (mode.configName.equals(normalized)) {
                 return mode;
             }
         }
-        return ISS_PRIMARY; // Default fallback
+        return switch (normalized) {
+            case "iss-primary", "issprimary" -> ISS_PRIMARY;
+            case "ars-primary", "arsprimary" -> ARS_PRIMARY;
+            case "dual", "dual_cost", "dual-cost" -> SEPARATE;
+            case "off", "none" -> DISABLED;
+            default -> null;
+        };
+    }
+
+    /** True when {@code value} is a recognized mode string or alias. */
+    public static boolean isValidConfigValue(Object value) {
+        return value instanceof String s && parseOrNull(s) != null;
+    }
+
+    /**
+     * Get mode from config string value. Logs each distinct invalid value once with the chosen
+     * {@link #ISS_PRIMARY} fallback.
+     */
+    public static ManaUnificationMode fromString(String value) {
+        ManaUnificationMode parsed = parseOrNull(value);
+        if (parsed != null) {
+            return parsed;
+        }
+        String key = value == null ? "<null>" : value;
+        if (WARNED_INVALID.size() < MAX_WARNED_DISTINCT && WARNED_INVALID.add(key)) {
+            String snippet = key.length() > 80 ? key.substring(0, 80) + "...(len=" + key.length() + ")" : key;
+            org.slf4j.LoggerFactory.getLogger(ManaUnificationMode.class).warn(
+                "Unknown mana_unification_mode '{}', falling back to {}. "
+                    + "Valid values: iss_primary, ars_primary, hybrid, separate, disabled.",
+                snippet, ISS_PRIMARY.configName);
+        }
+        return ISS_PRIMARY;
     }
     
     /**

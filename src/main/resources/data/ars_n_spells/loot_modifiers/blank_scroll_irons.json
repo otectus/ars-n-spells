@@ -18,6 +18,10 @@
         },
         {
           "condition": "neoforge:loot_table_id",
+          "loot_table_id": "irons_spellbooks:chests/catacombs/crypt_loot"
+        },
+        {
+          "condition": "neoforge:loot_table_id",
           "loot_table_id": "irons_spellbooks:chests/catacombs/dead_king_vault"
         },
         {

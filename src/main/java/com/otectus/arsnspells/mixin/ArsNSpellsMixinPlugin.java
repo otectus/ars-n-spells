@@ -1,44 +1,62 @@
 package com.otectus.arsnspells.mixin;
 
+import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
-import org.objectweb.asm.tree.ClassNode;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
- * Mixin config plugin to conditionally apply Iron's Spellbooks mixins
- * when the dependency is present on the classpath.
+ * Mixin config plugin to conditionally apply optional-dependency mixins while never suppressing
+ * required Ars Nouveau injections (ANS-30).
+ *
+ * <p>All early probes are strictly class-resource-only ({@code getResource("...class")}) so no
+ * target class is loaded before downstream mixin configs prepare.
  */
 public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
     /** Mirrors {@code CastProbe.PROPERTY}; a mixin plugin must not load mod classes. */
     static final String CAST_PROBE_PROPERTY = "ans.gametest.castProbe";
+
     private boolean ironsPresent;
-    /** Iron's 1.21.1-3.15.5+ has RaycastBuilder; 3.15.0..3.15.4 do not. */
+    private boolean ironsUtilsPresent = true;
+    private boolean ironsMagicManagerPresent = true;
+    private boolean ironsScrollPresent = true;
+    private boolean ironsInscriptionTablePresent = true;
+    private boolean ironsInscriptionResultSlotPresent = true;
+    private boolean ironsInscriptionScreenPresent = true;
+    private boolean ironsManaBarOverlayPresent = true;
+    private boolean ironsSpellWheelOverlayPresent = true;
+    private boolean ironsSpellBarOverlayPresent = true;
+    /** Iron's 1.21.1-3.15.5+ has RaycastBuilder; 3.15.0..3.15.4 use Utils.internalRaycastForEntity. */
     private boolean raycastBuilderPresent;
-    /** ArcaneAnvilRecipeMaker is only loaded when Iron's JEI integration and JEI are present. */
     private boolean ironsJeiAnvilPresent;
-    private boolean arsManaCapPresent;
-    private boolean arsSpellResolverPresent;
-    private boolean arsGlyphEditorPresent;
+    private boolean arsItemButtonPresent = true;
 
     @Override
     public void onLoad(String mixinPackage) {
-        ironsPresent = resourceExists("io/redspace/ironsspellbooks/api/spells/AbstractSpell.class")
-            && resourceExists("io/redspace/ironsspellbooks/api/magic/MagicData.class");
-        raycastBuilderPresent = resourceExists("io/redspace/ironsspellbooks/api/util/RaycastBuilder.class");
-        ironsJeiAnvilPresent = resourceExists("io/redspace/ironsspellbooks/jei/ArcaneAnvilRecipeMaker.class")
-            && resourceExists("mezz/jei/api/IModPlugin.class");
-        // Ars is a required dependency, but its version range is wide ([5.0.0,)),
-        // so a future restructure could remove these targets. Probe them too so the
-        // Ars-side mixins fail soft (skip) instead of crashing mod load on a class
-        // rename. (require=0 on each inject covers method drift; this covers class drift.)
-        arsManaCapPresent = resourceExists("com/hollingsworth/arsnouveau/common/capability/ManaCap.class")
-            && resourceExists("com/hollingsworth/arsnouveau/common/capability/ManaData.class");
-        arsSpellResolverPresent = resourceExists("com/hollingsworth/arsnouveau/api/spell/SpellResolver.class");
-        arsGlyphEditorPresent = resourceExists("com/hollingsworth/arsnouveau/client/gui/book/GuiSpellBook.class")
-            && resourceExists("com/hollingsworth/arsnouveau/client/gui/book/GlyphFormatter.class");
+        loadWithProbeForTesting(ArsNSpellsMixinPlugin::resourceExists);
+    }
+
+    /** Test seam allowing unit tests to verify every gate against simulated classpaths. */
+    public void loadWithProbeForTesting(Predicate<String> probe) {
+        ironsPresent = probe.test("io/redspace/ironsspellbooks/api/spells/AbstractSpell.class")
+            && probe.test("io/redspace/ironsspellbooks/api/magic/MagicData.class");
+        ironsUtilsPresent = probe.test("io/redspace/ironsspellbooks/api/util/Utils.class");
+        ironsMagicManagerPresent = probe.test("io/redspace/ironsspellbooks/capabilities/magic/MagicManager.class");
+        ironsScrollPresent = probe.test("io/redspace/ironsspellbooks/item/Scroll.class");
+        ironsInscriptionTablePresent = probe.test("io/redspace/ironsspellbooks/gui/inscription_table/InscriptionTableMenu.class");
+        ironsInscriptionResultSlotPresent = probe.test("io/redspace/ironsspellbooks/gui/inscription_table/InscriptionTableMenu$5.class");
+        ironsInscriptionScreenPresent = probe.test("io/redspace/ironsspellbooks/gui/inscription_table/InscriptionTableScreen.class");
+        ironsManaBarOverlayPresent = probe.test("io/redspace/ironsspellbooks/gui/overlays/ManaBarOverlay.class");
+        ironsSpellWheelOverlayPresent = probe.test("io/redspace/ironsspellbooks/gui/overlays/SpellWheelOverlay.class");
+        ironsSpellBarOverlayPresent = probe.test("io/redspace/ironsspellbooks/gui/overlays/SpellBarOverlay.class");
+        raycastBuilderPresent = probe.test("io/redspace/ironsspellbooks/api/util/RaycastBuilder.class");
+        ironsJeiAnvilPresent = probe.test("io/redspace/ironsspellbooks/jei/ArcaneAnvilRecipeMaker.class")
+            && probe.test("mezz/jei/api/IModPlugin.class");
+        arsItemButtonPresent = probe.test("com/hollingsworth/arsnouveau/client/gui/buttons/ItemButton.class")
+            && probe.test("com/hollingsworth/arsnouveau/client/gui/book/GlyphUnlockMenu.class");
     }
 
     @Override
@@ -48,58 +66,64 @@ public class ArsNSpellsMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        // GameTest-only stand-in for another mod inside Iron's mana block. Never applied in a
-        // normal game: only the GameTest run configuration sets the property.
+        // GameTest-only stand-in for another mod inside Iron's mana block.
         if (mixinClassName.endsWith("MixinCastProbe")) {
             return ironsPresent && Boolean.getBoolean(CAST_PROBE_PROPERTY);
         }
+
+        // Optional client-only Ars tooltip deferral in compat.mixins.json.
+        if (mixinClassName.endsWith("MixinItemButtonIngredientTooltip")) {
+            return arsItemButtonPresent;
+        }
+
+        // Optional Iron's Spellbooks mixins — each matched strictly to its actual target class.
         if (mixinClassName.endsWith("MixinRaycastBuilderGlyph")) {
             return ironsPresent && raycastBuilderPresent;
+        }
+        if (mixinClassName.endsWith("MixinUtilsTargetBlockGlyph")) {
+            return ironsPresent && ironsUtilsPresent;
         }
         if (mixinClassName.endsWith("MixinIronsArcaneAnvilRecipeMaker")) {
             return ironsPresent && ironsJeiAnvilPresent;
         }
-        // ANS-CRIT-001: every mixin that names an Iron's class in its @Mixin target or
-        // its own bytecode must be listed here. MixinIronsCastValidation and
-        // MagicDataAccessor were once missing from this list, and an Iron's-less
-        // dedicated server crashed in the mixin loader with NoClassDefFoundError before
-        // any of the runtime gates could help.
+        if (mixinClassName.endsWith("MixinIronsCastTicker") || mixinClassName.endsWith("MixinIronsManaRegen")) {
+            return ironsPresent && ironsMagicManagerPresent;
+        }
+        if (mixinClassName.endsWith("MixinScrollItem")) {
+            return ironsPresent && ironsScrollPresent;
+        }
+        if (mixinClassName.endsWith("MixinInscriptionTableMenu")) {
+            return ironsPresent && ironsInscriptionTablePresent;
+        }
+        if (mixinClassName.endsWith("MixinInscriptionResultSlot")) {
+            return ironsPresent && ironsInscriptionResultSlotPresent;
+        }
+        if (mixinClassName.endsWith("MixinInscriptionTableScreen")) {
+            return ironsPresent && ironsInscriptionScreenPresent;
+        }
+        if (mixinClassName.endsWith("MixinIronsManaBarVisibility")) {
+            return ironsPresent && ironsManaBarOverlayPresent;
+        }
+        if (mixinClassName.endsWith("MixinSpellWheelOverlayIconContext")) {
+            return ironsPresent && ironsSpellWheelOverlayPresent;
+        }
+        if (mixinClassName.endsWith("MixinSpellBarOverlayIconContext")) {
+            return ironsPresent && ironsSpellBarOverlayPresent;
+        }
         if (mixinClassName.endsWith("MixinIronsSpellPowerResonance")
             || mixinClassName.endsWith("MixinIronsMagicDataMana")
-            || mixinClassName.endsWith("MixinIronsManaBarVisibility")
             || mixinClassName.endsWith("MixinIronsCastValidation")
             || mixinClassName.endsWith("MixinIronsCastPayment")
-            || mixinClassName.endsWith("MixinIronsCastTicker")
-            || mixinClassName.endsWith("MixinIronsManaRegen")
             || mixinClassName.endsWith("MagicDataAccessor")
-            || mixinClassName.endsWith("MixinScrollItem")
-            || mixinClassName.endsWith("MixinInscriptionTableMenu")
-            || mixinClassName.endsWith("MixinInscriptionResultSlot")
-            || mixinClassName.endsWith("MixinInscriptionTableScreen")
             || mixinClassName.endsWith("MixinAbstractSpellArsIcon")
             || mixinClassName.endsWith("MixinItemStackIconContext")
-            || mixinClassName.endsWith("MixinUtilsTargetBlockGlyph")
             || mixinClassName.endsWith("MixinClipContextGlyph")) {
             return ironsPresent;
         }
-        if (mixinClassName.endsWith("MixinManaCapability")) {
-            return arsManaCapPresent;
-        }
-        if (mixinClassName.endsWith("MixinGuiSpellBookGlyphBrowser")
-            || mixinClassName.endsWith("MixinGlyphUnlockMenuBrowser")
-            || mixinClassName.endsWith("MixinCraftingButtonImportedWarning")) {
-            return arsGlyphEditorPresent;
-        }
-        if (mixinClassName.endsWith("MixinSpellResolverMana")
-            || mixinClassName.endsWith("MixinSpellResolverPreCast")) {
-            return arsSpellResolverPresent;
-        }
-        // 3.4.0 imported-glyph hooks: Ars is required, so these apply wherever Ars's classes are.
-        if (mixinClassName.endsWith("MixinStandardSpellValidator")
-            || mixinClassName.endsWith("MixinImportedAugmentCost")
-            || mixinClassName.endsWith("MixinManaCapGlyphBonus")) {
-            return arsSpellResolverPresent;
-        }
+
+        // Required Ars Nouveau mixins in ars_n_spells.mixins.json (including ManaCap,
+        // ManaCapEvents, SpellResolver, StandardSpellValidator, AbstractAugment, and
+        // the client spell-book browser hooks) are NEVER suppressed to fake a green launch.
         return true;
     }
 

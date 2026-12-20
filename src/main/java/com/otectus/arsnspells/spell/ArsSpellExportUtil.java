@@ -50,7 +50,7 @@ public final class ArsSpellExportUtil {
         if (stack == null || stack.isEmpty()) {
             return Optional.empty();
         }
-        InscriptionSource source = InscriptionInputs.readSource(stack);
+        InscriptionSource source = InscriptionInputs.readSource(stack.copy());
         if (source != null && source.type == CrossSpellType.ARS_NOUVEAU) {
             return Optional.ofNullable(source.arsSpell);
         }

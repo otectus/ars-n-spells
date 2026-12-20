@@ -72,7 +72,8 @@ class MixinInjectionPointImmunityTest {
         // Iron's JEI recipe maker before proxy recipes are built; it uses @WrapOperation, require = 0,
         // lives in the non-required compat config, and is gated on ironsPresent && ironsJeiAnvilPresent.
         Set.of("MixinIronsCastPayment.java", "MixinIronsCastTicker.java", "MixinCastProbe.java",
-            "MixinIronsArcaneAnvilRecipeMaker.java", "MixinItemButtonIngredientTooltip.java");
+            "MixinIronsArcaneAnvilRecipeMaker.java", "MixinItemButtonIngredientTooltip.java",
+            "MixinSpellWheelOverlayIconContext.java", "MixinSpellBarOverlayIconContext.java");
 
     /** Matches both {@code @At("HEAD")} and {@code @At(value = "INVOKE", ...)}. */
     private static final Pattern AT_SIMPLE = Pattern.compile("@At\\s*\\(\\s*\"([A-Z_]+)\"");

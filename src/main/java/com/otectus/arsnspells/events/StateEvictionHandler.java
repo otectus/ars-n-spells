@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -48,7 +49,7 @@ public final class StateEvictionHandler {
 
     private StateEvictionHandler() {}
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         Player player = event.getEntity();
         if (player == null) {
@@ -59,6 +60,8 @@ public final class StateEvictionHandler {
         CrossCastContext.clear(player);
         CombatDebugState.clear(player.getUUID());
         com.otectus.arsnspells.casting.AlternativePayment.forgetPlayer(player.getUUID());
+        // ANS-23: run at LOWEST priority so session-close releases finish first, then clear history.
+        com.otectus.arsnspells.casting.PaymentTimeline.clear(player.getUUID());
     }
 
     @SubscribeEvent
@@ -86,5 +89,12 @@ public final class StateEvictionHandler {
         LogThrottle.clearAll();
         com.otectus.arsnspells.casting.DenialFeedbackThrottle.clearAll();
         com.otectus.arsnspells.bridge.ManaTrace.clearAll();
+        com.otectus.arsnspells.casting.PaymentTimeline.clearAll();
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        // ANS-23: final drain after all stopping handlers finish recording releases.
+        com.otectus.arsnspells.casting.PaymentTimeline.clearAll();
     }
 }

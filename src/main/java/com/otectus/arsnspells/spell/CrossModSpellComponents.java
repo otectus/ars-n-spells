@@ -276,6 +276,80 @@ public final class CrossModSpellComponents {
         return next.size() - 1;
     }
 
+    private static final java.util.Set<String> NON_PORTABLE_EXTENSION_KEYS = java.util.Set.of(
+        "ISB_Spells",
+        "irons_spellbooks:spell_container",
+        "owner",
+        "owner_uuid",
+        "slot",
+        "slot_index",
+        "curio_slot"
+    );
+
+    /**
+     * Append a validated Ars {@link CrossModSpell} entry onto {@code list}, deep-copying portable
+     * {@code unknownFields} and valid {@code castSource} while assigning the new book-local
+     * {@code proxyPoolId} and normalizing only fields governed by the binding contract (ANS-07).
+     * Preserves destination {@code selectedIndex} and {@code list.unknownFields()}.
+     */
+    public static Optional<CrossModSpellList> withValidatedArsEntry(CrossModSpellList list,
+                                                                    CrossModSpell sourceEntry,
+                                                                    int proxyPoolId) {
+        if (list == null || sourceEntry == null) {
+            return Optional.empty();
+        }
+        if (CrossCastValidator.resolveType(sourceEntry) != CrossSpellType.ARS_NOUVEAU) {
+            return Optional.empty();
+        }
+        Optional<CompoundTag> arsOpt = sourceEntry.arsSpellTag();
+        if (arsOpt.isEmpty() || arsOpt.get().isEmpty() || !sourceEntry.payloadWithinBudget()) {
+            return Optional.empty();
+        }
+        String normalizedSchool = SpellSchoolChoice.normalize(sourceEntry.school().orElse(""));
+        if (!normalizedSchool.isEmpty() && !SpellSchoolChoice.isWellFormed(normalizedSchool)) {
+            return Optional.empty();
+        }
+        CompoundTag safeExtras = sourceEntry.unknownFields();
+        for (String stripped : NON_PORTABLE_EXTENSION_KEYS) {
+            safeExtras.remove(stripped);
+        }
+        Optional<String> safeCastSource = sourceEntry.castSource()
+            .map(String::trim)
+            .filter(s -> !s.isEmpty());
+        int normalizedLevel = sourceEntry.level() >= 1 ? sourceEntry.level() : 1;
+        CrossModSpell normalized = new CrossModSpell(
+            ARS_PLACEHOLDER_ID,
+            normalizedLevel,
+            CrossSpellType.ARS_NOUVEAU.name(),
+            Optional.of(arsOpt.get().copy()),
+            safeCastSource,
+            proxyPoolId,
+            optionalOfNonEmpty(sourceEntry.customName().orElse(null)),
+            optionalOfNonEmpty(sourceEntry.nature().orElse(null)),
+            optionalOfNonEmpty(sourceEntry.iconSymbol().orElse(null)),
+            optionalOfNonEmpty(normalizedSchool),
+            safeExtras
+        );
+        List<CrossModSpell> next = new ArrayList<>(list.spells());
+        next.add(normalized);
+        return Optional.of(new CrossModSpellList(List.copyOf(next), list.selectedIndex(), list.unknownFields()));
+    }
+
+    /** Stack wrapper for {@link #withValidatedArsEntry(CrossModSpellList, CrossModSpell, int)}. */
+    public static int addValidatedArsEntry(ItemStack stack, CrossModSpell sourceEntry, int proxyPoolId) {
+        if (stack == null || stack.isEmpty() || hasUnsupportedFormat(stack)) {
+            return -1;
+        }
+        Optional<CrossModSpellList> nextOpt = withValidatedArsEntry(get(stack), sourceEntry, proxyPoolId);
+        if (nextOpt.isEmpty()) {
+            return -1;
+        }
+        CrossModSpellList next = nextOpt.get();
+        stack.set(ModDataComponents.CROSS_SPELLS.get(), next);
+        stampSchemaVersion(stack);
+        return next.size() - 1;
+    }
+
     /** The set of proxy pool ids currently in use across the list's entries. */
     public static Set<Integer> usedProxyPoolIds(CrossModSpellList list) {
         Set<Integer> used = new HashSet<>();
@@ -314,18 +388,39 @@ public final class CrossModSpellComponents {
         return NO_PROXY_POOL_ID;
     }
 
-    /**
-     * The entry whose proxy pool id equals {@code poolId}. Used by the proxy
-     * spell's cast delegation to map a wheel slot back to its Ars payload.
-     */
-    public static Optional<CrossModSpell> findEntryByProxyPoolId(CrossModSpellList list, int poolId) {
-        if (poolId == NO_PROXY_POOL_ID) return Optional.empty();
+    /** Count how many sidecar entries on {@code list} claim {@code poolId}. */
+    public static int countEntriesByProxyPoolId(CrossModSpellList list, int poolId) {
+        if (list == null || poolId == NO_PROXY_POOL_ID) return 0;
+        int count = 0;
         for (CrossModSpell entry : list.spells()) {
             if (entry.proxyPoolId() == poolId) {
-                return Optional.of(entry);
+                count++;
             }
         }
-        return Optional.empty();
+        return count;
+    }
+
+    /** Stack overload of {@link #countEntriesByProxyPoolId(CrossModSpellList, int)}. */
+    public static int countEntriesByProxyPoolId(ItemStack stack, int poolId) {
+        return stack == null || stack.isEmpty() ? 0 : countEntriesByProxyPoolId(get(stack), poolId);
+    }
+
+    /**
+     * The unique entry whose proxy pool id equals {@code poolId}, or empty when zero or
+     * multiple entries claim {@code poolId} (ANS-08: duplicate pool IDs within one book are ambiguous).
+     */
+    public static Optional<CrossModSpell> findEntryByProxyPoolId(CrossModSpellList list, int poolId) {
+        if (list == null || poolId == NO_PROXY_POOL_ID) return Optional.empty();
+        CrossModSpell match = null;
+        for (CrossModSpell entry : list.spells()) {
+            if (entry.proxyPoolId() == poolId) {
+                if (match != null) {
+                    return Optional.empty();
+                }
+                match = entry;
+            }
+        }
+        return Optional.ofNullable(match);
     }
 
     /** Stack overload of {@link #findEntryByProxyPoolId(CrossModSpellList, int)}. */

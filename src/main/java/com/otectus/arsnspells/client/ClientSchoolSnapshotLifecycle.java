@@ -15,6 +15,7 @@ public final class ClientSchoolSnapshotLifecycle {
     @SubscribeEvent
     public static void connect(ClientPlayerNetworkEvent.LoggingIn event) {
         AffinityBulkSyncPayload.resetClientAssembler();
+        ClientSettings.beginSession();
     }
 
     @SubscribeEvent

@@ -102,7 +102,7 @@ public abstract class MixinManaCapability {
         }
     }
 
-    @Inject(method = "getCurrentMana", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "getCurrentMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$getCurrentMana(CallbackInfoReturnable<Double> cir) {
         if (!(this.entity instanceof Player player)) {
             return;
@@ -140,7 +140,7 @@ public abstract class MixinManaCapability {
         }
     }
 
-    @Inject(method = "getMaxMana", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "getMaxMana", at = @At("HEAD"), cancellable = true)
     private void arsnspells$getMaxMana(CallbackInfoReturnable<Integer> cir) {
         if (!(this.entity instanceof Player player)) {
             return;

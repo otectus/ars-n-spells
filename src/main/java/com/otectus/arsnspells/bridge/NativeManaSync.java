@@ -13,8 +13,9 @@ public final class NativeManaSync {
     }
     private static final class Irons {
         static void send(ServerPlayer player) {
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new io.redspace.ironsspellbooks.network.SyncManaPacket(
-                io.redspace.ironsspellbooks.api.magic.MagicData.getPlayerMagicData(player)));
+            var data = io.redspace.ironsspellbooks.api.magic.MagicData.getPlayerMagicData(player);
+            if (data == null) return;
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new io.redspace.ironsspellbooks.network.SyncManaPacket(data));
         }
     }
 }

@@ -109,7 +109,7 @@ public class ArsNSpells {
         // config screen and HUD on a connected client would read stale local values.
         // The live file moves to <world>/serverconfig/ars_n_spells-server.toml; the old
         // global config/ars_n_spells-common.toml is ignored (re-apply settings once).
-        container.registerConfig(ModConfig.Type.SERVER, AnsConfig.SPEC, "ars_n_spells-server.toml");
+        container.registerConfig(ModConfig.Type.SERVER, AnsConfig.MIGRATING_SPEC, "ars_n_spells-server.toml");
         container.registerConfig(ModConfig.Type.CLIENT, AnsClientConfig.SPEC, "ars_n_spells-client.toml");
 
         // ---- Game-bus instance handlers (NeoForge.EVENT_BUS) ----
@@ -120,6 +120,10 @@ public class ArsNSpells {
         NeoForge.EVENT_BUS.register(new AffinityDecayHandler());
         NeoForge.EVENT_BUS.register(new AffinitySyncOnLoginHandler());
         NeoForge.EVENT_BUS.register(ArsNSpellsCommands.class);
+
+        if (ModPresence.isLoaded(CompatIds.CURIOS)) {
+            com.otectus.arsnspells.compat.curios.CuriosEquipmentAdapter.registerEventsOnce();
+        }
 
         if (ModList.get().isLoaded("irons_spellbooks")) {
             NeoForge.EVENT_BUS.register(new IronsCooldownHandler());
@@ -221,12 +225,16 @@ public class ArsNSpells {
         if (!isServerConfig(event.getConfig())) {
             return;
         }
+        if (AnsConfig.isMigrationInProgress()) {
+            return;
+        }
         syncClientDiagnostics();
         com.otectus.arsnspells.config.AnsSettingsService.onFileReloaded();
     }
 
     private static boolean isServerConfig(ModConfig config) {
-        return config.getType() == ModConfig.Type.SERVER && config.getSpec() == AnsConfig.SPEC;
+        return config.getType() == ModConfig.Type.SERVER
+            && (config.getSpec() == AnsConfig.SPEC || config.getSpec() == AnsConfig.MIGRATING_SPEC);
     }
 
     private static boolean isClientConfig(ModConfig config) {

@@ -14,6 +14,32 @@ import net.minecraft.world.entity.player.Player;
  * the canonical dual-cost coordination point.
  */
 public interface IManaBridge {
+    /** Checked balance + ceiling read on a single bridge route (ANS-11). */
+    record PoolReading(double current, double max) {
+        public boolean isValid() {
+            return Double.isFinite(current) && Double.isFinite(max) && max > 0.0;
+        }
+    }
+
+    /**
+     * Checked, same-route read of balance and ceiling. Returns empty when the backing
+     * capability/attribute is missing, throws, or produces a non-finite balance or invalid
+     * ceiling ({@code <= 0} or non-finite). Never fabricates a fallback zero or configured default.
+     */
+    default java.util.Optional<PoolReading> readCheckedPool(Player player) {
+        if (player == null) {
+            return java.util.Optional.empty();
+        }
+        try {
+            double current = transactionMana(player);
+            double max = transactionMax(player);
+            PoolReading reading = new PoolReading(current, max);
+            return reading.isValid() ? java.util.Optional.of(reading) : java.util.Optional.empty();
+        } catch (RuntimeException | LinkageError failure) {
+            return java.util.Optional.empty();
+        }
+    }
+
     float getMana(Player player);
     default double transactionMana(Player player) { return getMana(player); }
     default double transactionMax(Player player) { return getMaxMana(player); }

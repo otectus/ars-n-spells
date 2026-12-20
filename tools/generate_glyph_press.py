@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Author the Glyph Press and imported-glyph assets (3.4.0).
+"""Author the Glyph Press and imported-glyph assets (3.5.1, NeoForge 1.21.1).
 
 Writes, from scratch and deterministically:
-  * the Press's cuboid models (idle and working), blockstate and item model;
-  * its original 16x16 materials (stone, archwood, brass, rune plate, animated rune, scroll, crystal);
+  * the Press's shipped 3.5.1 cuboid models (idle and working, using neoforge_data emissivity),
+    blockstate, and item model;
+  * the Press's shipped 3.5.1 16x16 block textures (glyph_press_{stone,wood,plate,plate_active}.png
+    plus glyph_press_plate_active.png.mcmeta), reusing Spell Loom brass/crystal/weave trim;
   * the blank glyph plate item texture and model;
-  * the imported-glyph item art: frame, dormant frame, fallback icon and level numerals I..X;
+  * the NeoForge imported-glyph item art: frame, dormant frame, fallback icon, and Roman numerals I..X;
   * one item model per catalogued spell level, plus one dormant model per level.
 
 The imported-glyph item models layer the spell's icon under an ANS frame. The icon sprite
@@ -15,6 +17,7 @@ resource exists and the ANS fallback icon otherwise, so no model ever names a mi
 
 Run from any directory: python3 -I tools/generate_glyph_press.py
 """
+import argparse
 import json
 import math
 import random
@@ -27,14 +30,17 @@ ASSETS = ROOT / "src/main/resources/assets/ars_n_spells"
 CATALOG = ROOT / "src/main/resources/ans_glyph_catalog/irons_spellbooks.json"
 ELEMENTS = []
 
-# ---- Palettes (original; tuned to sit beside Ars Nouveau's archwood and Source colours) ----
-STONE = [(31, 29, 38), (38, 36, 46), (45, 43, 54), (52, 50, 62), (60, 57, 70), (68, 65, 79)]
-ARCHWOOD = [(70, 66, 80), (82, 78, 92), (98, 92, 106), (112, 105, 119), (126, 118, 131), (139, 130, 141)]
+# ---- Press block palettes (aligned with Forge 3.5.1 shipped Press geometry & textures) ----
+PRESS_WOOD = [(67, 44, 26), (73, 48, 28), (88, 59, 34), (99, 66, 37), (101, 68, 39), (103, 69, 39), (112, 77, 45)]
+PRESS_STONE = [(36, 35, 44), (42, 41, 51), (47, 46, 57), (52, 51, 63), (57, 56, 69), (63, 62, 76), (72, 71, 86)]
+PRESS_SLATE = [(58, 60, 74), (64, 66, 81), (70, 72, 88), (77, 79, 95), (84, 86, 103)]
+PRESS_GOLD = [(132, 98, 38), (169, 131, 57), (194, 155, 72), (222, 183, 92), (246, 214, 128)]
+PRESS_LAVENDER = [(84, 49, 136), (107, 68, 165), (144, 102, 200), (194, 153, 229), (232, 214, 250)]
+
+# ---- NeoForge item-art palettes (preserved for blank_glyph_plate and iron_glyph layers) ----
 BRASS = [(96, 66, 26), (128, 92, 38), (160, 121, 50), (190, 150, 66), (214, 178, 88), (236, 206, 122)]
 PLATE = [(118, 116, 128), (136, 134, 146), (152, 150, 161), (168, 166, 176), (183, 181, 190), (198, 196, 204)]
-PARCHMENT = [(150, 124, 78), (176, 151, 101), (198, 176, 127), (214, 194, 147), (228, 211, 166), (239, 226, 189)]
 SOURCE = [(76, 14, 104), (98, 24, 124), (126, 62, 190), (156, 98, 220), (190, 128, 236), (236, 170, 246)]
-RUNE = (182, 140, 255)
 OUTLINE = (34, 26, 20)
 GOLD = (255, 214, 96)
 
@@ -53,22 +59,11 @@ def put(im, x, y, rgb, alpha=255):
         im.putpixel((x, y), tuple(rgb) + (alpha,))
 
 
-def noise_fill(im, palette, seed, base=0.5, spread=0.35, area=None):
-    rnd = random.Random(seed)
-    x0, y0, x1, y1 = area or (0, 0, im.width, im.height)
+def press_noise_fill(image, palette, rng, weights=None, box=(0, 0, 16, 16)):
+    x0, y0, x1, y1 = box
     for y in range(y0, y1):
         for x in range(x0, x1):
-            put(im, x, y, pick(palette, base + (rnd.random() - 0.5) * 2 * spread))
-
-
-def bevel(im, palette, x0, y0, x1, y1):
-    """Lighter top/left edge, darker bottom/right edge, like vanilla machined blocks."""
-    for x in range(x0, x1):
-        put(im, x, y0, palette[-1])
-        put(im, x, y1 - 1, palette[0])
-    for y in range(y0, y1):
-        put(im, x0, y, palette[-2])
-        put(im, x1 - 1, y, palette[0])
+            image.putpixel((x, y), rng.choices(palette, weights=weights)[0] + (255,))
 
 
 def save(im, path):
@@ -76,72 +71,104 @@ def save(im, path):
     im.save(path)
 
 
-# ---- Block materials ----
+# ---- Block materials (3.5.1 Press geometry) ----
 
 def stone():
-    im = canvas()
-    noise_fill(im, STONE, 101, 0.45, 0.3)
-    for x in range(16):  # carved course line
-        put(im, x, 7, STONE[0])
-        put(im, x, 8, STONE[-1] if x % 5 else STONE[1])
-    for y in (0, 8):
-        for x in ((3, 11) if y == 0 else (7,)):
-            put(im, x, y + 3, STONE[0])
-            put(im, x, y + 4, STONE[0])
-    bevel(im, STONE, 0, 0, 16, 16)
-    return im
-
-
-def stone_top():
-    im = canvas()
-    noise_fill(im, STONE, 102, 0.5, 0.28)
-    bevel(im, STONE, 0, 0, 16, 16)
-    bevel(im, STONE, 2, 2, 14, 14)
-    for i in range(4, 12):  # faint inlaid diamond, the Press's mark
-        d = abs(i - 7.5)
-        put(im, int(7.5 - (3.5 - d)), i, BRASS[2])
-        put(im, int(8.5 + (3.5 - d)), i, BRASS[2])
-    return im
-
-
-def archwood():
-    im = canvas()
-    rnd = random.Random(103)
-    for x in range(16):
-        band = 0.35 + 0.3 * math.sin(x * 1.3) + (rnd.random() - 0.5) * 0.2
-        for y in range(16):
-            put(im, x, y, pick(ARCHWOOD, band + (rnd.random() - 0.5) * 0.18))
-    for x in (4, 11):  # plank seams
-        for y in range(16):
-            put(im, x, y, ARCHWOOD[0])
-    put(im, 7, 5, ARCHWOOD[0]); put(im, 8, 5, ARCHWOOD[1]); put(im, 7, 6, ARCHWOOD[1])  # a knot
-    return im
-
-
-def brass():
-    im = canvas()
-    rnd = random.Random(104)
-    for y in range(16):
-        row = 0.55 + 0.25 * math.sin(y * 0.9)
+    """Dressed dark stone: two courses of blocks, offset seams, a lit top-left edge on each block."""
+    rng = random.Random(3401)
+    image = Image.new("RGBA", (16, 16))
+    press_noise_fill(image, PRESS_STONE[2:6], rng, weights=[2, 4, 4, 2])
+    for y in (7, 15):
         for x in range(16):
-            put(im, x, y, pick(BRASS, row + (rnd.random() - 0.5) * 0.25))
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):  # rivets
-        put(im, x, y, BRASS[-1]); put(im, x + 1, y + 1, BRASS[0])
-    bevel(im, BRASS, 0, 0, 16, 16)
-    return im
+            image.putpixel((x, y), PRESS_STONE[0] + (255,))
+    for x, (top, bottom) in ((4, (0, 7)), (12, (8, 15))):
+        for y in range(top, bottom):
+            image.putpixel((x, y), PRESS_STONE[0] + (255,))
+    for (bx0, bx1, by) in ((0, 4, 0), (5, 16, 0), (0, 12, 8), (13, 16, 8)):
+        for x in range(bx0, bx1):
+            image.putpixel((x, by), PRESS_STONE[6] + (255,))
+    for (bx, by0, by1) in ((5, 0, 7), (0, 8, 15), (13, 8, 15)):
+        for y in range(by0, by1):
+            image.putpixel((bx, y), PRESS_STONE[5] + (255,))
+    return image
 
 
-def rune_plate():
-    im = canvas()
-    noise_fill(im, PLATE, 105, 0.55, 0.22)
-    bevel(im, PLATE, 0, 0, 16, 16)
-    for x, y in rune_points():  # faint idle engraving
-        put(im, x, y, PLATE[1])
-    return im
+def wood():
+    """Archwood beam: vertical grain streaks and one small knot."""
+    rng = random.Random(3402)
+    image = Image.new("RGBA", (16, 16))
+    press_noise_fill(image, PRESS_WOOD[3:6], rng)
+    for x in range(16):
+        if rng.random() < 0.45:
+            shade = PRESS_WOOD[rng.choice((0, 1, 2))]
+            start, length = rng.randrange(16), rng.randrange(4, 12)
+            for y in range(start, start + length):
+                image.putpixel((x, y % 16), shade + (255,))
+    for x in (0, 15):
+        for y in range(16):
+            image.putpixel((x, y), PRESS_WOOD[1] + (255,))
+    for dx, dy, c in ((10, 5, 0), (11, 5, 1), (10, 6, 1), (11, 6, 0), (9, 5, 2), (12, 6, 2)):
+        image.putpixel((dx, dy), PRESS_WOOD[c] + (255,))
+    for y in range(16):
+        image.putpixel((1, y), PRESS_WOOD[6] + (255,))
+    return image
 
+
+PRESS_RUNE = [
+    # The plate face is sampled at uv 3..13, so the rune is drawn inside that 10x10 window.
+    "..........",
+    "....##....",
+    "...#..#...",
+    "..#.##.#..",
+    ".#.#..#.#.",
+    ".#.#..#.#.",
+    "..#.##.#..",
+    "...#..#...",
+    "....##....",
+    "..........",
+]
+
+
+def plate_frame(rng, rune_color, engraved=False):
+    image = Image.new("RGBA", (16, 16))
+    press_noise_fill(image, PRESS_SLATE[1:4], rng)
+    for i in range(3, 13):
+        for j in (3, 12):
+            image.putpixel((i, j), PRESS_GOLD[1] + (255,))
+            image.putpixel((j, i), PRESS_GOLD[1] + (255,))
+    for (x, y) in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        image.putpixel((x, y), PRESS_GOLD[3] + (255,))
+    cut = {(3 + col, 3 + row) for row, line in enumerate(PRESS_RUNE) for col, cell in enumerate(line) if cell == "#"}
+    for (x, y) in cut:
+        image.putpixel((x, y), rune_color + (255,))
+        if engraved and (x + 1, y + 1) not in cut and x + 1 < 12 and y + 1 < 12:
+            image.putpixel((x + 1, y + 1), PRESS_SLATE[4] + (255,))
+    return image
+
+
+def plate():
+    """The idle rune plate: the rune is cut into the slate, dark and quiet."""
+    return plate_frame(random.Random(3403), PRESS_STONE[1], engraved=True)
+
+
+def plate_active():
+    """Working: the cut rune fills with Source light and pulses (8 frames, interpolated)."""
+    frames = []
+    for frame in range(8):
+        pulse = 0.5 + 0.5 * math.sin(frame / 8 * 2 * math.pi)
+        low, high = PRESS_LAVENDER[2], PRESS_LAVENDER[4]
+        color = tuple(round(low[i] + (high[i] - low[i]) * pulse) for i in range(3))
+        frames.append(plate_frame(random.Random(3403), color))
+    sheet = Image.new("RGBA", (16, 16 * len(frames)))
+    for i, frame in enumerate(frames):
+        sheet.paste(frame, (0, 16 * i))
+    return sheet
+
+
+# ---- NeoForge item sprites (preserved) ----
 
 def rune_points():
-    """A ring with a vertical stroke and two ticks: the engraved mark on the plate."""
+    """A ring with a vertical stroke and two ticks: used by the NeoForge fallback glyph icon."""
     pts = set()
     for a in range(0, 360, 8):
         r = 5.0
@@ -152,50 +179,6 @@ def rune_points():
         pts.add((5 - i, 6 + i)); pts.add((10 + i, 6 + i))
     return sorted(pts)
 
-
-def rune_animated(frames=8):
-    """A vertical strip of frames; the glow breathes in and out (see the .mcmeta)."""
-    strip = Image.new("RGBA", (16, 16 * frames), (0, 0, 0, 0))
-    for f in range(frames):
-        glow = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(2 * math.pi * f / frames))
-        for x, y in rune_points():
-            core = tuple(min(255, int(c * (0.75 + 0.25 * glow))) for c in RUNE)
-            put(strip, x, y + 16 * f, core, int(150 + 105 * glow))
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if (nx, ny) not in rune_points() and 0 <= nx < 16 and 0 <= ny < 16:
-                    if strip.getpixel((nx, ny + 16 * f))[3] == 0:
-                        put(strip, nx, ny + 16 * f, RUNE, int(60 * glow))
-    return strip
-
-
-def scroll():
-    im = canvas()
-    noise_fill(im, PARCHMENT, 106, 0.6, 0.2)
-    for x in range(16):  # rolled ends
-        for y in (0, 1, 14, 15):
-            put(im, x, y, PARCHMENT[1] if y in (1, 14) else PARCHMENT[0])
-    for y in range(2, 14, 3):  # writing lines
-        for x in range(3, 13):
-            if (x + y) % 4:
-                put(im, x, y, PARCHMENT[0])
-    for y in range(16):  # ribbon
-        put(im, 11, y, (150, 34, 40)); put(im, 12, y, (118, 22, 30))
-    return im
-
-
-def crystal():
-    im = canvas()
-    for y in range(16):
-        for x in range(16):
-            facet = ((x // 4) + (y // 4)) % 3
-            put(im, x, y, SOURCE[1 + facet + (1 if (x + y) % 7 == 0 else 0)])
-    for i in range(16):
-        put(im, i, i, SOURCE[-1])
-    return im
-
-
-# ---- Items ----
 
 def blank_plate():
     im = canvas()
@@ -282,35 +265,34 @@ def level_marker(n):
     return im
 
 
-# ---- Press geometry (modelled facing north; the blockstate rotates it) ----
+# ---- Press geometry (3.5.1 shipped cuboid model, NeoForge neoforge_data emissivity) ----
 
-def box(name, start, end, material, *, faces=None, rotation=None, shade=True, extra=None):
+def box(name, start, end, material, *, faces=None, rotation=None, shade=True, glow=False):
     x0, y0, z0 = start
     x1, y1, z1 = end
     uv = {
         "down": [x0, 16 - z1, x1, 16 - z0], "up": [x0, z0, x1, z1],
-        "north": [16 - x1, 16 - y1, 16 - x0, 16 - y0], "south": [x0, 16 - y1, x1, 16 - y0],
-        "west": [z0, 16 - y1, z1, 16 - y0], "east": [16 - z1, 16 - y1, 16 - z0, 16 - y0],
+        "north": [16 - x1, 16 - y1, 16 - x0, 16 - y0],
+        "south": [x0, 16 - y1, x1, 16 - y0],
+        "west": [z0, 16 - y1, z1, 16 - y0],
+        "east": [16 - z1, 16 - y1, 16 - z0, 16 - y0],
     }
-    element = {"name": name, "from": start, "to": end,
+    element = {"name": name, "from": list(start), "to": list(end),
                "faces": {side: {"uv": coords, "texture": "#" + material} for side, coords in uv.items()}}
-    if faces is not None:
-        element["faces"] = faces
+    if faces:
+        element["faces"].update(faces)
     if rotation:
         element["rotation"] = rotation
     if not shade:
         element["shade"] = False
-    if extra:
-        element.update(extra)
+    if glow:
+        element["neoforge_data"] = {"block_light": 15, "sky_light": 15}
     ELEMENTS.append(element)
+    return element
 
 
 def trim_hidden_faces(elements):
-    """Drop faces fully buried in another opaque cuboid; keep partially covered faces intact.
-
-    Rotated parts and the translucent rune are not occluders. Only faces on the block boundary
-    receive neighbour culling: applying cullface to inset surfaces would make visible parts vanish.
-    """
+    """Drop faces fully buried in another opaque cuboid; keep partially covered faces intact."""
     solids = [e for e in elements if "rotation" not in e and e["name"] != "rune_glow"
               and all(a < b for a, b in zip(e["from"], e["to"]))]
     directions = {"west": (0, False), "east": (0, True), "down": (1, False),
@@ -336,43 +318,34 @@ def trim_hidden_faces(elements):
 
 def press_elements(working):
     ELEMENTS.clear()
-    box("base", [1, 0, 1], [15, 3, 15], "stone",
-        faces=None)
-    ELEMENTS[-1]["faces"]["up"]["texture"] = "#top"
-    box("base_lip", [1.5, 3, 1.5], [14.5, 4, 14.5], "stone")
-    ELEMENTS[-1]["faces"]["up"]["texture"] = "#top"
-    for x in (2, 12):
-        for z in (2, 12):
-            box(f"post_{x}_{z}", [x, 4, z], [x + 2, 12, z + 2], "archwood")
-            box(f"post_foot_{x}_{z}", [x - 0.25, 4, z - 0.25], [x + 2.25, 4.75, z + 2.25], "brass")
-    box("bed", [3.5, 4, 3.5], [12.5, 6, 12.5], "stone")
-    box("cradle_left", [4, 6, 9.5], [5, 8.5, 12.5], "archwood")
-    box("cradle_right", [11, 6, 9.5], [12, 8.5, 12.5], "archwood")
-    box("scroll", [4.5, 6.5, 10], [11.5, 8, 12], "scroll")
-    box("scroll_seal", [7.25, 6.5, 9.75], [8.75, 8.1, 10.25], "brass")
-    box("plate", [4.5, 6, 3.5], [11.5, 6.75, 8.5], "plate")
-    for z, side in ((2, "north"), (13, "south")):
-        box(f"frame_{side}", [2, 12, z], [14, 13, z + 1], "brass")
-    for x, side in ((2, "west"), (13, "east")):
-        box(f"frame_{side}", [x, 12, 3], [x + 1, 13, 13], "brass")
-    box("stylus_arm", [7.5, 12, 3], [8.5, 12.75, 8], "brass")
-    box("stylus", [7.65, 7.5, 5.65], [8.35, 12, 6.35], "brass")
-    box("crystal", [7, 13.25, 7], [9, 15.25, 9], "crystal",
-        rotation={"origin": [8, 14.25, 8], "axis": "y", "angle": 45}, shade=False)
-    box("crystal_cap", [7.4, 15.25, 7.4], [8.6, 16, 8.6], "crystal",
-        rotation={"origin": [8, 15.6, 8], "axis": "y", "angle": 45}, shade=False)
+    box("plinth", [0.5, 0, 0.5], [15.5, 1.5, 15.5], "stone")
+    box("worktable", [1.5, 1.5, 1.5], [14.5, 4, 14.5], "wood")
+    box("brass_band_front", [1.25, 3, 1.25], [14.75, 3.5, 1.5], "brass")
+    box("brass_band_back", [1.25, 3, 14.5], [14.75, 3.5, 14.75], "brass")
+    plate_faces = {"up": {"uv": [3, 3, 13, 13], "texture": "#plate"}}
+    rune_plate = box("rune_plate", [3, 4, 3], [13, 5.5, 13], "stone", faces=plate_faces)
+    rune_plate["to"][2] = 12.98
     if working:
-        # The engraved rune, lifted a hair above the plate, breathing and fullbright while it works.
-        ELEMENTS.append({
-            "name": "rune_glow", "from": [4.75, 6.8, 3.75], "to": [11.25, 6.8, 8.25], "shade": False,
-            "faces": {"up": {"uv": [0, 0, 16, 16], "texture": "#rune"}},
-            "neoforge_data": {"block_light": 15, "sky_light": 15, "ambient_occlusion": False},
-        })
+        rune_plate["neoforge_data"] = {"block_light": 15, "sky_light": 15}
+    for x0, x1, side in ((1.5, 3.5, "left"), (12.5, 14.5, "right")):
+        box(f"upright_{side}", [x0, 4, 11], [x1, 13, 13], "wood")
+        box(f"collar_{side}", [x0 - 0.25, 5, 10.75], [x1 + 0.25, 6, 13.25], "brass")
+        box(f"collar_top_{side}", [x0 - 0.25, 11.5, 10.75], [x1 + 0.25, 12.25, 13.25], "brass")
+    box("crossbar", [1.5, 13, 11], [14.5, 14.5, 13], "wood")
+    box("crossbar_cap", [1.25, 14.5, 10.75], [14.75, 15, 13.25], "brass")
+    box("arm", [7, 13.5, 7], [9, 14.5, 11], "brass")
+    box("stylus", [7.5, 9.5, 7.5], [8.5, 13.5, 8.5], "brass")
+    tip_rotation = {"origin": [8, 9, 8], "axis": "y", "angle": 45}
+    box("crystal_tip", [7.3, 8.5, 7.3], [8.7, 9.5, 8.7], "crystal", rotation=tip_rotation, shade=False, glow=working)
+    box("cradle", [3, 4, 1], [13, 5, 3], "wood")
+    box("cradle_lining", [4, 5, 1.25], [12, 5.25, 2.75], "weave")
+    box("cradle_cheek_left", [3, 5, 1], [4, 7, 3], "brass")
+    box("cradle_cheek_right", [12, 5, 1], [13, 7, 3], "brass")
     return trim_hidden_faces(list(ELEMENTS))
 
 
 DISPLAY = {
-    "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [.68, .68, .68]},
+    "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [.625, .625, .625]},
     "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [.3, .3, .3]},
     "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [.6, .6, .6]},
     "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [.375, .375, .375]},
@@ -387,33 +360,37 @@ def write_json(path, value):
 
 
 def press_models():
-    textures = {key: "ars_n_spells:block/glyph_press_" + key
-                for key in ("stone", "top", "archwood", "brass", "plate", "scroll", "crystal")}
-    textures["particle"] = "#stone"
-    idle = {"parent": "minecraft:block/block", "ambientocclusion": True, "render_type": "minecraft:solid",
-            "textures": dict(textures), "display": DISPLAY, "elements": press_elements(False)}
-    # Keep the opaque body in the solid pass; only the breathing rune needs alpha blending.
-    rune = next(e for e in press_elements(True) if e["name"] == "rune_glow")
-    working = {"parent": "minecraft:block/block", "loader": "neoforge:composite",
-               "textures": {"particle": textures["stone"]}, "display": DISPLAY,
-               "children": {
-                   "body": {"parent": "ars_n_spells:block/glyph_press", "render_type": "minecraft:solid"},
-                   "rune": {"parent": "minecraft:block/block", "render_type": "minecraft:translucent",
-                            "textures": {"rune": "ars_n_spells:block/glyph_press_rune"}, "elements": [rune]},
-               }}
-    write_json(ASSETS / "models/block/glyph_press.json", idle)
-    write_json(ASSETS / "models/block/glyph_press_working.json", working)
+    counts = []
+    for working, name in ((False, "glyph_press"), (True, "glyph_press_working")):
+        textures = {
+            "stone": "ars_n_spells:block/glyph_press_stone",
+            "wood": "ars_n_spells:block/glyph_press_wood",
+            "plate": "ars_n_spells:block/glyph_press_plate_active" if working else "ars_n_spells:block/glyph_press_plate",
+            "brass": "ars_n_spells:block/spell_loom_brass",
+            "crystal": "ars_n_spells:block/spell_loom_crystal",
+            "weave": "ars_n_spells:block/spell_loom_weave",
+            "particle": "ars_n_spells:block/glyph_press_stone",
+        }
+        elements = press_elements(working)
+        counts.append(len(elements))
+        write_json(ASSETS / f"models/block/{name}.json", {
+            "parent": "minecraft:block/block",
+            "ambientocclusion": True,
+            "textures": textures,
+            "display": DISPLAY,
+            "elements": elements,
+        })
     write_json(ASSETS / "models/item/glyph_press.json", {"parent": "ars_n_spells:block/glyph_press"})
     variants = {}
     for facing, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
         for working_state in ("false", "true"):
-            model = "ars_n_spells:block/glyph_press" + ("_working" if working_state == "true" else "")
+            model = "ars_n_spells:block/" + ("glyph_press_working" if working_state == "true" else "glyph_press")
             entry = {"model": model}
             if y:
                 entry["y"] = y
             variants[f"facing={facing},working={working_state}"] = entry
     write_json(ASSETS / "blockstates/glyph_press.json", {"variants": variants})
-    return len(idle["elements"]), len(idle["elements"]) + 1
+    return counts[0], counts[1]
 
 
 def glyph_models():
@@ -422,8 +399,6 @@ def glyph_models():
     count = 0
     top = 1
     for entry in entries:
-        # 3.4.1: every catalogued identity has an item, whatever its status (an unsupported or retired
-        # glyph is registered and dormant), up to its registered level envelope.
         namespace, path = entry["spell"].split(":", 1)
         levels = entry.get("levels")
         low, high = (levels["min"], levels["registered_max"]) if levels else (entry["min_level"], entry["max_level"])
@@ -458,14 +433,11 @@ def textures(top_level):
     block = ASSETS / "textures/block"
     item = ASSETS / "textures/item"
     save(stone(), block / "glyph_press_stone.png")
-    save(stone_top(), block / "glyph_press_top.png")
-    save(archwood(), block / "glyph_press_archwood.png")
-    save(brass(), block / "glyph_press_brass.png")
-    save(rune_plate(), block / "glyph_press_plate.png")
-    save(rune_animated(), block / "glyph_press_rune.png")
-    (block / "glyph_press_rune.png.mcmeta").write_text(json.dumps({"animation": {"frametime": 3, "interpolate": True}}, indent=2) + "\n")
-    save(scroll(), block / "glyph_press_scroll.png")
-    save(crystal(), block / "glyph_press_crystal.png")
+    save(wood(), block / "glyph_press_wood.png")
+    save(plate(), block / "glyph_press_plate.png")
+    save(plate_active(), block / "glyph_press_plate_active.png")
+    (block / "glyph_press_plate_active.png.mcmeta").write_text(
+        json.dumps({"animation": {"frametime": 3, "interpolate": True}}, indent=2) + "\n")
     save(blank_plate(), item / "blank_glyph_plate.png")
     # Layer sprites live in a subfolder: they are parts of the generated glyph models, not item textures.
     layers = item / "iron_glyph"
@@ -478,8 +450,27 @@ def textures(top_level):
                {"parent": "minecraft:item/generated", "textures": {"layer0": "ars_n_spells:item/blank_glyph_plate"}})
 
 
-def main():
+def main(argv=None):
+    global ASSETS
+    parser = argparse.ArgumentParser(description="Rebuild NeoForge Glyph Press and imported-glyph assets.")
+    parser.add_argument("--assets-dir", type=Path, default=None,
+                        help="Override output assets/ars_n_spells directory (for temp-tree verification).")
+    parser.add_argument("--press-only", action="store_true",
+                        help="Generate only the Glyph Press block models and block textures.")
+    args = parser.parse_args(argv)
+    if args.assets_dir is not None:
+        ASSETS = args.assets_dir.resolve()
     idle, working = press_models()
+    if args.press_only:
+        block = ASSETS / "textures/block"
+        save(stone(), block / "glyph_press_stone.png")
+        save(wood(), block / "glyph_press_wood.png")
+        save(plate(), block / "glyph_press_plate.png")
+        save(plate_active(), block / "glyph_press_plate_active.png")
+        (block / "glyph_press_plate_active.png.mcmeta").write_text(
+            json.dumps({"animation": {"frametime": 3, "interpolate": True}}, indent=2) + "\n")
+        print(f"press: {idle} idle / {working} working cuboids (press-only)")
+        return
     variants, top = glyph_models()
     textures(top)
     print(f"press: {idle} idle / {working} working cuboids; glyph item models: {variants}; level markers: 1..{top}")

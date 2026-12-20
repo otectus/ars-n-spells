@@ -31,12 +31,21 @@ import org.jetbrains.annotations.Nullable;
  * (NeoForge replaced {@code getCapability}/{@code LazyOptional}).
  */
 public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(SpellLoomBlockEntity.class);
     public static final int SLOT_SOURCE = 0;
     public static final int SLOT_SCROLL = 1;
     public static final int SLOT_OUTPUT = 2;
     public static final int SLOT_COUNT = 3;
 
+    private final java.util.List<CompoundTag> recoveryRecords = new java.util.ArrayList<>();
+    private int inventoryRevision;
+
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
+        @Override
+        public void setSize(int size) {
+            super.setSize(SLOT_COUNT);
+        }
+
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return switch (slot) {
@@ -48,6 +57,7 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
 
         @Override
         protected void onContentsChanged(int slot) {
+            inventoryRevision++;
             setChanged();
         }
     };
@@ -58,6 +68,10 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
 
     public ItemStackHandler getItems() {
         return items;
+    }
+
+    public int inventoryRevision() {
+        return inventoryRevision;
     }
 
     /** Top supplies sources; horizontal faces supply scrolls; bottom extracts output.
@@ -82,17 +96,30 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
         };
     }
 
+    public java.util.List<CompoundTag> recoveryRecords() {
+        return java.util.Collections.unmodifiableList(recoveryRecords);
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("items", items.serializeNBT(registries));
+        WorkstationInventoryCodec.saveRecoveryRecords(tag, recoveryRecords);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains("items")) {
-            items.deserializeNBT(registries, tag.getCompound("items"));
+        WorkstationInventoryCodec.DecodeResult<ItemStack> decoded =
+            WorkstationInventoryCodec.decode(tag, SLOT_COUNT, registries);
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            items.setStackInSlot(i, decoded.slots().get(i));
+        }
+        recoveryRecords.clear();
+        recoveryRecords.addAll(decoded.recoveryRecords());
+        if (decoded.hadAnomaly()) {
+            LOGGER.warn("[SpellLoom] {} loaded malformed inventory ({}); kept {} recovery record(s) without dropping items on load",
+                worldPosition, String.join("; ", decoded.warnings()), recoveryRecords.size());
         }
     }
 
@@ -107,15 +134,25 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
         return new SpellLoomMenu(id, inv, this);
     }
 
-    /** Drops the three working slots into the world (called on block removal). */
+    /** Drops the three working slots and any recoverable records once (called on block removal). */
     public void dropContents() {
         if (level == null) {
             return;
         }
-        SimpleContainer container = new SimpleContainer(items.getSlots());
-        for (int i = 0; i < items.getSlots(); i++) {
-            container.setItem(i, items.getStackInSlot(i).copy());
+        WorkstationInventoryCodec.DrainResult<ItemStack> drained =
+            WorkstationInventoryCodec.drainRecoverableStacks(recoveryRecords, level.registryAccess());
+        SimpleContainer container = new SimpleContainer(SLOT_COUNT + drained.recovered().size());
+        int outIdx = 0;
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            container.setItem(outIdx++, items.getStackInSlot(i).copy());
             items.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        for (ItemStack recovered : drained.recovered()) {
+            container.setItem(outIdx++, recovered.copy());
+        }
+        if (drained.undecodableCount() > 0) {
+            LOGGER.warn("[SpellLoom] {} removed with {} undecodable recovery record(s) that could not be materialized as items",
+                worldPosition, drained.undecodableCount());
         }
         Containers.dropContents(level, worldPosition, container);
     }

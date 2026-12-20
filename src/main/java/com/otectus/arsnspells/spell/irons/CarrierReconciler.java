@@ -59,9 +59,39 @@ public final class CarrierReconciler {
     }
 
     /**
+     * Read-only predicate: true ONLY when {@code stack} is a validated, single-entry legacy ANS
+     * carrier scroll whose native Iron's container component is genuinely absent (never
+     * present-but-invalid and never experiencing a provider failure).
+     */
+    public static boolean canRepairLegacyCarrier(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !IronsCompat.isLoaded()) {
+            return false;
+        }
+        if (!IronsBookBindingUtil.isIronsScroll(stack)
+            || CrossModSpellComponents.hasUnsupportedFormat(stack)) {
+            return false;
+        }
+        if (IronsScrollFactory.inspectContainer(stack) != IronsScrollFactory.ContainerState.ABSENT) {
+            return false;
+        }
+        var entryOpt = IronsBookBindingUtil.extractSingleEntry(stack);
+        if (entryOpt.isEmpty()) {
+            return false;
+        }
+        var entry = entryOpt.get();
+        var arsTag = entry.arsSpellTag().orElse(null);
+        if (arsTag == null || arsTag.isEmpty()) {
+            return false;
+        }
+        String school = com.otectus.arsnspells.spell.SpellSchoolChoice.normalize(entry.school().orElse(""));
+        return school.isEmpty() || com.otectus.arsnspells.spell.SpellSchoolChoice.isWellFormed(school);
+    }
+
+    /**
      * Bring {@code stack} up to the current invariant if it is an ANS-created item that needs
      * it. Safe and cheap to call on anything: non-ANS stacks return {@link Outcome#UNCHANGED}
-     * without allocation.
+     * without allocation. Never mutates stacks with present-but-invalid containers, provider
+     * failures or future schemas.
      */
     public static Outcome reconcile(ItemStack stack) {
         if (stack == null || stack.isEmpty() || !IronsCompat.isLoaded()) {
@@ -69,6 +99,9 @@ public final class CarrierReconciler {
         }
         // A future schema's contents are not guessed at: left exactly as it is.
         if (CrossModSpellComponents.schemaVersion(stack) > CrossModSpellComponents.SCHEMA_VERSION) return Outcome.UNCHANGED;
+        if (IronsScrollFactory.hasUnreadableContainer(stack)) {
+            return Outcome.UNCHANGED;
+        }
         if (!CrossModSpellComponents.has(stack)) {
             // Audit ANS-010: a book whose whole sidecar is gone (or empty) can still carry ANS proxy
             // slots, the most complete orphan case. The scroll repair needs a sidecar; this one does
@@ -80,9 +113,10 @@ public final class CarrierReconciler {
         boolean orphansRemoved = removeOrphanProxySlots(stack, false);
 
         if (containerRepaired || orphansRemoved
-            || CrossModSpellComponents.schemaVersion(stack) < CrossModSpellComponents.SCHEMA_VERSION) {
+            || (CrossModSpellComponents.schemaVersion(stack) < CrossModSpellComponents.SCHEMA_VERSION
+                && (!IronsBookBindingUtil.isIronsScroll(stack) || IronsScrollFactory.hasReadableContainer(stack)))) {
             // Either we just repaired it, or nothing was wrong with it and it had never been
-            // checked. Either way, record that this build has now seen it.
+            // checked. Never stamp an unrepairable container-less scroll.
             CrossModSpellComponents.stampSchemaVersion(stack);
         }
 
@@ -96,16 +130,11 @@ public final class CarrierReconciler {
     }
 
     /**
-     * Give a legacy carrier scroll the native container it was created without.
-     *
-     * <p>Gated on {@code hasReadableContainer}, not on mere key presence: a container that is
-     * present but does not decode throws out of {@code ISpellContainer.get} on every read
-     * Iron's makes — including the scroll tooltip — and a presence check would have declared
-     * such a carrier healthy and left it broken forever.
+     * Give a validated, single-entry legacy carrier scroll the native container it was created
+     * without. Never repairs present-but-invalid containers, provider failures, or invalid payloads.
      */
     private static boolean repairCarrierContainer(ItemStack stack) {
-        if (!IronsBookBindingUtil.isIronsScroll(stack)
-            || IronsScrollFactory.hasReadableContainer(stack)) {
+        if (!canRepairLegacyCarrier(stack)) {
             return false;
         }
         boolean ok = IronsScrollFactory.initializeCarrierContainer(stack);

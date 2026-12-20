@@ -113,8 +113,7 @@ public abstract class MixinInscriptionTableMenu {
      */
     @Inject(method = "doInscription", at = @At("HEAD"), cancellable = true, require = 0)
     private void arsnspells$guardDoInscription(int selectedIndex, CallbackInfo ci) {
-        if (IronsInscriptionPolicy.evaluate(arsnspells$scrollSlotItem())
-            != IronsInscriptionPolicy.Verdict.ALLOW) {
+        if (arsnspells$verdict() != IronsInscriptionPolicy.Verdict.ALLOW) {
             ci.cancel();
         }
     }
@@ -153,7 +152,15 @@ public abstract class MixinInscriptionTableMenu {
 
 
     private IronsInscriptionPolicy.Verdict arsnspells$verdict() {
-        return IronsInscriptionPolicy.evaluate(arsnspells$scrollSlotItem());
+        return IronsInscriptionPolicy.evaluate(arsnspells$scrollSlotItem(), arsnspells$bookSlotItem());
+    }
+
+    private ItemStack arsnspells$bookSlotItem() {
+        try {
+            return spellBookSlot == null ? ItemStack.EMPTY : spellBookSlot.getItem();
+        } catch (Throwable ignored) {
+            return ItemStack.EMPTY;
+        }
     }
 
     private ItemStack arsnspells$scrollSlotItem() {

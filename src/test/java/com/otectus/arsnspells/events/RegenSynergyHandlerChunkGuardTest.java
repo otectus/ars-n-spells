@@ -44,18 +44,21 @@ class RegenSynergyHandlerChunkGuardTest {
 
     @Test
     void aSkippedScanDoesNotPoisonTheCache() throws IOException {
-        // Caching a false negative would pin "no jar here" for the whole move threshold,
-        // so the chunk-unloaded branch must leave the cache untouched and retry next interval.
+        // ANS-25: an unloaded-chunk skip caches ONLY a bounded negative unloadedRetry entry
+        // (retry delay <= min(scanInterval, 5) ticks, nearSource = false) instead of pinning a
+        // full-interval negative or paying from a stale positive.
         String src = source();
-        // Anchor inside the tick method, not on the field declaration of the same name.
         int tickIdx = src.indexOf("public void onPlayerTick");
         assertTrue(tickIdx > 0, "the player tick handler must exist");
         int elseIdx = src.indexOf("scansSkippedUnloaded.incrementAndGet()", tickIdx);
         assertTrue(elseIdx > 0, "the skipped-scan branch must be counted");
         int methodEnd = src.indexOf("\n    }", elseIdx);
-        int nextPut = src.indexOf("sourceJarCacheMap.put", elseIdx);
-        assertTrue(nextPut < 0 || nextPut > methodEnd,
-            "the chunk-unloaded branch must not write to the proximity cache: a cached "
-                + "false negative would pin \"no jar here\" for the whole move threshold");
+        String branch = src.substring(elseIdx, methodEnd);
+        assertTrue(branch.contains("unloadedRetryDelay("),
+            "the chunk-unloaded branch must bound retries with unloadedRetryDelay (ANS-25)");
+        assertTrue(branch.contains("false, true,"),
+            "the chunk-unloaded branch must record nearSource=false and unloadedRetry=true");
+        assertTrue(branch.contains("nearSource = false;"),
+            "the chunk-unloaded branch must never pay from a stale positive hit");
     }
 }

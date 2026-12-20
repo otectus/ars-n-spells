@@ -1,5 +1,6 @@
 package com.otectus.arsnspells.spell.irons;
 
+import com.otectus.arsnspells.compat.curios.CuriosAccess;
 import com.otectus.arsnspells.spell.CrossModSpell;
 import com.otectus.arsnspells.spell.CrossModSpellComponents;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -7,91 +8,208 @@ import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.util.Utils;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * Component adapter: native context wins, context-free lookup refuses ambiguous books.
- *
- * <p>Iron's records three things about a cast in flight: its source, the equipment slot it was
- * started from and the casting item, and they do not all name the carrier of the selected spell.
- * A hotkey cast ({@code Utils.serverSideInitiateCast}) passes an empty casting item and the slot
- * the selection came from. A casting implement such as a staff ({@code ServerPlayerEvents.onUseItem}
- * for any item with the {@code casting_implement} component, verified against Iron's 1.21.1-3.16.3)
- * passes itself as the casting item and the hand it is held in as the slot, while the source still
- * says {@code SPELLBOOK} because the selection came from the equipped book. 3.3.5 treated a
- * non-empty casting item as the authoritative carrier, so every staff right-click of a bound Ars
- * spell was refused with "no carried spellbook holds a sidecar entry" although the hotkey cast of
- * the same wheel slot worked. The casting item names the carrier only when it is itself a spell
- * container, that is when the selection came from it (a scroll, an imbued weapon); otherwise the
- * source and the slot do. Iron's puts a spellbook on the wheel only while it is equipped, so a
- * {@code SPELLBOOK} cast belongs to the equipped book and to nothing else.
+ * Exact native context wins; an explicit but stale/ambiguous slot stays unresolved rather than
+ * guessing a different carrier; context-free fallback requires one unique matching carrier (ANS-08).
  */
 public final class ProxyCarrierResolver {
     private ProxyCarrierResolver() {}
+
     public record Carrier(ItemStack stack, CrossModSpell entry) {}
-    public static Carrier from(ItemStack stack, int poolId) {
-        if (stack == null || stack.isEmpty()) return null;
+
+    /** Parsed indexed Curios slot name ({@code "<slotId>_<index>"}), as formatted by Iron's SpellSelectionManager. */
+    public record IndexedCurioSlot(String slotId, int index) {}
+
+    /**
+     * Parse Iron's {@code "<identifier>_<index>"} Curios slot string, splitting at the final
+     * underscore so slot IDs containing underscores (e.g. {@code "ars_spellbook_0"}) parse cleanly.
+     */
+    @Nullable
+    public static IndexedCurioSlot parseIndexedCurioSlot(@Nullable String slot) {
+        if (slot == null || slot.isEmpty()) {
+            return null;
+        }
+        int sep = slot.lastIndexOf('_');
+        if (sep <= 0 || sep >= slot.length() - 1) {
+            return null;
+        }
+        String slotId = slot.substring(0, sep);
+        String indexText = slot.substring(sep + 1);
+        for (int i = 0; i < indexText.length(); i++) {
+            char c = indexText.charAt(i);
+            if (c < '0' || c > '9') {
+                return null;
+            }
+        }
+        try {
+            int index = Integer.parseInt(indexText);
+            return index >= 0 ? new IndexedCurioSlot(slotId, index) : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Resolve the unique entry for {@code poolId} on {@code stack}. Returns {@code null} when zero
+     * or multiple entries on {@code stack} share {@code poolId} (ANS-08).
+     */
+    @Nullable
+    public static Carrier from(@Nullable ItemStack stack, int poolId) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
         return CrossModSpellComponents.findEntryByProxyPoolId(stack, poolId)
             .map(entry -> new Carrier(stack, entry)).orElse(null);
     }
+
+    /** True when {@code stack} holds duplicate sidecar entries for {@code poolId} (ambiguous within one book). */
+    public static boolean hasDuplicateEntries(@Nullable ItemStack stack, int poolId) {
+        return stack != null && !stack.isEmpty()
+            && CrossModSpellComponents.countEntriesByProxyPoolId(stack, poolId) > 1;
+    }
+
+    /**
+     * Resolve the server-authoritative carrier stack for an active cast, independent of client
+     * wheel selection. Explicit casting items, {@code CastSource.SPELLBOOK}, and explicit equipment
+     * slots are authoritative: if an explicit slot is stale, empty, or holds duplicate entries,
+     * returns {@code null} rather than falling through to another book.
+     */
+    @Nullable
     public static Carrier casting(Player player, MagicData data, int poolId) {
-        // A spell container that started its own cast is the exact carrier. A miss on it is a
-        // miss, never a reason to cast a different book sharing the eight proxy ids.
+        if (player == null || data == null) {
+            return null;
+        }
         ItemStack nativeItem = data.getPlayerCastingItem();
-        if (isSpellContainer(nativeItem)) return from(nativeItem, poolId);
-        // Selected from the equipped spellbook, whichever item began the cast: a staff is the
-        // casting item and its hand is the slot, and neither can carry the entry.
+        if (isSpellContainer(nativeItem)) {
+            return from(nativeItem, poolId);
+        }
         if (data.getCastSource() == CastSource.SPELLBOOK) {
             ItemStack equipped = Utils.getPlayerSpellbookStack(player);
-            if (equipped != null && !equipped.isEmpty()) return from(equipped, poolId);
+            if (equipped != null && !equipped.isEmpty()) {
+                return from(equipped, poolId);
+            }
+            return unambiguous(player, poolId);
         }
-        // Selected from a container held in that hand (an imbued weapon).
         String slot = data.getCastingEquipmentSlot();
-        if (SpellSelectionManager.MAINHAND.equals(slot) && isSpellContainer(player.getMainHandItem()))
-            return from(player.getMainHandItem(), poolId);
-        if (SpellSelectionManager.OFFHAND.equals(slot) && isSpellContainer(player.getOffhandItem()))
-            return from(player.getOffhandItem(), poolId);
+        if (slot != null && !slot.isEmpty()) {
+            ItemStack slotStack = resolveSlotStack(player, slot);
+            return isSpellContainer(slotStack) ? from(slotStack, poolId) : null;
+        }
         return unambiguous(player, poolId);
     }
-    /** Whether {@code stack} can carry a wheel selection at all: a staff cannot, a book or scroll can. */
-    private static boolean isSpellContainer(ItemStack stack) {
+
+    /** True when the authoritative carrier for this cast holds duplicate entries for {@code poolId}. */
+    public static boolean isCastingCarrierAmbiguous(Player player, MagicData data, int poolId) {
+        if (player == null || data == null) {
+            return false;
+        }
+        ItemStack nativeItem = data.getPlayerCastingItem();
+        if (isSpellContainer(nativeItem)) {
+            return hasDuplicateEntries(nativeItem, poolId);
+        }
+        if (data.getCastSource() == CastSource.SPELLBOOK) {
+            ItemStack equipped = Utils.getPlayerSpellbookStack(player);
+            if (equipped != null && !equipped.isEmpty()) {
+                return hasDuplicateEntries(equipped, poolId);
+            }
+            return hasDuplicateEntries(player.getMainHandItem(), poolId)
+                || hasDuplicateEntries(player.getOffhandItem(), poolId);
+        }
+        String slot = data.getCastingEquipmentSlot();
+        if (slot != null && !slot.isEmpty()) {
+            ItemStack slotStack = resolveSlotStack(player, slot);
+            return isSpellContainer(slotStack) && hasDuplicateEntries(slotStack, poolId);
+        }
+        return hasDuplicateEntries(Utils.getPlayerSpellbookStack(player), poolId)
+            || hasDuplicateEntries(player.getMainHandItem(), poolId)
+            || hasDuplicateEntries(player.getOffhandItem(), poolId);
+    }
+
+    private static boolean isSpellContainer(@Nullable ItemStack stack) {
         return stack != null && !stack.isEmpty() && ISpellContainer.isSpellContainer(stack);
     }
+
     /**
-     * The carrier behind the wheel entry Iron's lists for a proxy, named by that entry's selection
-     * slot ({@code SpellSelectionManager.SelectionOption.slot}).
-     *
-     * <p>Iron's keeps one wheel entry per spell id: {@code addOrMergeSelectionOption} drops a later
-     * source of the same spell at an equal level, and every proxy is level 1, so an entry shared by
-     * the worn book and a container in hand is the worn book's. Resolving the wheel's own label and
-     * icon through {@link #unambiguous} instead gave up whenever a second carrier with that pool id
-     * was merely held (a hand-held spellbook is never on the wheel: Iron's books must be equipped),
-     * and the worn book's entry fell back to the generic "Ars Spell" name and icon.
-     *
-     * @return the carrier in that slot, or null when the slot is unknown or holds no entry for the pool id
+     * Resolve the stack currently occupying Iron's selection slot {@code slot}, including indexed
+     * Curios slots ({@code "<id>_<index>"}) via the gated {@link CuriosAccess} adapter. Returns
+     * {@link ItemStack#EMPTY} when the slot is unknown, empty, stale, or Curios lookup failed.
      */
-    public static Carrier inSelectionSlot(Player player, String slot, int poolId) {
-        if (player == null || slot == null) return null;
-        if (io.redspace.ironsspellbooks.compat.Curios.SPELLBOOK_SLOT.equals(slot))
-            return from(Utils.getPlayerSpellbookStack(player), poolId);
-        if (SpellSelectionManager.MAINHAND.equals(slot)) return from(player.getMainHandItem(), poolId);
-        if (SpellSelectionManager.OFFHAND.equals(slot)) return from(player.getOffhandItem(), poolId);
-        for (net.minecraft.world.entity.EquipmentSlot armor : net.minecraft.world.entity.EquipmentSlot.values()) {
-            if (armor.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR && armor.getName().equals(slot))
-                return from(player.getItemBySlot(armor), poolId);
+    public static ItemStack resolveSlotStack(@Nullable Player player, @Nullable String slot) {
+        if (player == null || slot == null || slot.isEmpty()) {
+            return ItemStack.EMPTY;
         }
-        return null; // another Curios slot ("<id>_<index>"): let the caller fall back
+        if (io.redspace.ironsspellbooks.compat.Curios.SPELLBOOK_SLOT.equals(slot)) {
+            ItemStack book = Utils.getPlayerSpellbookStack(player);
+            return book == null ? ItemStack.EMPTY : book;
+        }
+        if (SpellSelectionManager.MAINHAND.equals(slot)) {
+            return player.getMainHandItem();
+        }
+        if (SpellSelectionManager.OFFHAND.equals(slot)) {
+            return player.getOffhandItem();
+        }
+        for (EquipmentSlot armor : EquipmentSlot.values()) {
+            if (armor.getType() == EquipmentSlot.Type.HUMANOID_ARMOR && armor.getName().equals(slot)) {
+                return player.getItemBySlot(armor);
+            }
+        }
+        IndexedCurioSlot indexed = parseIndexedCurioSlot(slot);
+        if (indexed != null) {
+            CuriosAccess.SlotStackResult lookup =
+                CuriosAccess.lookupCurioStack(player, indexed.slotId(), indexed.index());
+            if (lookup.status() == CuriosAccess.LookupStatus.OK) {
+                return lookup.stack();
+            }
+            return ItemStack.EMPTY;
+        }
+        return ItemStack.EMPTY;
     }
+
+    /**
+     * Resolve the carrier in an explicit selection slot. Treats an explicit but stale/missing/
+     * ambiguous slot as unresolved ({@code null}) — callers must NOT fall back to another carrier
+     * when explicit slot information was supplied (ANS-08).
+     */
+    @Nullable
+    public static Carrier inSelectionSlot(@Nullable Player player, @Nullable String slot, int poolId) {
+        if (player == null || slot == null || slot.isEmpty()) {
+            return null;
+        }
+        ItemStack stack = resolveSlotStack(player, slot);
+        return from(stack, poolId);
+    }
+
+    /**
+     * Context-free fallback used ONLY when no render scope and no selection slot exist: returns
+     * the carrier only when exactly one carried candidate holds a unique entry for {@code poolId}.
+     */
+    @Nullable
     public static Carrier unambiguous(Player player, int poolId) {
+        if (player == null) {
+            return null;
+        }
         return unique(poolId, Utils.getPlayerSpellbookStack(player), player.getMainHandItem(), player.getOffhandItem());
     }
+
+    @Nullable
     public static Carrier unique(int poolId, ItemStack... candidates) {
         Carrier found = null;
         for (ItemStack stack : candidates) {
+            if (hasDuplicateEntries(stack, poolId)) {
+                return null;
+            }
             Carrier next = from(stack, poolId);
-            if (next == null) continue;
-            if (found != null && found.stack() != next.stack()) return null;
+            if (next == null) {
+                continue;
+            }
+            if (found != null && found.stack() != next.stack()) {
+                return null;
+            }
             found = next;
         }
         return found;

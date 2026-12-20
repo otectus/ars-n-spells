@@ -158,7 +158,7 @@ All 5 sections below are omitted on **1.21.1 NeoForge** because Covenant of the 
 
 | Section | Key | Default | Valid Values / Range | Effect |
 | --- | --- | --- | --- | --- |
-| `[Source Jar Synergy]` | `enable_source_jar_synergy` | `true` | `true` / `false` | Enables passive mana regen near `#ars_n_spells:source_jars` |
+| `[Source Jar Synergy]` | `enable_source_jar_synergy` | `true` | `true` / `false` | Enables passive mana regen near `#ars_n_spells:source_jars` (one loaded block sufficient regardless of fill; non-stacking; does not withdraw Source) |
 | `[Source Jar Synergy]` | `source_jar_scan_interval_ticks` | `20` | `1–200` | Ticks between jar scans (`20` = once per second) |
 | `[Source Jar Synergy]` | `source_jar_scan_radius` | `4` | `1–8` blocks | Horizontal scan radius around caster (never loads chunks) |
 | `[Source Jar Synergy]` | `source_jar_synergy_multiplier` | `5.0` | `0.01–2000.0` | Added regen (`conversion_rate_ars_to_iron * multiplier` / sec) |

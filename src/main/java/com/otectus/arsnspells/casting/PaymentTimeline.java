@@ -59,14 +59,30 @@ public final class PaymentTimeline {
 
     private PaymentTimeline() {}
 
-    /** Whether anything is recorded now. */
+    /** Whether anything is recorded now. Clears retained history if debug mode turned off (ANS-23). */
     public static boolean enabled() {
         if (testing) return true;
+        boolean debug;
         try {
-            return com.otectus.arsnspells.config.AnsConfig.DEBUG_MODE.get();
+            debug = com.otectus.arsnspells.config.AnsConfig.DEBUG_MODE.get();
         } catch (IllegalStateException | NullPointerException notLoaded) {
-            return false;
+            debug = false;
         }
+        if (!debug && !ENTRIES.isEmpty()) {
+            ENTRIES.clear();
+        }
+        return debug;
+    }
+
+    /** Evict retained history whenever config reloads or debug_mode transitions off (ANS-23). */
+    public static void onConfigChanged() {
+        if (!enabled()) {
+            ENTRIES.clear();
+        }
+    }
+
+    static int trackedPlayerCount() {
+        return ENTRIES.size();
     }
 
     /** For the GameTest harness: record regardless of {@code debug_mode}. */

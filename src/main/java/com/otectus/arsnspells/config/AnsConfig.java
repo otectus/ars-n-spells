@@ -187,7 +187,7 @@ public class AnsConfig {
                 "  disabled - No mana integration at all",
                 "Runtime changes are applied on the server thread and synchronized to connected clients."
             )
-            .define("mana_unification_mode", "iss_primary");
+            .define("mana_unification_mode", "iss_primary", ManaUnificationMode::isValidConfigValue);
         
         ENABLE_MANA_UNIFICATION = BUILDER
             .comment("Master toggle for all mana unification features.",
@@ -249,7 +249,7 @@ public class AnsConfig {
             // default, which is the documented behaviour.
             .define("hybrid_mana_bar", "irons",
                 o -> o instanceof String s
-                    && ("irons".equalsIgnoreCase(s) || "ars".equalsIgnoreCase(s)));
+                    && ("irons".equalsIgnoreCase(s.trim()) || "ars".equalsIgnoreCase(s.trim())));
 
         DUAL_COST_ARS_PERCENTAGE = BUILDER
             .comment("Percentage of Ars mana cost in SEPARATE mode (0.5 = 50%)")
@@ -570,9 +570,11 @@ public class AnsConfig {
 
         ENABLE_SOURCE_JAR_SYNERGY = BUILDER
             .comment("Master kill switch for the Source Jar proximity regen synergy.",
+                     "Any single qualifying loaded #ars_n_spells:source_jars block in range grants the passive bonus",
+                     "regardless of Source fill; multiple jars do not stack and this passive effect never withdraws Source.",
                      "Set false to disable the periodic block scan entirely (zero per-tick cost).",
                      "This is the supported way to turn the feature off;",
-                     "source_jar_synergy_multiplier keeps its 0.1 minimum. (ANS-CRIT-005 follow-up)")
+                     "source_jar_synergy_multiplier keeps its 0.01 minimum. (ANS-CRIT-005 / ANS-21)")
             .define("enable_source_jar_synergy", true);
 
         SOURCE_JAR_SCAN_INTERVAL_TICKS = BUILDER
@@ -811,8 +813,12 @@ public class AnsConfig {
     /**
      * Check if a specific system is enabled
      */
+    /**
+     * @deprecated Read the typed {@code ENABLE_*} config flags directly (ANS-28).
+     */
+    @Deprecated(since = "3.5.1")
     public static boolean isSystemEnabled(String systemName) {
-        switch (systemName.toLowerCase()) {
+        switch (systemName.toLowerCase(java.util.Locale.ROOT)) {
             case "mana": return ENABLE_MANA_UNIFICATION.get();
             case "resonance": return ENABLE_RESONANCE_SYSTEM.get();
             case "cooldown": return ENABLE_COOLDOWN_SYSTEM.get();
@@ -893,6 +899,130 @@ public class AnsConfig {
      * cooldown key; see {@link #resolveInscribedCooldownTicks}.
      */
     private static volatile java.nio.file.Path loadedPath;
+    private static final java.util.concurrent.atomic.AtomicBoolean MIGRATION_IN_PROGRESS =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final java.util.concurrent.atomic.AtomicReference<ConfigMigrationEngine.MigrationSource>
+        PENDING_ACCEPTED_SOURCE = new java.util.concurrent.atomic.AtomicReference<>();
+
+    /** Wrapper spec registered with NeoForge to capture original file existence and raw keys before correction. */
+    public static final net.neoforged.fml.config.IConfigSpec MIGRATING_SPEC = new MigratingConfigSpec(SPEC);
+
+    /** True while an ANS config migration write is in progress (guards reload callbacks against recursion). */
+    public static boolean isMigrationInProgress() {
+        return MIGRATION_IN_PROGRESS.get();
+    }
+
+    static ConfigMigrationEngine.KeyPaths migrationKeyPaths() {
+        return new ConfigMigrationEngine.KeyPaths(
+            CONFIG_SCHEMA_VERSION.getPath(),
+            INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.getPath(),
+            CONVERSION_POLICY.getPath(),
+            SOURCE_JAR_SYNERGY_MULTIPLIER.getPath(),
+            SOURCE_JAR_SCAN_INTERVAL_TICKS.getPath(),
+            MANA_UNIFICATION_MODE.getPath()
+        );
+    }
+
+    static void recordAcceptedSnapshot(ConfigMigrationEngine.MigrationSource source) {
+        PENDING_ACCEPTED_SOURCE.set(source);
+    }
+
+    private static final class MigratingConfigSpec implements net.neoforged.fml.config.IConfigSpec {
+        private final ModConfigSpec delegate;
+        private final ThreadLocal<Boolean> pendingFresh = new ThreadLocal<>();
+        private final ThreadLocal<ConfigMigrationEngine.MigrationSource> pendingSource = new ThreadLocal<>();
+
+        MigratingConfigSpec(ModConfigSpec delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return delegate.isEmpty();
+        }
+
+        @Override
+        public void validateSpec(net.neoforged.fml.config.ModConfig config) {
+            delegate.validateSpec(config);
+        }
+
+        @Override
+        public boolean isCorrect(com.electronwill.nightconfig.core.UnmodifiableCommentedConfig config) {
+            if (!isMigrationInProgress() && !Boolean.TRUE.equals(pendingFresh.get()) && !config.isEmpty()) {
+                byte[] rawBytes = null;
+                try {
+                    rawBytes = com.electronwill.nightconfig.toml.TomlFormat.instance()
+                        .createWriter().writeToString(config).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                } catch (Exception ignored) {
+                    rawBytes = null;
+                }
+                ConfigMigrationEngine.MigrationSource captured = ConfigMigrationEngine.capturePreCorrection(
+                    config, false, null, migrationKeyPaths());
+                pendingSource.set(new ConfigMigrationEngine.MigrationSource(
+                    captured.freshlyGenerated(),
+                    rawBytes,
+                    captured.originalSchema(),
+                    captured.hasExplicitCooldown(),
+                    captured.rawCooldownTicks(),
+                    captured.rawConversionPolicy(),
+                    captured.rawSourceMultiplier(),
+                    captured.rawSourceIntervalTicks(),
+                    captured.rawManaMode()
+                ));
+            }
+            return delegate.isCorrect(config);
+        }
+
+        @Override
+        public void correct(com.electronwill.nightconfig.core.CommentedConfig config) {
+            if (!isMigrationInProgress()) {
+                if (config.isEmpty()) {
+                    pendingFresh.set(Boolean.TRUE);
+                    pendingSource.remove();
+                } else if (pendingSource.get() == null) {
+                    byte[] rawBytes = null;
+                    try {
+                        rawBytes = com.electronwill.nightconfig.toml.TomlFormat.instance()
+                            .createWriter().writeToString(config).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    } catch (Exception ignored) {
+                        rawBytes = null;
+                    }
+                    ConfigMigrationEngine.MigrationSource captured = ConfigMigrationEngine.capturePreCorrection(
+                        config, false, null, migrationKeyPaths());
+                    pendingSource.set(new ConfigMigrationEngine.MigrationSource(
+                        false,
+                        rawBytes,
+                        captured.originalSchema(),
+                        captured.hasExplicitCooldown(),
+                        captured.rawCooldownTicks(),
+                        captured.rawConversionPolicy(),
+                        captured.rawSourceMultiplier(),
+                        captured.rawSourceIntervalTicks(),
+                        captured.rawManaMode()
+                    ));
+                }
+            }
+            delegate.correct(config);
+        }
+
+        @Override
+        public void acceptConfig(@org.jetbrains.annotations.Nullable ILoadedConfig config) {
+            delegate.acceptConfig(config);
+            boolean fresh = Boolean.TRUE.equals(pendingFresh.get());
+            ConfigMigrationEngine.MigrationSource captured = pendingSource.get();
+            pendingFresh.remove();
+            pendingSource.remove();
+            if (config != null && !isMigrationInProgress()) {
+                if (fresh) {
+                    ConfigMigrationEngine.MigrationSource freshSource = ConfigMigrationEngine.capturePreCorrection(
+                        config.config(), true, null, migrationKeyPaths());
+                    recordAcceptedSnapshot(freshSource);
+                } else if (captured != null) {
+                    recordAcceptedSnapshot(captured);
+                }
+            }
+        }
+    }
 
     /** The SERVER config file this world loaded, or null before one has loaded. */
     public static java.nio.file.Path loadedPath() {
@@ -900,42 +1030,58 @@ public class AnsConfig {
     }
 
     public static void onConfigLoaded(java.nio.file.Path configFile) {
-        loadedPath = configFile;
-        int schemaRead = CONFIG_SCHEMA_VERSION.get();
-        if (schemaRead >= CURRENT_SCHEMA_VERSION) return;
-        var logger = org.slf4j.LoggerFactory.getLogger(AnsConfig.class);
-        // Only an unstamped file can be new: NeoForge writes the spec default 0, and every load
-        // that completes a migration stamps the file, so a stamped file is never re-probed.
-        boolean fresh = schemaRead == 0 && isFreshlyGeneratedConfig(configFile);
-        // 3.3.5 first: it only ever preserves an existing world's behaviour, so it must apply
-        // even when the older step below cannot complete and defers the schema stamp.
-        if (schemaRead < INSCRIBED_COOLDOWN_SCHEMA) {
-            int fileTicks = INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.get();
-            int resolvedTicks = resolveInscribedCooldownTicks(fileTicks, schemaRead, fresh);
-            if (resolvedTicks != fileTicks) INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.set(resolvedTicks);
-            logger.info("ANS config migration: inscribed_ars_default_cooldown_ticks (absent) -> {} ({})", resolvedTicks,
-                fresh ? "freshly generated config: the shipped default"
-                    : resolvedTicks == 0 ? "config written before 3.3.5: no native cooldown, as before" : "explicit value kept");
+        if (!MIGRATION_IN_PROGRESS.compareAndSet(false, true)) {
+            return;
         }
-        if (schemaRead < 2) {
-            if (configFile == null || !java.nio.file.Files.exists(configFile)) return;
-            java.nio.file.Path backup = configFile.resolveSibling(configFile.getFileName() + ".pre-3.3.0.bak");
-            try {
-                if (!java.nio.file.Files.exists(backup)) java.nio.file.Files.copy(configFile, backup);
-            } catch (java.io.IOException error) {
-                logger.error("Config backup failed; migration will retry without changing saved settings: {}", backup, error);
-                return;
+        try {
+            loadedPath = configFile;
+            var logger = org.slf4j.LoggerFactory.getLogger(AnsConfig.class);
+            ConfigMigrationEngine.MigrationSource source = PENDING_ACCEPTED_SOURCE.getAndSet(null);
+            if (source == null) {
+                int schemaRead = CONFIG_SCHEMA_VERSION.get();
+                boolean fresh = schemaRead == 0 && isFreshlyGeneratedConfig(configFile);
+                source = new ConfigMigrationEngine.MigrationSource(
+                    fresh,
+                    null,
+                    schemaRead,
+                    false,
+                    INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.get(),
+                    CONVERSION_POLICY.get(),
+                    SOURCE_JAR_SYNERGY_MULTIPLIER.get(),
+                    SOURCE_JAR_SCAN_INTERVAL_TICKS.get(),
+                    MANA_UNIFICATION_MODE.get()
+                );
             }
-            double previous = SOURCE_JAR_SYNERGY_MULTIPLIER.get();
-            double migrated = com.otectus.arsnspells.util.SourceSynergyPolicy.migratePerScanMultiplier(
-                previous, SOURCE_JAR_SCAN_INTERVAL_TICKS.get());
-            SOURCE_JAR_SYNERGY_MULTIPLIER.set(migrated);
-            logger.info("ANS config migration: Source proximity multiplier {} per scan -> {} per second; backup {}. Conversion remains {}.",
-                previous, migrated, backup, CONVERSION_POLICY.get());
+
+            ConfigMigrationEngine.ExecutionResult result = ConfigMigrationEngine.execute(
+                configFile,
+                source,
+                migrationKeyPaths(),
+                CURRENT_SCHEMA_VERSION,
+                plan -> {
+                    synchronized (SAVE_LOCK) {
+                        if (plan.cooldownChanged()) {
+                            INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.set(plan.targetCooldownTicks());
+                        }
+                        if (plan.sourceMultiplierChanged()) {
+                            SOURCE_JAR_SYNERGY_MULTIPLIER.set(plan.targetSourceMultiplier());
+                        }
+                        CONFIG_SCHEMA_VERSION.set(plan.toSchema());
+                        SPEC.save();
+                    }
+                }
+            );
+
+            if (result.succeeded() && result.migrated() && result.plan() != null) {
+                logger.info("ANS config migrated from schema {} to schema {}:",
+                    result.plan().fromSchema(), result.plan().toSchema());
+                for (String line : result.plan().reportLines()) {
+                    logger.info(line);
+                }
+            }
+        } finally {
+            MIGRATION_IN_PROGRESS.set(false);
         }
-        CONFIG_SCHEMA_VERSION.set(CURRENT_SCHEMA_VERSION);
-        safeSave();
-        logger.info("ANS config migrated from schema {} to schema {}.", schemaRead, CURRENT_SCHEMA_VERSION);
     }
 
     /**

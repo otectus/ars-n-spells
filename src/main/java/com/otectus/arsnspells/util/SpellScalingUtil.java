@@ -160,8 +160,62 @@ public class SpellScalingUtil {
      */
     public static float combine(float globalPower, float schoolPower, float affinity,
                                 float resonance, float cap) {
-        float value = (globalPower + (schoolPower - 1.0f)) * affinity * resonance;
-        return Math.max(0.0f, Math.min(value, cap));
+        // ANS-33: sanitize non-finite inputs so NaN/Infinity never bypass Math.min(value, cap).
+        if (!Float.isFinite(globalPower) || !Float.isFinite(schoolPower)
+                || !Float.isFinite(affinity) || !Float.isFinite(resonance)
+                || !Float.isFinite(cap)) {
+            return 1.0f;
+        }
+        if (cap <= 0.0f) {
+            return 0.0f;
+        }
+        double value = ((double) globalPower + ((double) schoolPower - 1.0)) * (double) affinity * (double) resonance;
+        if (Double.isNaN(value)) {
+            return 1.0f;
+        }
+        if (value <= 0.0) {
+            return 0.0f;
+        }
+        if (value >= (double) cap) {
+            return cap;
+        }
+        float narrowed = (float) value;
+        return Float.isFinite(narrowed) ? Math.max(0.0f, Math.min(narrowed, cap)) : cap;
+    }
+
+    /**
+     * ANS-33: compute scaled Ars damage safely. Leaves non-finite or {@code <= 0} upstream hits
+     * untouched, skips invalid/non-finite multipliers or float overflow, and applies a nonnegative
+     * floor for legitimate negative modifiers.
+     */
+    public static java.util.Optional<Float> computeScaledArsDamage(float rawDamage, float multiplier) {
+        if (!Float.isFinite(rawDamage) || rawDamage <= 0.0f || !Float.isFinite(multiplier)) {
+            return java.util.Optional.empty();
+        }
+        double scaled = (double) rawDamage * (double) multiplier;
+        if (!Double.isFinite(scaled)) {
+            return java.util.Optional.empty();
+        }
+        float result = (float) Math.max(0.0, scaled);
+        return Float.isFinite(result) ? java.util.Optional.of(result) : java.util.Optional.empty();
+    }
+
+    /**
+     * ANS-33: compute Iron's damage with flat Ars perk bonus safely. Preserves zeroed, negative,
+     * or non-finite upstream hits untouched, skips non-finite bonuses or float overflow, and
+     * applies a nonnegative floor for legitimate negative modifiers.
+     */
+    public static java.util.Optional<Float> computeScaledIronsDamage(float nativeAmount, double flatBonus) {
+        if (!Float.isFinite(nativeAmount) || nativeAmount <= 0.0f
+                || !Double.isFinite(flatBonus) || flatBonus == 0.0) {
+            return java.util.Optional.empty();
+        }
+        double sum = (double) nativeAmount + flatBonus;
+        if (!Double.isFinite(sum)) {
+            return java.util.Optional.empty();
+        }
+        float result = (float) Math.max(0.0, sum);
+        return Float.isFinite(result) ? java.util.Optional.of(result) : java.util.Optional.empty();
     }
 
     /**
@@ -188,57 +242,65 @@ public class SpellScalingUtil {
     public static SpellPowerBreakdown getMultiplierForCaster(Player player, Spell spell,
                                                              @javax.annotation.Nullable
                                                              com.hollingsworth.arsnouveau.api.spell.SpellContext context) {
-        float globalPower = (float) player.getAttributeValue(AttributeRegistry.SPELL_POWER);
+        double rawGlobal = player.getAttributeValue(AttributeRegistry.SPELL_POWER);
+        if (!Double.isFinite(rawGlobal) || !Float.isFinite((float) rawGlobal)) {
+            return new SpellPowerBreakdown(1.0f, null, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+        }
+        float globalPower = (float) rawGlobal;
 
         SpellAnalysis.Result analysis = SpellAnalysis.analyze(spell, context);
         String school = analysis.schoolKey();
 
-        // Additive scaling: base power + (elemental bonus - 1.0) prevents exponential stacking.
-        //
-        // This uses the SAME schools the rest of the mod uses. It previously called
-        // SpellAnalysis, discarded the answer, and re-derived the element with a different
-        // substring test over the map - so Firework counted as generic for affinity but
-        // matched "fire" for scaling, glyph_ender_inventory scaled as ender, and a path
-        // containing two element words resolved by hash iteration order.
-        //
-        // A spell may resolve to several schools; collect the caster's attribute for each one
-        // Iron's actually has, then let the policy pick a single value out of them. The policy
-        // is read once here, not once per school.
         MultiSchoolPowerPolicy policy =
             MultiSchoolPowerPolicy.fromString(AnsConfig.MULTI_SCHOOL_POWER_POLICY.get());
         Map<String, Float> schoolPowers = new LinkedHashMap<>();
+        boolean invalidSchoolContribution = false;
         for (String candidate : analysis.allSchoolKeys()) {
-            Holder<Attribute> elemental = com.otectus.arsnspells.compat.IronsSchoolAttributes.power(candidate);
-            if (elemental != null && player.getAttribute(elemental) != null) {
-                schoolPowers.put(candidate, (float) player.getAttributeValue(elemental));
+            java.util.OptionalDouble publicPower =
+                com.otectus.arsnspells.compat.IronsSchoolAttributes.powerFor(candidate, player);
+            if (publicPower.isPresent()) {
+                double rawSchool = publicPower.getAsDouble();
+                if (!Double.isFinite(rawSchool) || !Float.isFinite((float) rawSchool)) {
+                    invalidSchoolContribution = true;
+                    break;
+                }
+                schoolPowers.put(candidate, (float) rawSchool);
             }
+        }
+        if (invalidSchoolContribution) {
+            return new SpellPowerBreakdown(globalPower, school, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f);
         }
         SchoolAggregate aggregate = aggregateSchoolPower(policy, schoolPowers, school);
         String matchedSchool = aggregate.matchedSchool();
         float schoolPower = aggregate.schoolPower();
 
-        // Apply affinity bonus: 0.5% per affinity level for the matching school.
-        // The key is the same one AffinityHandler stored under, so the lookup hits
-        // the correct track (including the aqua/geo/wind ars_n_spells:* tracks).
         float affinity = 1.0f;
         if (AnsConfig.ENABLE_AFFINITY_SYSTEM.get()) {
-            String affinityKey = com.otectus.arsnspells.compat.IronsSchoolAttributes.power(school) == null ? null : school;
+            String affinityKey = com.otectus.arsnspells.compat.IronsSchoolAttributes.hasRegisteredSchool(school) ? school : null;
             if (affinityKey != null) {
                 affinity = AffinityBonuses.getAttributeMultiplier(player, affinityKey);
             }
         }
 
-        // Apply resonance multiplier from cross-mod mana synergy. enable_ars_resonance is
-        // the per-direction toggle the config has always advertised and nothing ever read;
-        // this is the Ars half of it.
         float resonance = 1.0f;
         if (AnsConfig.flag(AnsConfig.ENABLE_RESONANCE_SYSTEM, false)
             && AnsConfig.flag(AnsConfig.ENABLE_ARS_RESONANCE, true)) {
-            resonance = (float) ResonanceManager.getResonance(player);
+            double rawRes = ResonanceManager.getResonance(player);
+            if (!Double.isFinite(rawRes) || !Float.isFinite((float) rawRes)) {
+                return new SpellPowerBreakdown(globalPower, matchedSchool, schoolPower, 1.0f, 1.0f, 1.0f, 1.0f);
+            }
+            resonance = (float) rawRes;
         }
 
-        float cap = AnsConfig.SPELL_POWER_CAP.get().floatValue();
-        float uncapped = (globalPower + (schoolPower - 1.0f)) * affinity * resonance;
+        double rawCap = AnsConfig.SPELL_POWER_CAP.get();
+        if (!Double.isFinite(rawCap) || !Float.isFinite((float) rawCap) || !Float.isFinite(affinity)) {
+            return new SpellPowerBreakdown(globalPower, matchedSchool, schoolPower, 1.0f, resonance, 1.0f, 1.0f);
+        }
+        float cap = (float) rawCap;
+        double uncappedDouble = ((double) globalPower + ((double) schoolPower - 1.0)) * (double) affinity * (double) resonance;
+        float uncapped = Double.isFinite(uncappedDouble) && Float.isFinite((float) uncappedDouble)
+            ? (float) uncappedDouble
+            : combine(globalPower, schoolPower, affinity, resonance, cap);
         float multiplier = combine(globalPower, schoolPower, affinity, resonance, cap);
         return new SpellPowerBreakdown(globalPower, matchedSchool, schoolPower, affinity,
                                        resonance, uncapped, multiplier);

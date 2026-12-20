@@ -1,10 +1,10 @@
-# Testing Guide — Ars 'n' Spells 3.5.0 (NeoForge 1.21.1)
+# Testing Guide — Ars 'n' Spells 3.5.1 (NeoForge 1.21.1)
 
 This guide covers automated and manual verification scenarios for Ars 'n' Spells **on NeoForge 1.21.1** (superseding the pre-port Forge 1.20.1 Covenant/LP notes — those systems are Forge 1.20.1-only; see [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) and the [CHANGELOG](CHANGELOG.md)).
 
 For an at-a-glance description of features and configuration, start with the [README](README.md). For the change history, see [CHANGELOG.md](CHANGELOG.md).
 
-> **Status (3.5.0).** Every core NeoForge subsystem — mana unification, cross-cast, Ars spells in Iron's native spell wheel, the Spell Loom, Glyph Press & imported glyphs, rituals, chunked affinity sync & persistent fractional decay, progression, resonance, cooldowns, and equipment scaling — is live and verified across `runGameTestServer` profiles (`absent`, `loaded`, `addons`, `hazennstuff`), JUnit unit tests, Python tooling checks, and `verify_loader_parity.py`. The remaining manual items below cover client visual inspection and full modpack interaction.
+> **Status (3.5.1).** Every core NeoForge subsystem — mana unification, cross-cast, Ars spells in Iron's native spell wheel, the Spell Loom, Glyph Press & imported glyphs (with restored 3.5.1 block textures and `neoforge_data` emissivity), rituals (including Mana Well stasis parity), chunked affinity sync & persistent fractional decay, progression, resonance, cooldowns, and equipment scaling — is live and verified across `runGameTestServer` profiles (`absent`, `loaded`, `addons`, `hazennstuff`, Iron's version sweeps), JUnit unit tests, Python tooling checks, and `verify_loader_parity.py`. The remaining manual items below cover client visual inspection and full modpack interaction.
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ For an at-a-glance description of features and configuration, start with the [RE
 
 The previous Forge 1.20.1 testing guide also referenced Covenant of the Seven (Sanctified Legacy) and Blood Magic. Both prerequisites are Forge 1.20.1-only — see [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md).
 
-Drop `build/libs/ars_n_spells-3.5.0.jar` into the instance's `mods/` folder alongside the dependencies. The Gradle dev environment exposes `runClient`, `runServer`, `runGameTestServer`, and `runData` tasks.
+Drop `build/libs/ars_n_spells-3.5.1.jar` into the instance's `mods/` folder alongside the dependencies. The Gradle dev environment exposes `runClient`, `runServer`, `runGameTestServer`, and `runData` tasks.
 
 To enable verbose log output during testing, set in the world's `serverconfig/ars_n_spells-server.toml`:
 

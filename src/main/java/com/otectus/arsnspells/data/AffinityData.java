@@ -142,7 +142,11 @@ public class AffinityData {
     }
 
     public void addLevel(String schoolKey, int amount) {
-        setLevel(schoolKey, getLevel(schoolKey) + amount);
+        // ANS-29: promote to long before adding so large gains (e.g., 1 + Integer.MAX_VALUE)
+        // saturate cleanly to [0, 100] instead of wrapping negative (matching Forge 1.20.1).
+        long sum = (long) getLevel(schoolKey) + (long) amount;
+        int clamped = (int) Math.max(0L, Math.min(100L, sum));
+        levels.put(schoolKey, clamped);
         if (amount > 0) {
             decay.clear(schoolKey);
         }

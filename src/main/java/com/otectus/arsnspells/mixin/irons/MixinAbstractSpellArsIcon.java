@@ -1,16 +1,15 @@
 package com.otectus.arsnspells.mixin.irons;
 
+import com.otectus.arsnspells.client.icons.CarrierRenderContext;
 import com.otectus.arsnspells.spell.CrossModSpell;
-import com.otectus.arsnspells.spell.CrossModSpellComponents;
-import com.otectus.arsnspells.spell.IronsBookBindingUtil;
 import com.otectus.arsnspells.spell.irons.ArsCrossProxySpell;
+import com.otectus.arsnspells.spell.irons.ProxyCarrierResolver;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,16 +17,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Client-only: substitutes the per-spell custom name and nature-themed icon for
- * Ars cross-cast proxy spells in Iron's native spell wheel / bar / tooltips. The
- * data is read from the casting book's cross-cast sidecar component, keyed by
- * the proxy's pool id.
+ * Ars cross-cast proxy spells in Iron's native spell wheel / bar / tooltips (ANS-08).
  *
- * <p>Both injects use {@code require = 0}: these are cosmetic overrides, so a
- * signature change in a future Iron's version should degrade to the static
- * fallback rather than crash the client. (On Iron's 1.21.1
- * {@code getSpellIconResource} is {@code final} — injection still applies; the
- * un-mixed fallback resolves to {@code textures/gui/spell_icons/ars_cross_k.png},
- * which we also ship.)
+ * <p>Resolution order:
+ * <ol>
+ *   <li>Active {@link CarrierRenderContext.Scope} (tooltip stack, wheel option, or spell-bar option).
+ *       An explicit scoped stack or slot is authoritative: a miss or duplicate yields the neutral fallback
+ *       rather than falling back to a different book.</li>
+ *   <li>Actual selected HUD slot from {@code ClientMagicData.getSpellSelectionManager().getSelection()}.
+ *       An explicit stale/ambiguous slot stays unresolved.</li>
+ *   <li>Context-free fallback via {@link ProxyCarrierResolver#unambiguous} ONLY when no render scope
+ *       and no slot information exist.</li>
+ * </ol>
  */
 @Mixin(value = AbstractSpell.class, remap = false)
 public abstract class MixinAbstractSpellArsIcon {
@@ -50,9 +51,6 @@ public abstract class MixinAbstractSpellArsIcon {
         }
         Player player = Minecraft.getInstance().player;
         CrossModSpell entry = player == null ? null : arsnspells$entry(player, proxy.getPoolId());
-        // Player-chosen icon symbol wins; nature is the fallback. The symbol is
-        // whitelisted against ICON_SYMBOLS so unknown component data can't resolve
-        // to a missing texture (purple checkerboard in the wheel).
         String symbol = entry == null ? "" : entry.iconSymbol().orElse("");
         String nature = entry == null ? "" : entry.nature().orElse("");
         cir.setReturnValue(com.otectus.arsnspells.client.icons.SpellIconRegistry.INSTANCE.resolve(symbol, nature));
@@ -62,42 +60,50 @@ public abstract class MixinAbstractSpellArsIcon {
         if (player == null) {
             return null;
         }
-        var hovered = com.otectus.arsnspells.client.icons.CarrierRenderContext.current();
-        if (hovered != null) {
-            var carrier = com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.from(hovered, poolId);
+        // 1. Lexically scoped tooltip / wheel-option / spell-bar-option context is authoritative.
+        CarrierRenderContext.Scope scope = CarrierRenderContext.currentScope();
+        if (scope != null) {
+            if (scope.stack() != null) {
+                ProxyCarrierResolver.Carrier carrier = ProxyCarrierResolver.from(scope.stack(), poolId);
+                return carrier == null ? null : carrier.entry();
+            }
+            if (scope.slot() != null && !scope.slot().isEmpty()) {
+                ProxyCarrierResolver.Carrier carrier = ProxyCarrierResolver.inSelectionSlot(player, scope.slot(), poolId);
+                return carrier == null ? null : carrier.entry();
+            }
+            // Explicit empty/stale render scope: render neutral icon rather than guessing another book.
+            return null;
+        }
+
+        // 2. HUD rendering (cast bar / active spell): use the actual currently selected slot.
+        String selectedSlot = arsnspells$actualSelectedSlot(poolId);
+        if (selectedSlot != null) {
+            ProxyCarrierResolver.Carrier carrier = ProxyCarrierResolver.inSelectionSlot(player, selectedSlot, poolId);
             return carrier == null ? null : carrier.entry();
         }
-        // The wheel, the spell bar and the cast HUD draw the entry Iron's selection lists: name
-        // the carrier by that entry's slot before falling back to an unambiguous carried book.
-        var carrier = com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.inSelectionSlot(
-            player, arsnspells$selectionSlot(poolId), poolId);
-        if (carrier == null) carrier = com.otectus.arsnspells.spell.irons.ProxyCarrierResolver.unambiguous(player, poolId);
+
+        // 3. Fallback ONLY when no render scope and no slot information exist.
+        ProxyCarrierResolver.Carrier carrier = ProxyCarrierResolver.unambiguous(player, poolId);
         return carrier == null ? null : carrier.entry();
     }
 
-    /** The selection slot of the local player's wheel entry for this proxy, or null. */
-    private static String arsnspells$selectionSlot(int poolId) {
+    /** The actual selected HUD slot when that selection matches {@code poolId}, or null if no slot info exists. */
+    private static String arsnspells$actualSelectedSlot(int poolId) {
         try {
             var manager = io.redspace.ironsspellbooks.player.ClientMagicData.getSpellSelectionManager();
-            if (manager == null) return null;
-            for (var option : manager.getAllSpells()) {
-                if (option != null && option.spellData != null
-                    && option.spellData.getSpell() instanceof ArsCrossProxySpell listed && listed.getPoolId() == poolId) {
-                    return option.slot;
-                }
+            if (manager == null) {
+                return null;
+            }
+            var selected = manager.getSelection();
+            if (selected != null && selected.spellData != null
+                && selected.spellData.getSpell() instanceof ArsCrossProxySpell listed
+                && listed.getPoolId() == poolId
+                && selected.slot != null && !selected.slot.isEmpty()) {
+                return selected.slot;
             }
         } catch (RuntimeException | LinkageError unavailable) {
             // Cosmetic: an Iron's API change degrades to the unambiguous lookup.
         }
         return null;
-    }
-
-    private static CrossModSpell arsnspells$entryFrom(ItemStack stack, int poolId) {
-        if (stack == null || stack.isEmpty()
-            || !IronsBookBindingUtil.isIronsSpellBook(stack)
-            || !CrossModSpellComponents.has(stack)) {
-            return null;
-        }
-        return CrossModSpellComponents.findEntryByProxyPoolId(stack, poolId).orElse(null);
     }
 }

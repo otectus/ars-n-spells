@@ -19,13 +19,6 @@ public abstract class MixinManaRegenTick {
                 && com.otectus.arsnspells.compat.ChronomancyCompat.isManaRegenFrozen(player)) {
             return;
         }
-        if (player != null) {
-            ArsRegenTickScope.enter(player.getUUID());
-        }
-        try {
-            original.call(event);
-        } finally {
-            ArsRegenTickScope.exit();
-        }
+        ArsRegenTickScope.run(player == null ? null : player.getUUID(), () -> original.call(event));
     }
 }

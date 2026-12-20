@@ -45,11 +45,13 @@ public final class IronsInscriptionPolicy {
         /** Malformed scroll with no readable native container; Iron's would NPE on it. */
         REJECT_NO_CONTAINER,
         /** An ANS carrier whose payload ANS refuses to bind. */
-        REJECT_INVALID;
+        REJECT_INVALID,
+        /** More than one spellbook is stacked in the book slot (ANS-05). */
+        REJECT_STACKED_BOOK;
 
         /** True when the table must do nothing at all and say why. */
         public boolean isRejection() {
-            return this == REJECT_NO_CONTAINER || this == REJECT_INVALID;
+            return this == REJECT_NO_CONTAINER || this == REJECT_INVALID || this == REJECT_STACKED_BOOK;
         }
 
         /** True when ANS takes the click over and performs the bind itself. */
@@ -59,6 +61,9 @@ public final class IronsInscriptionPolicy {
 
         /** Translation key for the message shown to the player on a rejection. */
         public String messageKey() {
+            if (this == REJECT_STACKED_BOOK) {
+                return "message.ars_n_spells.bind.stacked_book";
+            }
             return this == REJECT_INVALID
                 ? "message.ars_n_spells.bind.invalid_carrier"
                 : "message.ars_n_spells.inscription.no_container";
@@ -68,31 +73,48 @@ public final class IronsInscriptionPolicy {
     private IronsInscriptionPolicy() {}
 
     /**
-     * Evaluate the stack sitting in the table's scroll slot.
+     * Read-only evaluation of the stack sitting in the table's scroll slot.
      *
-     * <p>A legacy carrier is reconciled <em>before</em> classification, not after: something
-     * already holds the stack, the repair is deterministic, and a container-less carrier that
-     * was classified first would be branded {@code INVALID} and refused forever even though
-     * its Ars payload is perfectly good. Repairing here also means the same scroll stops
-     * being a crash risk everywhere else, not just in front of this guard.
+     * <p>Never mutates {@code scroll}. A validated single-entry legacy carrier with a genuinely
+     * absent native container is previewed on a defensive copy so the table can accept it for
+     * server-side staged repair and binding, while present-but-invalid containers, provider
+     * failures and rejected scrolls remain byte-identical to their originals.
      */
     public static Verdict evaluate(ItemStack scroll) {
+        return evaluate(scroll, ItemStack.EMPTY);
+    }
+
+    /**
+     * Read-only evaluation of both table slots (scroll + book). Mirrors the single-book rule
+     * ({@code book.getCount() == 1}) in table previews without mutating either stack (ANS-05).
+     */
+    public static Verdict evaluate(ItemStack scroll, ItemStack book) {
         if (scroll == null || scroll.isEmpty() || !IronsBookBindingUtil.isIronsScroll(scroll)) {
             return Verdict.ALLOW;
         }
-        boolean hasSidecar = CrossModSpellComponents.has(scroll);
-        if (hasSidecar && IronsCompat.isLoaded()) {
-            CarrierReconciler.reconcile(scroll);
-        }
+        boolean hasSidecar = CrossModSpellComponents.has(scroll)
+            || CrossModSpellComponents.hasUnsupportedFormat(scroll);
         switch (ScrollKind.classify(scroll)) {
             case ANS_CARRIER:
-                return Verdict.BIND_CARRIER;
+                return isStackedBook(book) ? Verdict.REJECT_STACKED_BOOK : Verdict.BIND_CARRIER;
             case INVALID:
+                if (hasSidecar && IronsCompat.isLoaded() && CarrierReconciler.canRepairLegacyCarrier(scroll)) {
+                    ItemStack preview = scroll.copyWithCount(1);
+                    if (IronsScrollFactory.initializeCarrierContainer(preview)
+                        && ScrollKind.classify(preview) == ScrollKind.ANS_CARRIER) {
+                        return isStackedBook(book) ? Verdict.REJECT_STACKED_BOOK : Verdict.BIND_CARRIER;
+                    }
+                }
                 // Which rejection depends on which invariant broke: a sidecar we cannot read
                 // is an ANS problem, no readable container is the Iron's crash.
                 return hasSidecar ? Verdict.REJECT_INVALID : Verdict.REJECT_NO_CONTAINER;
             default:
                 return Verdict.ALLOW;
         }
+    }
+
+    private static boolean isStackedBook(ItemStack book) {
+        return book != null && !book.isEmpty() && book.getCount() != 1
+            && IronsBookBindingUtil.isIronsSpellBook(book);
     }
 }

@@ -15,6 +15,6 @@ public class AffinitySyncOnLoginHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        CapabilityResyncHandler.syncAffinity(player);
+        CapabilityResyncHandler.syncAffinityIfChanged(player, false);
     }
 }

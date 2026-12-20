@@ -39,7 +39,7 @@ Ars 'n' Spells maintains active releases on **Minecraft 1.20.1 (Forge)** and **M
 
 On Forge, Iron's 3.15.0 reports parse errors for `irons_spellbooks:expulsion_ring`, `irons_spellbooks:chests/citadel/citadel_tomes`, and `irons_spellbooks:chests/trial_chambers/additional_ominous_vault_loot`. The same three errors reproduced on an Ars and Iron's server with ANS removed. Iron's 3.16.4 is the recommended Forge verification pin. The supported minimum remains 3.15.0.
 
-The `3.5.0` builds advance dedicated startup, save-safety, and dual-loader parity checks across Forge `47.4.10` (`3.15.0` compile pin, verified `3.15.0`–`3.16.4`) and NeoForge `21.1.248` (`3.16.3` compile pin, verified `3.15.0`–`3.16.4`). Forge `3.15.0` upstream recipe/loot parse warnings (`expulsion_ring`, `citadel_tomes`, `additional_ominous_vault_loot`) and Deeper and Darker `1.4.0-1.20.1` dedicated-server `HumanoidModel` crashes remain upstream issues reproducible with ANS removed.
+The `3.5.1` builds advance data integrity, workstation recovery, integration isolation, combat/mana numeric safety, and dual-loader parity checks across Forge `47.4.10` (declared `[47,)`, with tested Iron's Spellbooks jars requiring `47.4.0+`; `3.15.0` compile pin, verified `3.15.0`–`3.16.4`, protocol `14`) and NeoForge `21.1.248` (`[21.1.0,21.2)`; `3.16.3` compile pin, verified `3.15.0`–`3.16.4`, protocol `15`). Forge `3.15.0` upstream recipe/loot parse warnings (`expulsion_ring`, `citadel_tomes`, `additional_ominous_vault_loot`) and Deeper and Darker `1.4.0-1.20.1` dedicated-server `HumanoidModel` crashes remain upstream issues reproducible with ANS removed.
 
 ### One Mana Bar Compatibility (`#12`)
 

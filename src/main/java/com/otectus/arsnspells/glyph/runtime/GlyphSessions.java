@@ -592,9 +592,12 @@ public final class GlyphSessions {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!event.getEntity().level().isClientSide()) {
-            closeAllFor(event.getEntity().getUUID(), "owner logged out");
-            OUTCOMES.remove(event.getEntity().getUUID());
-            EXPIRED.values().removeIf(event.getEntity().getUUID()::equals);
+            UUID playerId = event.getEntity().getUUID();
+            closeAllFor(playerId, "owner logged out");
+            OUTCOMES.remove(playerId);
+            EXPIRED.values().removeIf(playerId::equals);
+            // ANS-23: clear per-player debug payment history after closing sessions and final releases.
+            com.otectus.arsnspells.casting.PaymentTimeline.clear(playerId);
         }
     }
 
@@ -637,6 +640,8 @@ public final class GlyphSessions {
         ROOTS.clear();
         CONTINUATIONS.clear();
         OUTCOMES.clear();
+        // ANS-23: drain debug payment histories after session teardown completes.
+        com.otectus.arsnspells.casting.PaymentTimeline.clearAll();
     }
 
     static void recordOutcome(ServerPlayer player, com.otectus.arsnspells.glyph.ImportedGlyphKey key, int level,

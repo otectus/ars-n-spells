@@ -36,8 +36,10 @@ class ClientPolicyTest {
     void hybridBarChoiceIsNormalized() {
         assertTrue(new AnsSettings.ClientPolicy("IRONS", true, true, true).hybridShowsIrons());
         assertFalse(new AnsSettings.ClientPolicy("ars", true, true, true).hybridShowsIrons());
-        assertFalse(new AnsSettings.ClientPolicy("bogus", true, true, true).hybridShowsIrons(), "anything else is the Ars bar");
-        assertFalse(new AnsSettings.ClientPolicy(null, true, true, true).hybridShowsIrons());
+        assertFalse(new AnsSettings.ClientPolicy(" ARS ", true, true, true).hybridShowsIrons());
+        assertTrue(new AnsSettings.ClientPolicy("bogus", true, true, true).hybridShowsIrons(),
+            "invalid hybrid_mana_bar must fall back to the declared 'irons' default (ANS-04)");
+        assertTrue(new AnsSettings.ClientPolicy(null, true, true, true).hybridShowsIrons());
     }
 
     @Test

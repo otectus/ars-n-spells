@@ -37,6 +37,7 @@ public final class NativeManaAccess {
         return new Scoped(delegate, unit);
     }
     private record Scoped(IManaBridge delegate, ResourceUnit unit) implements IManaBridge {
+            public java.util.Optional<PoolReading> readCheckedPool(Player p) { return with(p, unit, () -> delegate.readCheckedPool(p)); }
             public double transactionMana(Player p) { return with(p, unit, () -> delegate.transactionMana(p)); }
             public double transactionMax(Player p) { return with(p, unit, () -> delegate.transactionMax(p)); }
             public boolean transactionDebit(Player p, double amount) { return with(p, unit, () -> delegate.transactionDebit(p, amount)); }

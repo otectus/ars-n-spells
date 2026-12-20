@@ -88,7 +88,7 @@ public final class ManaRegenBridge {
         public static ConversionMode fromString(String s) {
             if (s == null) return EQUAL_EFFECT;
             try {
-                return ConversionMode.valueOf(s.trim().toUpperCase());
+                return ConversionMode.valueOf(s.trim().toUpperCase(java.util.Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 return EQUAL_EFFECT;
             }

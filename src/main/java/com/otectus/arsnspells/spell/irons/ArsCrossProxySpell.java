@@ -174,7 +174,10 @@ public class ArsCrossProxySpell extends AbstractSpell {
                         + "stray scroll from before the proxies were made unlootable",
                     poolId, player.getGameProfile().getName(), castSource);
             }
-            if (neutralizeStrayCarrier(player, playerMagicData)) {
+            if (ProxyCarrierResolver.isCastingCarrierAmbiguous(player, playerMagicData, poolId)) {
+                player.displayClientMessage(
+                    Component.translatable("message.ars_n_spells.crosscast.proxy.ambiguous", poolId), true);
+            } else if (neutralizeStrayCarrier(player, playerMagicData)) {
                 player.displayClientMessage(
                     Component.translatable("message.ars_n_spells.crosscast.proxy.stray_scroll"), true);
             } else {
@@ -253,15 +256,6 @@ public class ArsCrossProxySpell extends AbstractSpell {
         return ArsCrossProxyHiding.neutralizeStrayProxyScroll(magicData.getPlayerCastingItem())
             || ArsCrossProxyHiding.neutralizeStrayProxyScroll(player.getMainHandItem())
             || ArsCrossProxyHiding.neutralizeStrayProxyScroll(player.getOffhandItem());
-    }
-
-    /** The carrier view of {@code stack}, or null when it holds no entry for this pool id. */
-    private Carrier carrierOf(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return null;
-        }
-        Optional<CrossModSpell> entry = CrossModSpellComponents.findEntryByProxyPoolId(stack, poolId);
-        return entry.map(e -> new Carrier(stack, e)).orElse(null);
     }
 
     /** A resolved book and the sidecar entry on it that belongs to this proxy. */

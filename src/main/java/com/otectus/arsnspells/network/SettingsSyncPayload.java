@@ -24,6 +24,7 @@ public record SettingsSyncPayload(AnsSettings.Snapshot snapshot) implements Cust
     }
 
     public static void handleOnClient(SettingsSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> com.otectus.arsnspells.client.ClientSettings.accept(payload.snapshot));
+        long capturedEpoch = com.otectus.arsnspells.client.ClientConnectionEpoch.current();
+        context.enqueueWork(() -> com.otectus.arsnspells.client.ClientSettings.accept(payload.snapshot, capturedEpoch));
     }
 }

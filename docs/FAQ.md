@@ -73,7 +73,7 @@ Ars 'n' Spells normally retains copies of activated optional addon catalogs unde
 ```
 
 ### Multiplayer login fails with a network/protocol mismatch
-Make sure client and server run the **same Ars 'n' Spells version** (`3.5.0` / protocol `13` on `1.20.1` Forge; `3.5.0` / protocol `15` on `1.21.1` NeoForge; `3.4.7` added adapter contract checks on join and `3.5.0` uses protocols `13`/`15`) and matching optional catalog settings (`config/ars_n_spells/bundled_catalogs.json` / `config/ars_n_spells/glyph_catalogs/`).
+Make sure client and server run the **same Ars 'n' Spells version** (`3.5.1` / protocol `14` on `1.20.1` Forge; `3.5.1` / protocol `15` on `1.21.1` NeoForge; `3.5.1` widened Forge `GlyphPressMenu` progress/duration sync slots to full 32-bit integers) and matching optional catalog settings (`config/ars_n_spells/bundled_catalogs.json` / `config/ars_n_spells/glyph_catalogs/`).
 
 ---
 

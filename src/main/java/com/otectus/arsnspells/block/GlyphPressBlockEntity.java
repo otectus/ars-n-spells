@@ -88,7 +88,15 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
     public static final java.util.concurrent.atomic.AtomicLong SOURCE_SCANS = new java.util.concurrent.atomic.AtomicLong();
     public static final java.util.concurrent.atomic.AtomicLong PLANS = new java.util.concurrent.atomic.AtomicLong();
 
+    private final java.util.List<CompoundTag> recoveryRecords = new java.util.ArrayList<>();
+    private boolean inventorySuspended;
+
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
+        @Override
+        public void setSize(int size) {
+            super.setSize(SLOT_COUNT);
+        }
+
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             if (locked(slot)) return false;
@@ -311,6 +319,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         source.setFree(Math.min(MAX_HELD_SOURCE, source.free() + reserved));
         reserved = 0;
         job = null;
+        inventorySuspended = false;
         phase = Phase.NONE;
         progress = 0;
         lastEnd = reasonKey;
@@ -323,15 +332,30 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         press.tickServer();
     }
 
+    private boolean workingStateReconciled;
+
     private void tickServer() {
-        if (job == null || level == null) return;
+        if (level == null || level.isClientSide()) return;
+        // Reconcile the saved WORKING blockstate against actual job presence on the first server
+        // tick after load, including when a missing or malformed job cleared job == null (ANS-16).
+        if (!workingStateReconciled) {
+            workingStateReconciled = true;
+            setWorking(job != null);
+        }
+        if (job == null) return;
+        if (inventorySuspended) return;
         GlyphBehaviorSnapshot snapshot = GlyphBehavior.current();
         if (!snapshot.settings().pressEnabled()) {
             cancel(GlyphPressPlan.Reason.PRESS_DISABLED.translationKey());
             return;
         }
+        // Pause ALL job work (reserving, pulling Source, advancing progress, sounds, completion)
+        // while awaiting authoritative Iron's config, retaining valid reservation & progress (ANS-16).
+        if (snapshot.ironsConfigPending()) {
+            return;
+        }
         int generation = GlyphBehavior.workstationRevision();
-        if (!snapshot.ironsConfigPending() && validatedGeneration != generation) {
+        if (validatedGeneration != generation) {
             var terms = plan(null);
             if (!validateJob(terms, job)) return;
             validatedGeneration = generation;
@@ -566,11 +590,20 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
 
     // ---- Persistence ----
 
+    public java.util.List<CompoundTag> recoveryRecords() {
+        return java.util.Collections.unmodifiableList(recoveryRecords);
+    }
+
+    public boolean isInventorySuspended() {
+        return inventorySuspended;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("press_schema", SCHEMA);
         tag.put("items", items.serializeNBT(registries));
+        WorkstationInventoryCodec.saveRecoveryRecords(tag, recoveryRecords);
         tag.putInt("source", source.free());
         tag.putInt("color", color);
         tag.putInt("job_generation", jobGeneration);
@@ -587,6 +620,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         job = null;
+        inventorySuspended = false;
+        workingStateReconciled = false;
         phase = Phase.NONE;
         progress = 0;
         reserved = 0;
@@ -595,7 +630,17 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         nextSourceScan = -1;
         nextOutputRetry = 0;
         jobGeneration = Math.max(0, tag.getInt("job_generation"));
-        if (tag.contains("items")) items.deserializeNBT(registries, tag.getCompound("items"));
+        WorkstationInventoryCodec.DecodeResult<ItemStack> decoded =
+            WorkstationInventoryCodec.decode(tag, SLOT_COUNT, registries);
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            items.setStackInSlot(i, decoded.slots().get(i));
+        }
+        recoveryRecords.clear();
+        recoveryRecords.addAll(decoded.recoveryRecords());
+        if (decoded.hadAnomaly()) {
+            LOGGER.warn("[GlyphPress] {} loaded malformed inventory ({}); kept {} recovery record(s) without dropping items on load",
+                worldPosition, String.join("; ", decoded.warnings()), recoveryRecords.size());
+        }
         // 3.4.1: saved Source is bounded; corrupt data is not value.
         source.setFree(Math.max(0, Math.min(MAX_HELD_SOURCE, tag.getInt("source"))));
         color = tag.contains("color") ? tag.getInt("color") : color;
@@ -607,10 +652,13 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         // A reservation is only recovered when it is a validated amount: no larger than the job's own
         // cost, which is itself within the schema's bound. A corrupt field never mints Source.
         int savedReserve = validatedReservation(saved, loaded);
-        boolean invalidRunningState = loaded != null
-            && (loadedPhase == Phase.RUNNING || loadedPhase == Phase.OUTPUT_BLOCKED)
-            && savedReserve < loaded.source();
-        if (loaded == null || loadedPhase == Phase.NONE || invalidRunningState) {
+        int rawProgress = saved.contains("progress", net.minecraft.nbt.Tag.TAG_INT) ? saved.getInt("progress") : -1;
+        boolean invalidProgress = loaded != null && (rawProgress < 0 || rawProgress > loaded.ticks());
+        boolean invalidRunningState = loaded != null && (
+            ((loadedPhase == Phase.RUNNING || loadedPhase == Phase.OUTPUT_BLOCKED) && savedReserve < loaded.source())
+            || (loadedPhase == Phase.OUTPUT_BLOCKED && rawProgress < loaded.ticks())
+            || (loadedPhase == Phase.WAITING_SOURCE && rawProgress > 0));
+        if (loaded == null || loadedPhase == Phase.NONE || invalidProgress || invalidRunningState) {
             // An unreadable, future, or inconsistent job is cancelled on load: its items are
             // already unlocked, and its validated reservation goes back to the buffer.
             source.setFree(Math.min(MAX_HELD_SOURCE, source.free() + savedReserve));
@@ -620,10 +668,15 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         }
         job = loaded;
         phase = loadedPhase;
-        progress = Math.max(0, Math.min(saved.getInt("progress"), loaded.ticks()));
+        progress = rawProgress;
         reserved = phase == Phase.WAITING_SOURCE ? 0 : savedReserve;
         if (phase == Phase.WAITING_SOURCE) {
             source.setFree(Math.min(MAX_HELD_SOURCE, source.free() + savedReserve));
+        }
+        if (decoded.hadAnomaly() || decoded.hasRecoveryRecords()) {
+            inventorySuspended = true;
+            LOGGER.warn("[GlyphPress] {} suspending restored job {} until safe cancellation or recovery due to inventory anomaly",
+                worldPosition, loaded.operation());
         }
     }
 
@@ -691,13 +744,24 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider {
         if (level == null) return;
         if (job != null) jobGeneration++;
         job = null;
+        inventorySuspended = false;
         reserved = 0;
         source.setFree(0);
         phase = Phase.NONE;
-        SimpleContainer container = new SimpleContainer(SLOT_COUNT);
+        WorkstationInventoryCodec.DrainResult<ItemStack> drained =
+            WorkstationInventoryCodec.drainRecoverableStacks(recoveryRecords, level.registryAccess());
+        SimpleContainer container = new SimpleContainer(SLOT_COUNT + drained.recovered().size());
+        int outIdx = 0;
         for (int i = 0; i < SLOT_COUNT; i++) {
-            container.setItem(i, items.getStackInSlot(i).copy());
+            container.setItem(outIdx++, items.getStackInSlot(i).copy());
             items.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        for (ItemStack recovered : drained.recovered()) {
+            container.setItem(outIdx++, recovered.copy());
+        }
+        if (drained.undecodableCount() > 0) {
+            LOGGER.warn("[GlyphPress] {} removed with {} undecodable recovery record(s) that could not be materialized as items",
+                worldPosition, drained.undecodableCount());
         }
         Containers.dropContents(level, worldPosition, container);
     }

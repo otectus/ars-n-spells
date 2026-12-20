@@ -50,8 +50,6 @@ class ArsNSpellsMixinPluginGatingTest {
         set(plugin, "ironsPresent", ironsPresent);
         set(plugin, "raycastBuilderPresent", raycastBuilderPresent);
         set(plugin, "ironsJeiAnvilPresent", ironsJeiAnvilPresent);
-        set(plugin, "arsManaCapPresent", arsPresent);
-        set(plugin, "arsSpellResolverPresent", arsPresent);
         return plugin;
     }
 
@@ -198,14 +196,14 @@ class ArsNSpellsMixinPluginGatingTest {
     }
 
     @Test
-    void arsMixinsSkipWhenTheirTargetClassIsGone() throws Exception {
-        // Unlike 1.20.1, this branch also probes the Ars target classes, so an Ars restructure
-        // makes the mixin skip instead of crashing mod load. `require = 0` on each inject
-        // covers method drift; this covers class drift.
-        ArsNSpellsMixinPlugin plugin = newPlugin(true, false);
+    void requiredArsMixinsAreNeverSuppressed() throws Exception {
+        // ANS-30: required Ars mixins in ars_n_spells.mixins.json must NEVER be silently
+        // suppressed to fake a green launch when an Ars target drifts.
+        ArsNSpellsMixinPlugin plugin = new ArsNSpellsMixinPlugin();
+        plugin.loadWithProbeForTesting(path -> false);
         for (String fqn : ARS_MIXINS) {
-            assertFalse(plugin.shouldApplyMixin("any.target", fqn),
-                fqn + " must skip when its Ars target class is absent, not fail mod load");
+            assertTrue(plugin.shouldApplyMixin("any.target", fqn),
+                fqn + " is required and must never be silently suppressed");
         }
     }
 

@@ -17,6 +17,6 @@ public class AffinityBonuses {
         }
         AffinityData data = player.getData(AttachmentTypes.AFFINITY.get());
         int level = data.getLevel(schoolKey);
-        return 1.0f + Math.min(0.50f, level * 0.005f);
+        return 1.0f + AffinityCalculator.getDamageBonus(schoolKey, level);
     }
 }

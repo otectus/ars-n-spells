@@ -68,13 +68,12 @@ public final class AnsSettings {
 
     /** {@code raw} as the typed value for {@code setting}, or null when it is not a valid value. */
     static Object parse(Setting setting, String raw) {
-        if (raw == null || raw.length() > MAX_STRING) return null;
+        if (raw == null || raw.length() > MAX_STRING || !fitsUtfBound(raw, MAX_STRING)) return null;
         return switch (setting.kind()) {
             case BOOLEAN -> "true".equals(raw) ? Boolean.TRUE : "false".equals(raw) ? Boolean.FALSE : null;
             case MODE -> {
-                for (ManaUnificationMode mode : ManaUnificationMode.values())
-                    if (mode.getConfigName().equals(raw.toLowerCase(Locale.ROOT))) yield mode.getConfigName();
-                yield null;
+                ManaUnificationMode mode = ManaUnificationMode.parseOrNull(raw);
+                yield mode != null ? mode.getConfigName() : null;
             }
             case COOLDOWN_TICKS -> {
                 try {
@@ -87,11 +86,56 @@ public final class AnsSettings {
         };
     }
 
-    /** What the server's settings are now, as strings, in {@link #SETTINGS} order. */
+    /**
+     * Canonicalize one configured setting value into its bounded wire representation (ANS-04).
+     * Guarantees every emitted field obeys {@link #MAX_STRING} and codec bounds even if a file
+     * contained a raw overlong or invalid string.
+     */
+    public static String canonicalize(Setting setting, Object rawValue) {
+        String raw = rawValue == null ? "" : String.valueOf(rawValue);
+        return switch (setting.kind()) {
+            case BOOLEAN -> Boolean.TRUE.equals(rawValue) || "true".equalsIgnoreCase(raw.trim()) ? "true" : "false";
+            case MODE -> ManaUnificationMode.fromString(raw).getConfigName();
+            case COOLDOWN_TICKS -> {
+                int ticks = AnsConfig.INSCRIBED_ARS_COOLDOWN_DEFAULT_TICKS;
+                if (rawValue instanceof Number n) {
+                    ticks = n.intValue();
+                } else {
+                    try {
+                        ticks = Integer.parseInt(raw.trim());
+                    } catch (NumberFormatException ignored) {
+                        ticks = AnsConfig.INSCRIBED_ARS_COOLDOWN_DEFAULT_TICKS;
+                    }
+                }
+                yield Integer.toString(Math.max(0, Math.min(12000, ticks)));
+            }
+        };
+    }
+
+    /** What the server's settings are now, canonicalized as bounded strings in {@link #SETTINGS} order. */
     public static Map<String, String> current() {
         Map<String, String> out = new LinkedHashMap<>();
-        for (Setting setting : SETTINGS) out.put(setting.key(), String.valueOf(value(setting.key()).get()));
+        for (Setting setting : SETTINGS) {
+            out.put(setting.key(), canonicalize(setting, value(setting.key()).get()));
+        }
         return out;
+    }
+
+    static boolean fitsUtfBound(String value, int maxChars) {
+        if (value == null || value.length() > maxChars) return false;
+        return value.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= maxChars * 3;
+    }
+
+    static String clampUtf(String value, int maxChars) {
+        if (value == null || value.isEmpty()) return "";
+        int limit = Math.min(value.length(), maxChars);
+        String candidate = value.substring(0, limit);
+        int maxBytes = maxChars * 3;
+        while (!candidate.isEmpty()
+            && candidate.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > maxBytes) {
+            candidate = candidate.substring(0, candidate.length() - 1);
+        }
+        return candidate;
     }
 
     /**
@@ -105,7 +149,8 @@ public final class AnsSettings {
         public static final ClientPolicy DEFAULTS = new ClientPolicy("irons", true, true, true);
 
         public ClientPolicy {
-            hybridManaBar = "irons".equalsIgnoreCase(hybridManaBar) ? "irons" : "ars";
+            String trimmed = hybridManaBar == null ? "" : hybridManaBar.trim();
+            hybridManaBar = "ars".equalsIgnoreCase(trimmed) ? "ars" : "irons";
         }
 
         /**
@@ -140,23 +185,37 @@ public final class AnsSettings {
     public record Snapshot(Map<String, String> values, String effectiveMode, boolean ironsPresent, boolean canEdit,
                            String resultKey, String resultDetail, ClientPolicy policy) {
         public Snapshot {
-            values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
-            resultKey = resultKey == null ? "" : resultKey;
-            resultDetail = resultDetail == null ? "" : resultDetail;
+            Map<String, String> sanitized = new LinkedHashMap<>();
+            if (values != null) {
+                for (Map.Entry<String, String> entry : values.entrySet()) {
+                    if (sanitized.size() >= MAX_ENTRIES) break;
+                    String key = entry.getKey();
+                    if (key == null || key.isEmpty()) continue;
+                    Setting known = setting(key);
+                    String val = known != null
+                        ? canonicalize(known, entry.getValue())
+                        : clampUtf(entry.getValue(), MAX_STRING);
+                    sanitized.put(clampUtf(key, MAX_STRING), clampUtf(val, MAX_STRING));
+                }
+            }
+            values = Collections.unmodifiableMap(sanitized);
+            effectiveMode = ManaUnificationMode.fromString(effectiveMode).getConfigName();
+            resultKey = clampUtf(resultKey, 128);
+            resultDetail = clampUtf(resultDetail, 256);
             policy = policy == null ? ClientPolicy.DEFAULTS : policy;
         }
 
         public void write(FriendlyByteBuf buffer) {
             buffer.writeVarInt(values.size());
             values.forEach((key, value) -> {
-                buffer.writeUtf(key, MAX_STRING);
-                buffer.writeUtf(value, MAX_STRING);
+                buffer.writeUtf(clampUtf(key, MAX_STRING), MAX_STRING);
+                buffer.writeUtf(clampUtf(value, MAX_STRING), MAX_STRING);
             });
-            buffer.writeUtf(effectiveMode, MAX_STRING);
+            buffer.writeUtf(clampUtf(effectiveMode, MAX_STRING), MAX_STRING);
             buffer.writeBoolean(ironsPresent);
             buffer.writeBoolean(canEdit);
-            buffer.writeUtf(resultKey, 128);
-            buffer.writeUtf(resultDetail, 256);
+            buffer.writeUtf(clampUtf(resultKey, 128), 128);
+            buffer.writeUtf(clampUtf(resultDetail, 256), 256);
             policy.write(buffer);
         }
 

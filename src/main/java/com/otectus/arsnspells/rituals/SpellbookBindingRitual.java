@@ -105,6 +105,11 @@ public class SpellbookBindingRitual extends AnsRitual {
         ItemEntity bookEntity = inputs.spellbooks.get(0);
         ItemStack scrollStack = scrollEntity.getItem();
         ItemStack bookStack = bookEntity.getItem();
+        if (bookStack.getCount() != 1) {
+            error(LANG_PREFIX + "error.stacked_book",
+                bookStack.getHoverName().getString(), bookStack.getCount());
+            return;
+        }
 
         // Whoever the feedback goes to is also whoever the bind is credited to: the ritual has
         // no owning player of its own, so resolving it once here keeps the message, the
@@ -123,9 +128,8 @@ public class SpellbookBindingRitual extends AnsRitual {
         // Consumption, feedback wording and the advancement stay here.
         int maxCap = AnsConfig.MAX_ARS_CROSS_SPELLS_PER_IRONS_SPELLBOOK.get();
         ItemStack workingBook = bookStack.copy();
-        ItemStack workingScroll = scrollStack.copy();
         IronsSpellbookBinder.BindResult result = IronsSpellbookBinder.bind(
-            credited, workingScroll, workingBook, IronsSpellbookBinder.Caller.RITUAL);
+            credited, scrollStack.copyWithCount(1), workingBook, IronsSpellbookBinder.Caller.RITUAL);
         switch (result) {
             case ADDED:
                 break;
@@ -143,6 +147,10 @@ public class SpellbookBindingRitual extends AnsRitual {
                 return;
             case NO_BOOK:
                 error(LANG_PREFIX + "error.no_book");
+                return;
+            case STACKED_BOOK:
+                error(LANG_PREFIX + "error.stacked_book",
+                    bookStack.getHoverName().getString(), bookStack.getCount());
                 return;
             case UNCASTABLE:
                 // 3.0.3: an unreadable payload is refused BEFORE anything is consumed. Ars 5.x
@@ -170,9 +178,8 @@ public class SpellbookBindingRitual extends AnsRitual {
                 return;
         }
         bookEntity.setItem(workingBook);
-        // Consume ONE scroll, not the whole entity — Iron's scrolls stack to 16,
-        // and discarding a stacked carrier destroyed the extras.
-        ItemStack remainingScroll = workingScroll.copy();
+        // Consume ONE scroll, preserving any unconsumed remainder byte-for-byte apart from count.
+        ItemStack remainingScroll = scrollStack.copy();
         remainingScroll.shrink(1);
         if (remainingScroll.isEmpty()) {
             scrollEntity.discard();

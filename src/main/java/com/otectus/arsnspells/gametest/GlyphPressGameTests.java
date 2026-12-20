@@ -750,7 +750,7 @@ public final class GlyphPressGameTests {
      * reaches its end waits unchanged instead of being judged on Iron's fallbacks, and completes
      * once the config is ready.
      */
-    @GameTest(template = "platform", batch = "ans_glyph_press_settings_wait", timeoutTicks = 300)
+    @GameTest(template = "platform", batch = "ans_glyph_press_settings_wait", timeoutTicks = 450)
     public static void ironsLoaded_press_waitsForIronsConfigInsteadOfCancelling(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) return;
         GlyphPressBlockEntity press = press(helper);
@@ -772,10 +772,14 @@ public final class GlyphPressGameTests {
             GlyphBehavior.rebuild();
             throw failure;
         }
+        int progressAtPause = press.progress();
         helper.startSequence()
             .thenExecuteAfter(ticks + 40, () -> {
                 try {
-                    helper.assertTrue(press.job() != null && press.progress() == ticks, "the finished job waits at its end");
+                    // ANS-16: pending Iron's config pauses ALL job work (no pull, progress or output).
+                    helper.assertTrue(press.job() != null && press.progress() == progressAtPause,
+                        "pending Iron's config must pause job progress instead of advancing (expected "
+                            + progressAtPause + ", got " + press.progress() + ")");
                     helper.assertTrue(press.getItems().getStackInSlot(GlyphPressBlockEntity.SLOT_OUTPUT).isEmpty(), "without a glyph");
                     helper.assertTrue(press.lastEnd().isEmpty(), "and is not cancelled");
                 } finally {
@@ -783,9 +787,9 @@ public final class GlyphPressGameTests {
                     GlyphBehavior.rebuild();
                 }
             })
-            .thenExecuteAfter(5, () -> {
+            .thenExecuteAfter(ticks + 10, () -> {
                 ItemStack output = press.getItems().getStackInSlot(GlyphPressBlockEntity.SLOT_OUTPUT);
-                helper.assertTrue(press.job() == null, "once Iron's config is ready the job completes");
+                helper.assertTrue(press.job() == null, "once Iron's config is ready the job resumes and completes");
                 helper.assertTrue(output.getCount() == 1 && output.is(ImportedGlyphRegistration.effect(key).getGlyph()),
                     "with exactly one Firebolt II glyph");
             })

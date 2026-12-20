@@ -26,6 +26,17 @@ public final class ClientSettings {
     }
 
     public static void accept(AnsSettings.Snapshot snapshot) {
+        accept(snapshot, ClientConnectionEpoch.current());
+    }
+
+    /**
+     * Accept a server settings snapshot only if it belongs to the active client connection epoch
+     * (ANS-27). Queued callbacks captured before a disconnect or reconnect are discarded.
+     */
+    public static void accept(AnsSettings.Snapshot snapshot, long capturedEpoch) {
+        if (!ClientConnectionEpoch.isCurrent(capturedEpoch)) {
+            return;
+        }
         current = snapshot;
         Minecraft minecraft = Minecraft.getInstance();
         if (!minecraft.hasSingleplayerServer()) BridgeManager.applyServerMode(snapshot.effectiveMode());
@@ -38,6 +49,27 @@ public final class ClientSettings {
         }
         if (minecraft.screen instanceof com.otectus.arsnspells.client.screen.ConfigScreenFactory.ArsNSpellsConfigScreen screen)
             screen.onSettings(snapshot);
+    }
+
+    /** Bootstrap-free test seam for epoch-gated remote settings/resonance acceptance (ANS-27). */
+    static boolean acceptRemoteForTesting(AnsSettings.Snapshot snapshot, long capturedEpoch, boolean hasSingleplayerServer) {
+        if (!ClientConnectionEpoch.isCurrent(capturedEpoch)) {
+            return false;
+        }
+        current = snapshot;
+        if (!hasSingleplayerServer && snapshot != null) {
+            BridgeManager.applyServerMode(snapshot.effectiveMode());
+        }
+        return true;
+    }
+
+    /** Begin a fresh client connection epoch on world join (ANS-27). */
+    public static void beginSession() {
+        ClientConnectionEpoch.advance();
+        current = null;
+        com.otectus.arsnspells.augmentation.ResonanceManager.resetClientResonance();
+        BridgeManager.clearClientRemoteMode();
+        com.otectus.arsnspells.client.icons.CarrierRenderContext.clearAll();
     }
 
     /**
@@ -57,6 +89,12 @@ public final class ClientSettings {
     }
 
     public static void reset() {
+        // ANS-27: invalidate queued callbacks from the prior connection, reset client-only
+        // resonance to neutral 1.0, and clear remote-only mode overrides.
+        ClientConnectionEpoch.advance();
         current = null;
+        com.otectus.arsnspells.augmentation.ResonanceManager.resetClientResonance();
+        BridgeManager.clearClientRemoteMode();
+        com.otectus.arsnspells.client.icons.CarrierRenderContext.clearAll();
     }
 }

@@ -112,8 +112,14 @@ public final class EquipmentIntegration {
         if (player == null) {
             return new double[] {0.0, 0.0};
         }
+        return arsGearBonus(player, equipment(player));
+    }
+
+    private static double[] arsGearBonus(Player player, EquipmentSnapshot snapshot) {
+        if (player == null || snapshot == null) {
+            return new double[] {0.0, 0.0};
+        }
         try {
-            EquipmentSnapshot snapshot = equipment(player);
             java.util.Set<ResourceLocation> excluded = new java.util.HashSet<>(ownedModifierIds());
             if (!AnsConfig.respectEnchantments.get()) excluded.addAll(snapshot.enchantmentIds);
             return new double[] {
@@ -229,8 +235,17 @@ public final class EquipmentIntegration {
         }
     }
 
+    /** Instrumentation counter for ANS-24 single-snapshot verification. */
+    private static final java.util.concurrent.atomic.AtomicLong EQUIPMENT_SCANS =
+        new java.util.concurrent.atomic.AtomicLong(0L);
+
+    public static long equipmentScanCountForDiagnostics() {
+        return EQUIPMENT_SCANS.get();
+    }
+
     /** Read actual item/Curios attribute APIs. Enchantment attributes have a distinct native iterator. */
     private static EquipmentSnapshot equipment(Player player) {
+        EQUIPMENT_SCANS.incrementAndGet();
         EquipmentSnapshot result = new EquipmentSnapshot();
         for (net.minecraft.world.entity.EquipmentSlot slot : net.minecraft.world.entity.EquipmentSlot.values()) {
             var stack = player.getItemBySlot(slot);
@@ -242,22 +257,12 @@ public final class EquipmentIntegration {
                 else result.withhold(attribute, modifier);
             });
         }
-        if (net.neoforged.fml.ModList.get().isLoaded("curios")) {
-            top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(inventory ->
-                inventory.getCurios().forEach((name, handler) -> {
-                    var stacks = handler.getStacks();
-                    for (int index = 0; index < stacks.getSlots(); index++) {
-                        var stack = stacks.getStackInSlot(index);
-                        if (stack.isEmpty()) continue;
-                        var context = new top.theillusivec4.curios.api.SlotContext(name, player, index, false, true);
-                        top.theillusivec4.curios.api.CuriosApi.getAttributeModifiers(context,
-                            top.theillusivec4.curios.api.CuriosApi.getSlotId(context), stack).forEach((attribute, modifier) -> {
-                                result.curioIds.add(modifier.id());
-                                if (AnsConfig.READ_CURIO_ATTRIBUTE_MODIFIERS.get()) result.add(attribute, modifier);
-                                else result.withhold(attribute, modifier);
-                            });
-                    }
-                }));
+        if (com.otectus.arsnspells.compat.ModPresence.isLoaded(com.otectus.arsnspells.compat.CompatIds.CURIOS)) {
+            com.otectus.arsnspells.compat.curios.CuriosEquipmentAdapter.forEachWornCurioModifier(player, (attribute, modifier) -> {
+                result.curioIds.add(modifier.id());
+                if (AnsConfig.READ_CURIO_ATTRIBUTE_MODIFIERS.get()) result.add(attribute, modifier);
+                else result.withhold(attribute, modifier);
+            });
         }
         return result;
     }
@@ -265,19 +270,17 @@ public final class EquipmentIntegration {
     /**
      * ISS_PRIMARY: size Iron's pool, which is the only pool, and mirror the Ars gear regen.
      *
-     * <p>Iron's max becomes {@code max(Ars max x rate, Iron's own max + Ars gear bonus x rate)},
-     * written as one modifier ({@link SharedPoolCeiling#issPrimaryModifierAmount}). The first
-     * term carries Ars's base pool, glyph bonus and book tier, which are not gear. Through 3.3.4
-     * this build lifted Iron's max to Ars's maximum alone; 3.3.5 kept only the second term, so a
-     * player whose Ars progression outgrew their Iron's pool lost the difference (740 on 3.3.4,
-     * 350 on 3.3.5). The larger of the two, not their sum, so Ars gear is never counted twice.
-     * {@code read_curio_attribute_modifiers} and {@code respect_enchantments} withhold what they
-     * cover from both terms. Same rule as the Forge 1.20.1 build.
+     * <p>ANS-24: takes ONE immutable {@link EquipmentSnapshot} per reconciliation and threads it
+     * through max-mana gear bonus, withheld transferable max, and regen bonus instead of scanning
+     * armor + enchantments + Curios three separate times. Applies MAX_MANA first so regen
+     * conversion still observes the post-bonus live MAX_MANA attribute ceiling.
      */
     public static void applyArsBonusesToIrons(Player player, double conversionRate) {
         if (player == null || player.level().isClientSide() || !IronsCompat.isLoaded()) {
             return;
         }
+        EquipmentSnapshot snapshot = equipment(player);
+        double[] gearBonus = arsGearBonus(player, snapshot);
         AttributeInstance instance = player.getAttribute(AttributeRegistry.MAX_MANA);
         if (instance != null) {
             // Iron's own max: every modifier but this one, under any identity it was written with.
@@ -288,14 +291,14 @@ public final class EquipmentIntegration {
             double ironsOwnMax = instance.getAttribute().value().sanitizeValue(
                 AttributeContribution.evaluate(instance.getBaseValue(), nativeModifiers));
             double amount = SharedPoolCeiling.issPrimaryModifierAmount(ironsOwnMax,
-                arsGearBonus(player)[0] * conversionRate,
-                arsTransferableMaxMana(player) * conversionRate,
+                gearBonus[0] * conversionRate,
+                arsTransferableMaxMana(player, snapshot) * conversionRate,
                 AttributeContribution.additiveAmplification(nativeModifiers));
             // Max mana first so the regen conversion sees the post-bonus pool size.
             // Otherwise EQUAL_EFFECT would underestimate the regen attribute delta needed.
             applyAttributeModifier(player, AttributeRegistry.MAX_MANA, ARS_TO_IRON_MAX_MANA_ID, amount);
         }
-        applyArsRegenBonusToIrons(player, conversionRate);
+        applyArsRegenBonusFromGear(player, gearBonus[1], conversionRate);
     }
 
     /**
@@ -305,6 +308,10 @@ public final class EquipmentIntegration {
      * ceilings of the other modes must hold Ars's whole maximum, see {@link #arsRealMaxMana}.
      */
     public static float arsTransferableMaxMana(Player player) {
+        return arsTransferableMaxMana(player, null);
+    }
+
+    private static float arsTransferableMaxMana(Player player, EquipmentSnapshot existingSnapshot) {
         float real = arsRealMaxMana(player);
         if (real <= 0.0f) {
             return 0.0f;
@@ -314,9 +321,10 @@ public final class EquipmentIntegration {
             if (instance == null) {
                 return real;
             }
+            EquipmentSnapshot snapshot = existingSnapshot != null ? existingSnapshot : equipment(player);
             ResourceLocation key = net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE.getKey(
                 PerkAttributes.MAX_MANA.value());
-            var withheld = equipment(player).withheld.getOrDefault(key, java.util.Map.of()).values();
+            var withheld = snapshot.withheld.getOrDefault(key, java.util.Map.of()).values();
             double withheldMax = withheld.isEmpty() ? 0.0
                 : AttributeContribution.equipmentDelta(instance, withheld, ownedModifierIds());
             return (float) Math.max(0.0, real - withheldMax);
@@ -334,7 +342,11 @@ public final class EquipmentIntegration {
         if (player == null || player.level().isClientSide() || !IronsCompat.isLoaded()) {
             return;
         }
-        double absRegenPerSec = arsGearBonus(player)[1] * conversionRate;
+        applyArsRegenBonusFromGear(player, arsGearBonus(player)[1], conversionRate);
+    }
+
+    private static void applyArsRegenBonusFromGear(Player player, double arsRegenGearBonus, double conversionRate) {
+        double absRegenPerSec = arsRegenGearBonus * conversionRate;
         double regenAttr = ManaRegenBridge.convertArsToIrons(absRegenPerSec, player);
         applyAttributeModifier(player, AttributeRegistry.MANA_REGEN, ARS_TO_IRON_REGEN_ID, regenAttr);
     }

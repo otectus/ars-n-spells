@@ -60,8 +60,18 @@ public final class MixinSelfCheck {
     }
 
     private static final Probe[] ARS_PROBES = {
-        new Probe("ManaCap.bridge", "com.hollingsworth.arsnouveau.common.capability.ManaCap"),
-        new Probe("SpellResolver.cost", "com.hollingsworth.arsnouveau.api.spell.SpellResolver"),
+        new Probe("ManaCap.bridge", "com.hollingsworth.arsnouveau.common.capability.ManaCap",
+            "getCurrentMana", "getMaxMana", "setMana", "addMana", "removeMana", "normalizeImportedVariants"),
+        new Probe("ManaCapEvents.regenScope", "com.hollingsworth.arsnouveau.common.event.ManaCapEvents",
+            "scopeRegenTick"),
+        new Probe("SpellResolver.cost", "com.hollingsworth.arsnouveau.api.spell.SpellResolver",
+            "checkSilence", "validateResources", "reserveAfterEvent", "finishCast", "expendMana"),
+        new Probe("StandardSpellValidator.importedGlyphs",
+            "com.hollingsworth.arsnouveau.common.spell.validation.StandardSpellValidator",
+            "addImportedGlyphRules"),
+        new Probe("AbstractAugment.importedCost",
+            "com.hollingsworth.arsnouveau.api.spell.AbstractAugment",
+            "importedLevelAugmentsArePricedByIrons"),
     };
 
     private static final Probe[] IRONS_PROBES = {
@@ -85,13 +95,29 @@ public final class MixinSelfCheck {
         StringBuilder report = new StringBuilder("[SelfCheck] ");
         List<String> degraded = new ArrayList<>();
 
+        List<String> requiredDegraded = new ArrayList<>();
         for (Probe probe : ARS_PROBES) {
-            appendProbe(report, degraded, probe);
+            appendProbe(report, requiredDegraded, probe);
+        }
+        degraded.addAll(requiredDegraded);
+
+        if (!requiredDegraded.isEmpty()) {
+            String arsVersion = net.neoforged.fml.ModList.get().getModContainerById("ars_nouveau")
+                .map(c -> c.getModInfo().getVersion().toString())
+                .orElse("unknown");
+            com.otectus.arsnspells.casting.ImportedPaymentHooks.record(false);
+            LOGGER.error("[SelfCheck] INCOMPATIBLE REQUIRED DEPENDENCY: Ars Nouveau ({}) is missing required hooks: {}",
+                arsVersion, String.join(", ", requiredDegraded));
+            LOGGER.error("[SelfCheck] Ars 'n Spells requires a compatible Ars Nouveau build ([5.13,6.0)). Check early mixin logs for conflicts or signature drift.");
         }
 
         if (!IronsCompat.isLoaded()) {
             report.append(" | Iron's=absent");
-            LOGGER.info(report.toString());
+            if (requiredDegraded.isEmpty()) {
+                LOGGER.info(report.toString());
+            } else {
+                LOGGER.error(report.toString());
+            }
             return;
         }
 

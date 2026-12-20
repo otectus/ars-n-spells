@@ -59,12 +59,18 @@ public final class AnsSettingsService {
         if (server != null && !server.isSameThread()) throw new IllegalStateException("settings are applied on the server thread");
         if (actor != null && !ConfigAuthority.mayChange(actor))
             return result(false, false, "ars_n_spells.settings.result.not_allowed", "");
+        if (request == null || request.isEmpty() || request.size() > AnsSettings.MAX_ENTRIES)
+            return result(false, false, "ars_n_spells.settings.result.invalid_value", "request");
         Map<String, Object> parsed = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : request.entrySet()) {
-            AnsSettings.Setting setting = AnsSettings.setting(entry.getKey());
-            if (setting == null) return result(false, false, "ars_n_spells.settings.result.unknown_key", entry.getKey());
+            String key = entry.getKey();
+            if (key == null || !AnsSettings.fitsUtfBound(key, AnsSettings.MAX_STRING))
+                return result(false, false, "ars_n_spells.settings.result.unknown_key", AnsSettings.clampUtf(key, AnsSettings.MAX_STRING));
+            AnsSettings.Setting setting = AnsSettings.setting(key);
+            if (setting == null) return result(false, false, "ars_n_spells.settings.result.unknown_key", key);
             Object value = AnsSettings.parse(setting, entry.getValue());
-            if (value == null) return result(false, false, "ars_n_spells.settings.result.invalid_value", entry.getKey() + "=" + entry.getValue());
+            if (value == null) return result(false, false, "ars_n_spells.settings.result.invalid_value",
+                AnsSettings.clampUtf(key + "=" + entry.getValue(), 256));
             parsed.put(setting.key(), value);
         }
         boolean changed = false;
@@ -103,6 +109,7 @@ public final class AnsSettingsService {
     }
 
     private static void refresh() {
+        com.otectus.arsnspells.casting.PaymentTimeline.onConfigChanged();
         BridgeManager.refreshMode();
         com.otectus.arsnspells.glyph.behavior.GlyphBehavior.onConfigChanged();
     }
@@ -113,7 +120,7 @@ public final class AnsSettingsService {
 
     private static String safeMode() {
         try {
-            return AnsConfig.MANA_UNIFICATION_MODE.get();
+            return ManaUnificationMode.fromString(AnsConfig.MANA_UNIFICATION_MODE.get()).getConfigName();
         } catch (IllegalStateException notLoaded) {
             return "";
         }

@@ -65,6 +65,9 @@ public final class IronsProxySlotWriter {
         boolean added = mutable.addSpellAtIndex(proxy, Math.max(1, level), newIndex, false);
         if (added) {
             ISpellContainer.set(book, mutable.toImmutable());
+            if (hasUnreadableContainer(book) || countProxySlots(book, poolId) != 1) {
+                return false;
+            }
             if (!book.has(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get())) {
                 book.set(com.otectus.arsnspells.spell.ModDataComponents.NATIVE_BASE_CAPACITY.get(), newIndex);
             }
@@ -86,20 +89,34 @@ public final class IronsProxySlotWriter {
 
     /** True when {@code book} carries an Iron's spell container component that cannot be decoded. */
     public static boolean hasUnreadableContainer(ItemStack book) {
-        if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
-            return false;
+        return IronsScrollFactory.hasUnreadableContainer(book);
+    }
+
+    /** Immutable identity of one unrelated native Iron's spell slot for post-bind verification. */
+    public record NativeSlotSnapshot(int index, String spellId, int level, boolean locked) {}
+
+    /** Snapshot all non-proxy native Iron's slots in {@code book} (empty when no readable container). */
+    public static java.util.List<NativeSlotSnapshot> snapshotNonProxySlots(ItemStack book) {
+        if (book == null || book.isEmpty()
+            || IronsScrollFactory.inspectContainer(book) != IronsScrollFactory.ContainerState.READABLE) {
+            return java.util.List.of();
         }
+        java.util.List<NativeSlotSnapshot> out = new java.util.ArrayList<>();
         try {
             ISpellContainer container = ISpellContainer.get(book);
-            if (container == null) {
-                return true;
+            if (container == null) return java.util.List.of();
+            for (int i = 0; i < container.getMaxSpellCount(); i++) {
+                SpellData data = container.getSpellAtIndex(i);
+                if (data != null && data != SpellData.EMPTY
+                    && !(data.getSpell() instanceof ArsCrossProxySpell)) {
+                    String id = data.getSpell() == null ? "" : String.valueOf(data.getSpell().getSpellResource());
+                    out.add(new NativeSlotSnapshot(i, id, data.getLevel(), !data.canRemove()));
+                }
             }
-            container.getMaxSpellCount();
-            container.getActiveSpells();
-            return false;
-        } catch (RuntimeException unreadable) {
-            return true;
+        } catch (Throwable unreadable) {
+            return java.util.List.of();
         }
+        return java.util.List.copyOf(out);
     }
 
     /**

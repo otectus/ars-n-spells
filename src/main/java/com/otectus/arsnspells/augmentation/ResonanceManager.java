@@ -45,6 +45,19 @@ public class ResonanceManager {
         clientResonance = Math.max(0.0, Math.min(100.0, (double) value));
     }
 
+    /**
+     * Client-only disconnect/reconnect reset to neutral 1.0 (ANS-27).
+     * Leaves the server-side {@code resonanceCache} untouched so an integrated server is unaffected.
+     */
+    public static void resetClientResonance() {
+        clientResonance = 1.0;
+    }
+
+    /** Read the client-side synced multiplier directly (for ANS-27 regression tests). */
+    public static double clientResonanceSnapshot() {
+        return clientResonance;
+    }
+
     public static double getArsResonance(Player player) {
         return AnsConfig.ENABLE_ARS_RESONANCE.get() ? getResonance(player) : 1.0;
     }

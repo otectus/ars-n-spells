@@ -77,8 +77,9 @@ public final class EquipmentHandler {
             return;
         }
         if (LOGIN_CLAMP_PENDING.remove(player.getUUID())) {
-            // The login's clamp and client sync, now that the gear is in force.
-            com.otectus.arsnspells.bridge.ModeChangeCleanup.reconcile(player);
+            // The login's clamp and client sync, now that the gear is in force (ANS-24: resend
+            // snapshots only if values changed since the initial login pass).
+            com.otectus.arsnspells.bridge.ModeChangeCleanup.reconcileLoginDeferred(player);
             DIRTY.remove(player.getUUID());
         }
         // Once per second — picks up dynamic Ars perk/potion mana sources. The
@@ -98,9 +99,14 @@ public final class EquipmentHandler {
         }
     }
 
-    @SubscribeEvent
-    public static void onCurioChange(top.theillusivec4.curios.api.event.CurioChangeEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) DIRTY.add(player.getUUID());
+    /**
+     * Native-type-free Curios change hook invoked by {@code CuriosEquipmentAdapter}
+     * once registered behind {@code ModPresence.isLoaded("curios")} (ANS-20).
+     */
+    public static void markCurioDirty(net.minecraft.world.entity.player.Player player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            DIRTY.add(serverPlayer.getUUID());
+        }
     }
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {

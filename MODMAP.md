@@ -24,21 +24,21 @@ Machine-generated map of this mod. Read this first when picking the project up.
 com.otectus.arsnspells                               1 file
 com.otectus.arsnspells.affinity                      4 files
 com.otectus.arsnspells.augmentation                  2 files
-com.otectus.arsnspells.block                         6 files
+com.otectus.arsnspells.block                         7 files
 com.otectus.arsnspells.bridge                        16 files
 com.otectus.arsnspells.casting                       15 files
-com.otectus.arsnspells.client                        13 files
+com.otectus.arsnspells.client                        14 files
 com.otectus.arsnspells.client.glyph                  17 files
 com.otectus.arsnspells.client.icons                  5 files
 com.otectus.arsnspells.client.screen                 13 files
 com.otectus.arsnspells.combat                        4 files
 com.otectus.arsnspells.commands                      6 files
 com.otectus.arsnspells.compat                        7 files
-com.otectus.arsnspells.compat.curios                 2 files
+com.otectus.arsnspells.compat.curios                 3 files
 com.otectus.arsnspells.compat.irons.glyph            6 files
 com.otectus.arsnspells.compat.irons_spells           2 files
 com.otectus.arsnspells.compat.jei                    3 files
-com.otectus.arsnspells.config                        11 files
+com.otectus.arsnspells.config                        12 files
 com.otectus.arsnspells.contract                      28 files
 com.otectus.arsnspells.cooldown                      4 files
 com.otectus.arsnspells.data                          7 files
@@ -57,7 +57,7 @@ com.otectus.arsnspells.menu                          2 files
 com.otectus.arsnspells.mixin                         1 file
 com.otectus.arsnspells.mixin.ars                     11 files
 com.otectus.arsnspells.mixin.gametest                1 file
-com.otectus.arsnspells.mixin.irons                   18 files
+com.otectus.arsnspells.mixin.irons                   20 files
 com.otectus.arsnspells.network                       23 files
 com.otectus.arsnspells.progression                   2 files
 com.otectus.arsnspells.registry                      8 files
@@ -141,7 +141,7 @@ _No datagen providers detected — assets and data JSON are hand-written._
 | blockstates | 2 |
 | block models | 3 |
 | item models | 9 |
-| block textures | 14 |
+| block textures | 10 |
 | item textures | 7 |
 | recipes | 4 |
 | block loot tables | 2 |
@@ -155,6 +155,7 @@ Also: `sounds.json` present.
 Run `check_mod.py` for a full consistency check (missing models, lang keys, textures).
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
+
 
 
 
