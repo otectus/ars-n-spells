@@ -33,6 +33,8 @@
     "ars.MixinItemButtonIngredientTooltip",
     "irons.MixinIronsManaBarVisibility",
     "irons.MixinAbstractSpellArsIcon",
+    "irons.MixinSpellWheelOverlayIconContext",
+    "irons.MixinSpellBarOverlayIconContext",
     "irons.MixinIronsArcaneAnvilRecipeMaker",
     "irons.MixinItemStackIconContext",
     "irons.MixinInscriptionTableScreen",

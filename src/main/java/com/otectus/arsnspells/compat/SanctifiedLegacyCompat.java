@@ -36,11 +36,15 @@ public class SanctifiedLegacyCompat {
     private static final String MOD_ID = "covenant_of_the_seven";
     private static final String ENIGMATIC_LEGACY_MOD_ID = "enigmaticlegacy";
     private static final String BLOOD_MAGIC_MOD_ID = "bloodmagic";
+    private static final String NATURES_AURA_MOD_ID = "naturesaura";
 
-    private static boolean isLoaded = false;
-    private static boolean isEnigmaticLegacyLoaded = false;
-    private static boolean isBloodMagicLoaded = false;
-    private static boolean initialized = false;
+    private static volatile boolean isLoaded = false;
+    private static volatile boolean isEnigmaticLegacyLoaded = false;
+    private static volatile boolean isBloodMagicModLoaded = false;
+    private static volatile boolean isNaturesAuraModLoaded = false;
+    private static volatile boolean initialized = false;
+    private static final java.util.Set<String> WARNED_ADAPTER_FAILURES =
+        java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     // Audit F-1: ring and Blasphemy detection is tag-driven — see
     // com.otectus.arsnspells.registry.ModTags and the shipped defaults under
@@ -90,51 +94,36 @@ public class SanctifiedLegacyCompat {
 
     private static final CurioState EMPTY_STATE = new CurioState(false, false, Collections.emptySet(), Collections.emptySet(), Long.MIN_VALUE);
 
-    // Blood Magic reflection cache
-    private static Class<?> bloodMagicNetworkClass = null;
-    private static java.lang.reflect.Method getSoulNetworkMethod = null;
-    private static java.lang.reflect.Method setCurrentEssenceMethod = null;
-    private static java.lang.reflect.Method getCurrentEssenceMethod = null;
-    private static java.lang.reflect.Method syphonMethod = null;
+    /** Immutable Blood Magic adapter published atomically only when all required handles verify. */
+    public record BloodMagicAdapter(
+        java.lang.reflect.Method getSoulNetwork,
+        java.lang.reflect.Method getCurrentEssence,
+        java.lang.reflect.Method setCurrentEssence,
+        java.lang.reflect.Method syphon
+    ) {}
 
-    // --- Covenant aura bridge ---
-    // Covenant 2.2.6 has NO per-player aura API. Verified against the deployed jar:
-    // ModUtils exposes getVirtuousFraction / getAuraCost / getLPCost / getBlasphemy /
-    // getSacrament only — no consume/get/getMax aura helper under any spelling. What
-    // Covenant calls "aura" is a sample of the world's ambient Nature's Aura, taken in
-    // ResourceSyncEvents.getPlayerAuraChunk as
-    //   IAuraChunk.triangulateAuraInArea(level, player.blockPosition(), 35)
-    // so the only server-authoritative read (and the only write) is the Nature's Aura
-    // path below.
-    //
-    // ClientResourceData.getCurrentAura() is HUD-only: it is a client singleton that is
-    // never populated on a dedicated server, so it must not decide a cast. It resolves on
-    // the client dist only and is read exclusively by getCovenantAura's display path.
-    private static java.lang.reflect.Method clientResourceDataGetCurrentAuraMethod = null; // HUD only
-    private static boolean covenantAuraReflectionResolved = false;
+    /** Immutable Nature's Aura adapter published atomically only when all required handles verify. */
+    public record NaturesAuraAdapter(
+        java.lang.reflect.Method getAuraChunk,
+        java.lang.reflect.Method getHighestSpot,
+        java.lang.reflect.Method triangulateAuraInArea,
+        java.lang.reflect.Method drainAura,
+        java.lang.reflect.Method storeAura,
+        java.lang.reflect.Method getDrainSpot
+    ) {}
+
+    /** Immutable client-only Covenant HUD adapter. */
+    public record CovenantHudAdapter(java.lang.reflect.Method getCurrentAura) {}
+
+    private static volatile BloodMagicAdapter bloodMagicAdapter = null;
+    private static volatile NaturesAuraAdapter naturesAuraAdapter = null;
+    private static volatile CovenantHudAdapter covenantHudAdapter = null;
 
     // Covenant's own sampling radius, read off `javap -c` of
     // ResourceSyncEvents.getPlayerAuraChunk (bipush 35 before the triangulateAuraInArea
     // invokestatic). Reads and drains must use the same radius or our number and the
     // green HUD bar disagree.
     private static final int COVENANT_AURA_RADIUS = 35;
-
-    // --- Nature's Aura bridge ---
-    // Covenant's "aura" is not a per-player resource — it's a sample of the world's
-    // ambient aura via IAuraChunk.triangulateAuraInArea(level, playerPos, 35). To
-    // deduct aura we must drain it from the surrounding chunks via the same public
-    // Nature's Aura API. drainAura at the highest-aura spot is the canonical pattern
-    // (Aura Cache, Sky Channeler, every Nature's Aura consumer item does this).
-    private static java.lang.reflect.Method auraChunkGetAuraChunkMethod = null;
-    private static java.lang.reflect.Method auraChunkGetHighestSpotMethod = null;
-    private static java.lang.reflect.Method auraChunkTriangulateMethod = null;
-    private static java.lang.reflect.Method auraChunkDrainAuraMethod = null;
-    // V24: the refund half of the aura leg. A reservation that cannot be released is not a
-    // reservation, so storeAura is resolved alongside drainAura and its absence is reported
-    // rather than hidden.
-    private static java.lang.reflect.Method auraChunkStoreAuraMethod = null;
-    private static java.lang.reflect.Method auraChunkGetDrainSpotMethod = null;
-    private static boolean naturesAuraReflectionResolved = false;
 
     /**
      * LP Source modes for config.
@@ -147,7 +136,8 @@ public class SanctifiedLegacyCompat {
 
     /**
      * Initialize the compatibility layer.
-     * Detects Blood Magic for Soul Network support, with health fallback.
+     * Gates Covenant of the Seven, Enigmatic Legacy, Blood Magic, and Nature's Aura individually
+     * by mod ID and publishes immutable adapters only when every required handle verifies.
      */
     public static void init() {
         if (initialized) {
@@ -156,29 +146,34 @@ public class SanctifiedLegacyCompat {
 
         isLoaded = ModList.get().isLoaded(MOD_ID);
         isEnigmaticLegacyLoaded = ModList.get().isLoaded(ENIGMATIC_LEGACY_MOD_ID);
-        isBloodMagicLoaded = ModList.get().isLoaded(BLOOD_MAGIC_MOD_ID);
+        isBloodMagicModLoaded = ModList.get().isLoaded(BLOOD_MAGIC_MOD_ID);
+        isNaturesAuraModLoaded = ModList.get().isLoaded(NATURES_AURA_MOD_ID);
 
         if (isLoaded || isEnigmaticLegacyLoaded) {
             LOGGER.info("Initializing Sanctified Legacy compatibility...");
-            LOGGER.info("  Covenant of the Seven loaded: {}", isLoaded);
-            LOGGER.info("  Enigmatic Legacy loaded: {}", isEnigmaticLegacyLoaded);
-            LOGGER.info("  Blood Magic loaded: {}", isBloodMagicLoaded);
-            LOGGER.info("  Using Curios API for curio detection");
+            LOGGER.info("  Covenant of the Seven loaded: {} (version {})", isLoaded, modVersion(MOD_ID));
+            LOGGER.info("  Enigmatic Legacy loaded: {} (version {})", isEnigmaticLegacyLoaded, modVersion(ENIGMATIC_LEGACY_MOD_ID));
+            LOGGER.info("  Blood Magic loaded: {} (version {})", isBloodMagicModLoaded, modVersion(BLOOD_MAGIC_MOD_ID));
+            LOGGER.info("  Nature's Aura loaded: {} (version {})", isNaturesAuraModLoaded, modVersion(NATURES_AURA_MOD_ID));
 
-            if (isBloodMagicLoaded) {
-                initBloodMagicReflection();
+            ClassLoader loader = SanctifiedLegacyCompat.class.getClassLoader();
+            if (isBloodMagicModLoaded) {
+                bloodMagicAdapter = probeBloodMagicAdapter(loader, modVersion(BLOOD_MAGIC_MOD_ID));
             }
-
             if (isLoaded) {
-                initCovenantAuraReflection();
-                initNaturesAuraReflection();
+                covenantHudAdapter = probeCovenantHudAdapter(loader, modVersion(MOD_ID));
+            }
+            if (isLoaded && isNaturesAuraModLoaded) {
+                naturesAuraAdapter = probeNaturesAuraAdapter(loader, modVersion(NATURES_AURA_MOD_ID));
+            } else if (isLoaded) {
+                warnProviderFailureOnce(NATURES_AURA_MOD_ID, "absent", "aura_drain",
+                    "covenant_of_the_seven is loaded without naturesaura; Ars aura deduction is unavailable");
             }
 
-            // Warn if LP_SOURCE_MODE is BLOOD_MAGIC_ONLY but Blood Magic isn't installed
             LPSourceMode lpMode = getLPSourceMode();
-            if (lpMode == LPSourceMode.BLOOD_MAGIC_ONLY && !isBloodMagicLoaded) {
-                LOGGER.warn("  LP_SOURCE_MODE is BLOOD_MAGIC_ONLY but Blood Magic is not installed!");
-                LOGGER.warn("  Cursed Ring LP costs will ALWAYS fail. Change to BLOOD_MAGIC_PRIORITY or HEALTH_ONLY.");
+            if (lpMode == LPSourceMode.BLOOD_MAGIC_ONLY && !isBloodMagicAvailable()) {
+                LOGGER.warn("  LP_SOURCE_MODE is BLOOD_MAGIC_ONLY but Blood Magic is unavailable!");
+                LOGGER.warn("  Cursed Ring LP costs will refuse without charging health.");
             }
 
             LOGGER.info("Sanctified Legacy compatibility layer initialized successfully");
@@ -190,66 +185,196 @@ public class SanctifiedLegacyCompat {
         initialized = true;
     }
 
-    /**
-     * Initialize Blood Magic reflection for Soul Network access.
-     */
-    private static void initBloodMagicReflection() {
+    private static String modVersion(String modId) {
         try {
-            // Try to find Blood Magic's NetworkHelper class
-            bloodMagicNetworkClass = Class.forName("wayoftime.bloodmagic.util.helper.NetworkHelper");
-            getSoulNetworkMethod = bloodMagicNetworkClass.getMethod("getSoulNetwork", java.util.UUID.class);
+            return ModList.get().getModContainerById(modId)
+                .map(c -> c.getModInfo().getVersion().toString())
+                .orElse("absent");
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
+    }
 
-            // Get SoulNetwork class methods
-            Class<?> soulNetworkClass = Class.forName("wayoftime.bloodmagic.core.data.SoulNetwork");
-            getCurrentEssenceMethod = soulNetworkClass.getMethod("getCurrentEssence");
-            setCurrentEssenceMethod = soulNetworkClass.getMethod("setCurrentEssence", int.class);
-            syphonMethod = soulNetworkClass.getMethod("syphon", int.class);
-
-            LOGGER.info("  [OK] Blood Magic Soul Network API initialized via reflection");
-        } catch (ClassNotFoundException e) {
-            LOGGER.warn("  [WARN] Blood Magic classes not found - will use health fallback");
-            isBloodMagicLoaded = false;
-        } catch (NoSuchMethodException e) {
-            LOGGER.warn("  [WARN] Blood Magic API methods not found - will use health fallback");
-            isBloodMagicLoaded = false;
-        } catch (Exception e) {
-            LOGGER.error("  [FAIL] Failed to initialize Blood Magic reflection", e);
-            isBloodMagicLoaded = false;
+    private static void warnProviderFailureOnce(String provider, String version, String capability, String detail) {
+        String key = provider + "|" + version + "|" + capability;
+        if (WARNED_ADAPTER_FAILURES.add(key)) {
+            LOGGER.warn("[ANS] Optional provider '{}' (version {}) failed capability '{}': {}",
+                provider, version, capability, detail);
         }
     }
 
     /**
-     * Check if Blood Magic is available for LP consumption.
+     * Probe Blood Magic's Soul Network API without initializing classes, verify method shapes,
+     * and return an immutable adapter ONLY when all required handles match. Catches both
+     * reflective failures and {@link LinkageError}.
      */
+    public static BloodMagicAdapter probeBloodMagicAdapter(ClassLoader loader, String version) {
+        try {
+            Class<?> networkHelper = Class.forName("wayoftime.bloodmagic.util.helper.NetworkHelper", false, loader);
+            Class<?> soulNetwork = Class.forName("wayoftime.bloodmagic.core.data.SoulNetwork", false, loader);
+            java.lang.reflect.Method getNet = tryGetStatic(networkHelper, "getSoulNetwork", java.util.UUID.class);
+            java.lang.reflect.Method getEssence = tryGetInstance(soulNetwork, "getCurrentEssence");
+            java.lang.reflect.Method setEssence = tryGetInstance(soulNetwork, "setCurrentEssence", int.class);
+            java.lang.reflect.Method syphon = tryGetInstance(soulNetwork, "syphon", int.class);
+
+            if (getNet == null || !soulNetwork.isAssignableFrom(getNet.getReturnType())) {
+                warnProviderFailureOnce(BLOOD_MAGIC_MOD_ID, version, "soul_network.lookup",
+                    "missing or incompatible static NetworkHelper.getSoulNetwork(UUID)");
+                return null;
+            }
+            if (getEssence == null || !isIntegralReturn(getEssence.getReturnType())) {
+                warnProviderFailureOnce(BLOOD_MAGIC_MOD_ID, version, "soul_network.read",
+                    "missing or incompatible SoulNetwork.getCurrentEssence()");
+                return null;
+            }
+            if (setEssence == null) {
+                warnProviderFailureOnce(BLOOD_MAGIC_MOD_ID, version, "soul_network.credit",
+                    "missing SoulNetwork.setCurrentEssence(int)");
+                return null;
+            }
+            if (syphon == null || !isIntegralReturn(syphon.getReturnType())) {
+                warnProviderFailureOnce(BLOOD_MAGIC_MOD_ID, version, "soul_network.syphon",
+                    "missing or incompatible SoulNetwork.syphon(int)");
+                return null;
+            }
+            LOGGER.info("  [OK] Blood Magic Soul Network adapter verified (version {})", version);
+            return new BloodMagicAdapter(getNet, getEssence, setEssence, syphon);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warnProviderFailureOnce(BLOOD_MAGIC_MOD_ID, version, "soul_network.init",
+                failure.getClass().getSimpleName() + ": " + failure.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Probe Nature's Aura's {@code IAuraChunk} API without initializing classes, verify all six
+     * required reserve-and-release method shapes, and publish an immutable adapter only on full match.
+     */
+    public static NaturesAuraAdapter probeNaturesAuraAdapter(ClassLoader loader, String version) {
+        try {
+            Class<?> chunkCls = Class.forName("de.ellpeck.naturesaura.api.aura.chunk.IAuraChunk", false, loader);
+            Class<?> levelCls = net.minecraft.world.level.Level.class;
+            Class<?> posCls = net.minecraft.core.BlockPos.class;
+
+            java.lang.reflect.Method getChunk = tryGetStatic(chunkCls, "getAuraChunk", levelCls, posCls);
+            java.lang.reflect.Method highestSpot = tryGetStatic(chunkCls, "getHighestSpot", levelCls, posCls, int.class, posCls);
+            java.lang.reflect.Method triangulate = tryGetStatic(chunkCls, "triangulateAuraInArea", levelCls, posCls, int.class);
+            java.lang.reflect.Method drain = tryGetInstance(chunkCls, "drainAura", posCls, int.class);
+            java.lang.reflect.Method store = tryGetInstance(chunkCls, "storeAura", posCls, int.class);
+            java.lang.reflect.Method drainSpot = tryGetInstance(chunkCls, "getDrainSpot", posCls);
+
+            if (getChunk == null || !chunkCls.isAssignableFrom(getChunk.getReturnType())
+                || highestSpot == null || !posCls.isAssignableFrom(highestSpot.getReturnType())
+                || triangulate == null || !isIntegralReturn(triangulate.getReturnType())
+                || drain == null || !isIntegralReturn(drain.getReturnType())
+                || store == null || !isIntegralReturn(store.getReturnType())
+                || drainSpot == null || !isIntegralReturn(drainSpot.getReturnType())) {
+                warnProviderFailureOnce(NATURES_AURA_MOD_ID, version, "aura_chunk.api",
+                    "incomplete IAuraChunk method signatures (getChunk=" + (getChunk != null)
+                        + ", highestSpot=" + (highestSpot != null)
+                        + ", triangulate=" + (triangulate != null)
+                        + ", drain=" + (drain != null)
+                        + ", store=" + (store != null)
+                        + ", drainSpot=" + (drainSpot != null) + ")");
+                return null;
+            }
+            LOGGER.info("  [OK] Nature's Aura IAuraChunk adapter verified (version {})", version);
+            return new NaturesAuraAdapter(getChunk, highestSpot, triangulate, drain, store, drainSpot);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warnProviderFailureOnce(NATURES_AURA_MOD_ID, version, "aura_chunk.init",
+                failure.getClass().getSimpleName() + ": " + failure.getMessage());
+            return null;
+        }
+    }
+
+    /** Probe Covenant's client-only HUD aura accessor behind an explicit physical-client gate. */
+    public static CovenantHudAdapter probeCovenantHudAdapter(ClassLoader loader, String version) {
+        return probeCovenantHudAdapter(loader, version, FMLEnvironment.dist == Dist.CLIENT);
+    }
+
+    static CovenantHudAdapter probeCovenantHudAdapter(ClassLoader loader, String version, boolean physicalClient) {
+        if (!physicalClient) {
+            return null;
+        }
+        try {
+            Class<?> crd = Class.forName(
+                "net.llenzzz.covenant_of_the_seven.client.ClientResourceData", false, loader);
+            java.lang.reflect.Method getAura = tryGetStatic(crd, "getCurrentAura");
+            if (getAura == null || !isIntegralReturn(getAura.getReturnType())) {
+                warnProviderFailureOnce(MOD_ID, version, "client_hud_aura",
+                    "missing or incompatible ClientResourceData.getCurrentAura()");
+                return null;
+            }
+            LOGGER.info("  [OK] Covenant client HUD aura adapter verified (version {})", version);
+            return new CovenantHudAdapter(getAura);
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
+            warnProviderFailureOnce(MOD_ID, version, "client_hud_aura",
+                failure.getClass().getSimpleName() + ": " + failure.getMessage());
+            return null;
+        }
+    }
+
+    static void setBloodMagicAdapterForTesting(BloodMagicAdapter adapter) {
+        bloodMagicAdapter = adapter;
+    }
+
+    static int warnedAdapterFailureCountForTesting() {
+        return WARNED_ADAPTER_FAILURES.size();
+    }
+
+    static void clearWarnedAdapterFailuresForTesting() {
+        WARNED_ADAPTER_FAILURES.clear();
+    }
+
+    private static boolean isIntegralReturn(Class<?> type) {
+        return type == int.class || type == Integer.class || type == long.class || type == Long.class
+            || Number.class.isAssignableFrom(type);
+    }
+
+    /** True when the Blood Magic mod ID is present (even if its adapter failed verification). */
+    public static boolean isBloodMagicModLoaded() {
+        return isBloodMagicModLoaded;
+    }
+
+    /** True when the Nature's Aura mod ID is present (even if its adapter failed verification). */
+    public static boolean isNaturesAuraModLoaded() {
+        return isNaturesAuraModLoaded;
+    }
+
+    /** Check if Blood Magic's immutable Soul Network adapter verified cleanly. */
     public static boolean isBloodMagicAvailable() {
-        return isBloodMagicLoaded && bloodMagicNetworkClass != null && getSoulNetworkMethod != null
-            && getCurrentEssenceMethod != null && syphonMethod != null && setCurrentEssenceMethod != null;
+        return bloodMagicAdapter != null;
     }
 
     /** Resolve a player's Blood Magic LP for transactions; throws when the provider is unavailable. */
     public static int transactionBloodMagicLP(UUID playerId) {
-        if (!isBloodMagicAvailable() || playerId == null) {
+        BloodMagicAdapter adapter = bloodMagicAdapter;
+        if (adapter == null || playerId == null) {
             throw new IllegalStateException("Blood Magic provider unavailable");
         }
         try {
-            Object network = getSoulNetworkMethod.invoke(null, playerId);
+            Object network = adapter.getSoulNetwork().invoke(null, playerId);
             if (network == null) {
                 throw new IllegalStateException("Blood Magic Soul Network is null for " + playerId);
             }
-            Object essence = getCurrentEssenceMethod.invoke(network);
+            Object essence = adapter.getCurrentEssence().invoke(network);
             if (!(essence instanceof Number number)) {
                 throw new IllegalStateException("Unexpected Blood Magic essence response");
             }
             return number.intValue();
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Failed to read Blood Magic LP", error);
         }
     }
 
-    /** Syphon Blood Magic LP by UUID for transactions; throws when the provider fails. */
+    /** Syphon Blood Magic LP by UUID for transactions; throws when the provider fails (unknown debit). */
     public static int transactionDebitBloodMagicLP(UUID playerId, int amount) {
         if (amount <= 0) {
             return 0;
+        }
+        BloodMagicAdapter adapter = bloodMagicAdapter;
+        if (adapter == null || playerId == null) {
+            throw new IllegalStateException("Blood Magic provider unavailable");
         }
         int before = transactionBloodMagicLP(playerId);
         int want = Math.min(amount, Math.max(0, before));
@@ -257,14 +382,14 @@ public class SanctifiedLegacyCompat {
             return 0;
         }
         try {
-            Object network = getSoulNetworkMethod.invoke(null, playerId);
+            Object network = adapter.getSoulNetwork().invoke(null, playerId);
             if (network == null) {
                 throw new IllegalStateException("Blood Magic Soul Network is null for " + playerId);
             }
-            syphonMethod.invoke(network, want);
+            adapter.syphon().invoke(network, want);
             int after = transactionBloodMagicLP(playerId);
             return Math.max(0, before - after);
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Failed to syphon Blood Magic LP", error);
         }
     }
@@ -274,17 +399,21 @@ public class SanctifiedLegacyCompat {
         if (amount <= 0) {
             return 0;
         }
+        BloodMagicAdapter adapter = bloodMagicAdapter;
+        if (adapter == null || playerId == null) {
+            throw new IllegalStateException("Blood Magic provider unavailable");
+        }
         int before = transactionBloodMagicLP(playerId);
         try {
-            Object network = getSoulNetworkMethod.invoke(null, playerId);
+            Object network = adapter.getSoulNetwork().invoke(null, playerId);
             if (network == null) {
                 throw new IllegalStateException("Blood Magic Soul Network is null for " + playerId);
             }
             int target = (int) Math.min(Integer.MAX_VALUE, (long) before + amount);
-            setCurrentEssenceMethod.invoke(network, target);
+            adapter.setCurrentEssence().invoke(network, target);
             int after = transactionBloodMagicLP(playerId);
             return Math.max(0, after - before);
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Failed to credit Blood Magic LP", error);
         }
     }
@@ -300,116 +429,21 @@ public class SanctifiedLegacyCompat {
         }
     }
 
-    /**
-     * Resolve the small slice of Covenant of the Seven's API that actually exists in
-     * 2.2.6: {@code ModUtils.getVirtuousFraction(Player)} for the virtue read, and — on
-     * the client dist only — {@code ClientResourceData.getCurrentAura()} for the HUD.
-     *
-     * <p>There is deliberately no aura consume/read probe here: Covenant has none. The
-     * cast decision goes through {@link #initNaturesAuraReflection()}'s handles, which
-     * work on a dedicated server. "Degraded" therefore means the Nature's Aura bridge is
-     * missing, not this one; see {@link #degradedAuraAnswer(String)}.
-     *
-     * <p>This class is common code, so {@code ClientResourceData} is loaded with
-     * {@code Class.forName(name, false, loader)} behind an {@code FMLEnvironment.dist}
-     * gate — it must never initialise on a dedicated server.
-     */
-    private static void initCovenantAuraReflection() {
-        try {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
-                try {
-                    Class<?> crd = Class.forName(
-                        "net.llenzzz.covenant_of_the_seven.client.ClientResourceData",
-                        false,
-                        SanctifiedLegacyCompat.class.getClassLoader());
-                    clientResourceDataGetCurrentAuraMethod = tryGetStatic(crd, "getCurrentAura");
-                } catch (ClassNotFoundException e) {
-                    // Covenant present without its client package — leave the HUD path null.
-                }
-            }
-
-            covenantAuraReflectionResolved = true;
-            LOGGER.info("  [OK] Covenant reflection initialized — clientHudAura={} (dist={})",
-                clientResourceDataGetCurrentAuraMethod != null,
-                FMLEnvironment.dist);
-            LOGGER.info("  Covenant exposes no per-player aura API; the aura read and drain both go "
-                + "through Nature's Aura at radius {}.", COVENANT_AURA_RADIUS);
-        } catch (Throwable t) {
-            covenantAuraReflectionResolved = false;
-            LOGGER.error("  [FAIL] Covenant reflection failed entirely — virtue fraction and HUD aura unavailable", t);
-        }
-    }
-
-    /**
-     * Look up a static method by name + parameter types; return null on miss.
-     * Varargs allows zero-arg lookups for static getters (e.g. ClientResourceData.getCurrentAura).
-     */
     private static java.lang.reflect.Method tryGetStatic(Class<?> owner, String name, Class<?>... params) {
         try {
             java.lang.reflect.Method m = owner.getMethod(name, params);
-            if (java.lang.reflect.Modifier.isStatic(m.getModifiers())) {
-                return m;
-            }
-            return null;
-        } catch (NoSuchMethodException e) {
+            return java.lang.reflect.Modifier.isStatic(m.getModifiers()) ? m : null;
+        } catch (NoSuchMethodException | LinkageError e) {
             return null;
         }
     }
 
-    /** Look up an instance method by name + parameter types; return null on miss. */
     private static java.lang.reflect.Method tryGetInstance(Class<?> owner, String name, Class<?>... params) {
         try {
-            return owner.getMethod(name, params);
-        } catch (NoSuchMethodException e) {
+            java.lang.reflect.Method m = owner.getMethod(name, params);
+            return !java.lang.reflect.Modifier.isStatic(m.getModifiers()) ? m : null;
+        } catch (NoSuchMethodException | LinkageError e) {
             return null;
-        }
-    }
-
-    /**
-     * Resolve Nature's Aura's IAuraChunk API at startup. This is the actual write path
-     * for "consuming Covenant aura" — Covenant samples ambient aura via
-     * IAuraChunk.triangulateAuraInArea, so any drain on the surrounding chunks shows up
-     * in Covenant's bar on the next tick.
-     *
-     * <p>Required signatures (Nature's Aura 39.4, verified by javap):
-     * <pre>
-     *   public static IAuraChunk getAuraChunk(Level, BlockPos)
-     *   public static BlockPos getHighestSpot(Level, BlockPos, int radius, BlockPos defaultPos)
-     *   public static int triangulateAuraInArea(Level, BlockPos, int radius)
-     *   public abstract int drainAura(BlockPos, int amount)  // returns amount actually drained
-     * </pre>
-     */
-    private static void initNaturesAuraReflection() {
-        try {
-            Class<?> chunkCls = Class.forName("de.ellpeck.naturesaura.api.aura.chunk.IAuraChunk");
-            Class<?> levelCls = Class.forName("net.minecraft.world.level.Level");
-            Class<?> posCls = Class.forName("net.minecraft.core.BlockPos");
-
-            auraChunkGetAuraChunkMethod = tryGetStatic(chunkCls, "getAuraChunk", levelCls, posCls);
-            auraChunkGetHighestSpotMethod = tryGetStatic(chunkCls, "getHighestSpot", levelCls, posCls, int.class, posCls);
-            auraChunkTriangulateMethod = tryGetStatic(chunkCls, "triangulateAuraInArea", levelCls, posCls, int.class);
-            auraChunkDrainAuraMethod = tryGetInstance(chunkCls, "drainAura", posCls, int.class);
-            auraChunkStoreAuraMethod = tryGetInstance(chunkCls, "storeAura", posCls, int.class);
-            auraChunkGetDrainSpotMethod = tryGetInstance(chunkCls, "getDrainSpot", posCls);
-
-            naturesAuraReflectionResolved = true;
-            boolean ok = auraChunkGetAuraChunkMethod != null
-                && auraChunkGetHighestSpotMethod != null
-                && auraChunkTriangulateMethod != null
-                && auraChunkDrainAuraMethod != null;
-            if (ok) {
-                LOGGER.info("  [OK] Nature's Aura reflection initialized — drain=true, triangulate=true, getHighestSpot=true, getAuraChunk=true");
-            } else {
-                LOGGER.error("  [DEGRADED] Nature's Aura reflection partial — drain={}, triangulate={}, getHighestSpot={}, getAuraChunk={}",
-                    auraChunkDrainAuraMethod != null,
-                    auraChunkTriangulateMethod != null,
-                    auraChunkGetHighestSpotMethod != null,
-                    auraChunkGetAuraChunkMethod != null);
-                LOGGER.error("  [DEGRADED] Ars-spell aura deduction will silently fail; the green HUD bar won't move on Ars casts.");
-            }
-        } catch (Throwable t) {
-            naturesAuraReflectionResolved = false;
-            LOGGER.error("  [FAIL] Nature's Aura reflection failed (class missing?) — Ars-spell aura deduction disabled", t);
         }
     }
 
@@ -453,14 +487,10 @@ public class SanctifiedLegacyCompat {
      */
     public static boolean hasEnoughCovenantAura(Player player, int cost) {
         if (player == null || cost <= 0) return true;
-        // Server-authoritative path first — IAuraChunk.triangulateAuraInArea returns
-        // the same number Covenant uses for the bar. Works on both single-player and
-        // dedicated servers (ClientResourceData isn't populated on dedicated).
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
         try {
-            if (player instanceof net.minecraft.server.level.ServerPlayer
-                && naturesAuraReflectionResolved
-                && auraChunkTriangulateMethod != null) {
-                Object v = auraChunkTriangulateMethod.invoke(null,
+            if (player instanceof net.minecraft.server.level.ServerPlayer && adapter != null) {
+                Object v = adapter.triangulateAuraInArea().invoke(null,
                     player.level(), player.blockPosition(), COVENANT_AURA_RADIUS);
                 if (v instanceof Number) {
                     return ((Number) v).intValue() >= cost;
@@ -469,55 +499,27 @@ public class SanctifiedLegacyCompat {
         } catch (Throwable t) {
             LOGGER.debug("hasEnoughCovenantAura: triangulate failed", t);
         }
-        // Nothing else is authoritative: Covenant has no per-player aura API, and
-        // ClientResourceData is a client singleton that stays empty on a dedicated
-        // server, so it must never decide a cast.
-        return degradedAuraAnswer(naturesAuraReflectionResolved && auraChunkTriangulateMethod != null
+        return degradedAuraAnswer(adapter != null
             ? "Nature's Aura triangulate produced no value"
-            : "Nature's Aura reflection unresolved");
+            : "Nature's Aura adapter unavailable");
     }
 
-    /**
-     * Spend {@code cost} aura from the world around the player. Returns {@code true}
-     * iff a positive amount was actually drained.
-     *
-     * <p>Covenant has no per-player consume API because its aura value is just a
-     * sample of the ambient Nature's Aura level in the chunks around the player
-     * (radius 35, same as Covenant's {@code triangulateAuraInArea} call). To
-     * "consume aura" we drain it from the highest-aura spot in that area via
-     * Nature's Aura's public {@code IAuraChunk.drainAura}. Covenant's own
-     * {@code ResourceSyncEvents.getPlayerAuraChunk} will pick up the change on
-     * the next server tick and ship a fresh {@code CurrentAuraSyncPacket} to the
-     * client, which is what makes the HUD bar move.
-     *
-     * <p>This is the canonical Nature's Aura consume pattern used by every
-     * official aura sink in the ecosystem (Aura Cache, Sky Channeler, etc.).
-     *
-     * <p>Must be called on the logical server (we touch world state). The
-     * companion check {@code player instanceof ServerPlayer} short-circuits
-     * otherwise — calling from a non-server context returns false silently.
-     */
     public static boolean consumeCovenantAura(Player player, int cost) {
         if (player == null || cost <= 0) return false;
         if (!(player instanceof net.minecraft.server.level.ServerPlayer)) return false;
-        if (!naturesAuraReflectionResolved
-            || auraChunkGetAuraChunkMethod == null
-            || auraChunkGetHighestSpotMethod == null
-            || auraChunkDrainAuraMethod == null) {
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (adapter == null) {
             return false;
         }
         try {
             net.minecraft.world.level.Level level = player.level();
             net.minecraft.core.BlockPos playerPos = player.blockPosition();
-            // COVENANT_AURA_RADIUS matches Covenant's triangulation radius — anywhere
-            // inside this area is guaranteed to affect the next ambient-aura sample.
-            Object highest = auraChunkGetHighestSpotMethod.invoke(
+            Object highest = adapter.getHighestSpot().invoke(
                 null, level, playerPos, COVENANT_AURA_RADIUS, playerPos);
-            if (!(highest instanceof net.minecraft.core.BlockPos)) return false;
-            net.minecraft.core.BlockPos spot = (net.minecraft.core.BlockPos) highest;
-            Object chunkObj = auraChunkGetAuraChunkMethod.invoke(null, level, spot);
+            if (!(highest instanceof net.minecraft.core.BlockPos spot)) return false;
+            Object chunkObj = adapter.getAuraChunk().invoke(null, level, spot);
             if (chunkObj == null) return false;
-            Object drainedObj = auraChunkDrainAuraMethod.invoke(chunkObj, spot, cost);
+            Object drainedObj = adapter.drainAura().invoke(chunkObj, spot, cost);
             if (drainedObj instanceof Number) {
                 int drained = ((Number) drainedObj).intValue();
                 if (drained > 0) {
@@ -532,30 +534,17 @@ public class SanctifiedLegacyCompat {
         return false;
     }
 
-    /**
-     * Read the player's current Covenant aura. On the logical server this is the
-     * ambient Nature's Aura sample Covenant itself uses; on the client it is Covenant's
-     * HUD singleton. Returns 0 when neither is available.
-     */
     public static int getCovenantAura(Player player) {
         try {
-            // Server-authoritative path: ask Nature's Aura directly for the ambient aura
-            // around the player. This is exactly what Covenant samples in its server-tick
-            // sync handler, so it's the truth — and it works on dedicated servers where
-            // ClientResourceData is never populated.
-            if (player instanceof net.minecraft.server.level.ServerPlayer
-                && naturesAuraReflectionResolved
-                && auraChunkTriangulateMethod != null) {
-                Object v = auraChunkTriangulateMethod.invoke(null,
+            NaturesAuraAdapter aura = naturesAuraAdapter;
+            if (player instanceof net.minecraft.server.level.ServerPlayer && aura != null) {
+                Object v = aura.triangulateAuraInArea().invoke(null,
                     player.level(), player.blockPosition(), COVENANT_AURA_RADIUS);
                 if (v instanceof Number) return ((Number) v).intValue();
             }
-            if (!covenantAuraReflectionResolved) return 0;
-            // HUD-only path: ClientResourceData.getCurrentAura() is what Covenant's own
-            // overlay reads. It resolves on the client dist only and is never consulted by
-            // the cast decision above. Player arg is unused (per-client singleton).
-            if (clientResourceDataGetCurrentAuraMethod != null) {
-                Object v = clientResourceDataGetCurrentAuraMethod.invoke(null);
+            CovenantHudAdapter hud = covenantHudAdapter;
+            if (hud != null) {
+                Object v = hud.getCurrentAura().invoke(null);
                 if (v instanceof Number) return ((Number) v).intValue();
             }
         } catch (Throwable t) {
@@ -589,14 +578,22 @@ public class SanctifiedLegacyCompat {
 
         if (mode == LPSourceMode.BLOOD_MAGIC_PRIORITY || mode == LPSourceMode.BLOOD_MAGIC_ONLY) {
             if (isBloodMagicAvailable()) {
-                int before = getBloodMagicLP(player);
+                int before;
+                try {
+                    before = transactionBloodMagicLP(player.getUUID());
+                } catch (RuntimeException unknownRead) {
+                    // ANS-14: never fall back to health on an uncertain Blood Magic read/debit.
+                    LOGGER.warn("Blood Magic LP read failed during debitLP; refusing without health fallback", unknownRead);
+                    return 0;
+                }
                 if (before > 0) {
                     int want = Math.min(lpCost, before);
-                    if (consumeBloodMagicLP(player, want)) {
-                        return want;
+                    try {
+                        return transactionDebitBloodMagicLP(player.getUUID(), want);
+                    } catch (RuntimeException unknownDebit) {
+                        LOGGER.warn("Blood Magic LP debit status unknown; refusing without retrying against health", unknownDebit);
+                        return 0;
                     }
-                    // Syphon reported a short move; measure it rather than trusting the ask.
-                    return Math.max(0, before - getBloodMagicLP(player));
                 }
                 if (mode == LPSourceMode.BLOOD_MAGIC_ONLY) {
                     return 0;
@@ -654,25 +651,23 @@ public class SanctifiedLegacyCompat {
         if (!(player instanceof net.minecraft.server.level.ServerPlayer)) {
             return 0;
         }
-        if (!naturesAuraReflectionResolved
-            || auraChunkGetAuraChunkMethod == null
-            || auraChunkGetHighestSpotMethod == null
-            || auraChunkDrainAuraMethod == null) {
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (adapter == null) {
             return 0;
         }
         try {
             net.minecraft.world.level.Level level = player.level();
             net.minecraft.core.BlockPos playerPos = player.blockPosition();
-            Object highest = auraChunkGetHighestSpotMethod.invoke(
+            Object highest = adapter.getHighestSpot().invoke(
                 null, level, playerPos, COVENANT_AURA_RADIUS, playerPos);
             if (!(highest instanceof net.minecraft.core.BlockPos spot)) {
                 return 0;
             }
-            Object chunkObj = auraChunkGetAuraChunkMethod.invoke(null, level, spot);
+            Object chunkObj = adapter.getAuraChunk().invoke(null, level, spot);
             if (chunkObj == null) {
                 return 0;
             }
-            Object drainedObj = auraChunkDrainAuraMethod.invoke(chunkObj, spot, cost);
+            Object drainedObj = adapter.drainAura().invoke(chunkObj, spot, cost);
             if (drainedObj instanceof Number drained) {
                 return Math.max(0, Math.min(cost, drained.intValue()));
             }
@@ -682,11 +677,6 @@ public class SanctifiedLegacyCompat {
         return 0;
     }
 
-    /**
-     * Put up to {@code amount} aura back into the world around the player, and report how much
-     * landed. Returns 0 when {@code IAuraChunk.storeAura} did not resolve, which the caller
-     * must treat as an unresolved release.
-     */
     public static int creditCovenantAura(Player player, int amount) {
         if (player == null || amount <= 0) {
             return 0;
@@ -694,25 +684,23 @@ public class SanctifiedLegacyCompat {
         if (!(player instanceof net.minecraft.server.level.ServerPlayer)) {
             return 0;
         }
-        if (!naturesAuraReflectionResolved
-            || auraChunkGetAuraChunkMethod == null
-            || auraChunkGetHighestSpotMethod == null
-            || auraChunkStoreAuraMethod == null) {
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (adapter == null) {
             return 0;
         }
         try {
             net.minecraft.world.level.Level level = player.level();
             net.minecraft.core.BlockPos playerPos = player.blockPosition();
-            Object highest = auraChunkGetHighestSpotMethod.invoke(
+            Object highest = adapter.getHighestSpot().invoke(
                 null, level, playerPos, COVENANT_AURA_RADIUS, playerPos);
             if (!(highest instanceof net.minecraft.core.BlockPos spot)) {
                 return 0;
             }
-            Object chunkObj = auraChunkGetAuraChunkMethod.invoke(null, level, spot);
+            Object chunkObj = adapter.getAuraChunk().invoke(null, level, spot);
             if (chunkObj == null) {
                 return 0;
             }
-            Object storedObj = auraChunkStoreAuraMethod.invoke(chunkObj, spot, amount);
+            Object storedObj = adapter.storeAura().invoke(chunkObj, spot, amount);
             if (storedObj instanceof Number stored) {
                 return Math.max(0, Math.min(amount, stored.intValue()));
             }
@@ -726,16 +714,17 @@ public class SanctifiedLegacyCompat {
     public record AuraReceipt(ResourceKey<Level> dimension, BlockPos spot, int amount) {}
 
     public static BlockPos findHighestAuraSpot(Player player) {
-        if (!(player instanceof net.minecraft.server.level.ServerPlayer) || !isAuraBridgeComplete()) {
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer) || adapter == null) {
             return null;
         }
         try {
             BlockPos pos = player.blockPosition();
-            Object highest = auraChunkGetHighestSpotMethod.invoke(null, player.level(), pos, COVENANT_AURA_RADIUS, pos);
+            Object highest = adapter.getHighestSpot().invoke(null, player.level(), pos, COVENANT_AURA_RADIUS, pos);
             if (highest instanceof BlockPos spot && player.level().isLoaded(spot)) {
                 return spot.immutable();
             }
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             LOGGER.error("Could not resolve highest aura spot", error);
         }
         return null;
@@ -750,7 +739,8 @@ public class SanctifiedLegacyCompat {
     }
 
     public static double getAuraAtSpot(MinecraftServer server, ResourceKey<Level> dimension, BlockPos spot) {
-        if (server == null || dimension == null || spot == null || !isAuraBridgeComplete()) {
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (server == null || dimension == null || spot == null || adapter == null) {
             throw new IllegalStateException("Original aura source unavailable");
         }
         ServerLevel level = server.getLevel(dimension);
@@ -758,47 +748,49 @@ public class SanctifiedLegacyCompat {
             throw new IllegalStateException("Original aura chunk is not loaded");
         }
         try {
-            Object chunk = auraChunkGetAuraChunkMethod.invoke(null, level, spot);
+            Object chunk = adapter.getAuraChunk().invoke(null, level, spot);
             if (chunk == null) {
                 throw new IllegalStateException("Original aura chunk missing");
             }
-            Object raw = auraChunkGetDrainSpotMethod.invoke(chunk, spot);
+            Object raw = adapter.getDrainSpot().invoke(chunk, spot);
             if (!(raw instanceof Number delta)) {
                 throw new IllegalStateException("Unexpected aura spot response");
             }
             return (double) Integer.MAX_VALUE + delta.longValue();
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Could not read original aura spot", error);
         }
     }
 
     public static AuraReceipt reserveCovenantAura(Player player, int amount) {
-        if (!(player instanceof net.minecraft.server.level.ServerPlayer) || amount <= 0 || !isAuraBridgeComplete()) return null;
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer) || amount <= 0 || adapter == null) return null;
         try {
             BlockPos spot = findHighestAuraSpot(player);
             if (spot == null) return null;
-            Object chunk = auraChunkGetAuraChunkMethod.invoke(null, player.level(), spot);
+            Object chunk = adapter.getAuraChunk().invoke(null, player.level(), spot);
             if (chunk == null) return null;
-            Object result = auraChunkDrainAuraMethod.invoke(chunk, spot, amount);
+            Object result = adapter.drainAura().invoke(chunk, spot, amount);
             return result instanceof Number moved
                 ? new AuraReceipt(player.level().dimension(), spot, Math.max(0, moved.intValue()))
                 : null;
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             LOGGER.error("Could not reserve aura at its native source", error);
-            return null;
+            throw new IllegalStateException("Aura debit status unknown", error);
         }
     }
 
     public static int releaseCovenantAura(MinecraftServer server, AuraReceipt receipt, int amount) {
-        if (server == null || receipt == null || amount <= 0 || !isAuraBridgeComplete()) return 0;
+        NaturesAuraAdapter adapter = naturesAuraAdapter;
+        if (server == null || receipt == null || amount <= 0 || adapter == null) return 0;
         ServerLevel level = server.getLevel(receipt.dimension());
         if (level == null || !level.isLoaded(receipt.spot())) return 0;
         try {
-            Object chunk = auraChunkGetAuraChunkMethod.invoke(null, level, receipt.spot());
+            Object chunk = adapter.getAuraChunk().invoke(null, level, receipt.spot());
             if (chunk == null) return 0;
-            Object result = auraChunkStoreAuraMethod.invoke(chunk, receipt.spot(), Math.min(amount, receipt.amount()));
+            Object result = adapter.storeAura().invoke(chunk, receipt.spot(), Math.min(amount, receipt.amount()));
             return result instanceof Number moved ? Math.max(0, moved.intValue()) : 0;
-        } catch (ReflectiveOperationException error) {
+        } catch (ReflectiveOperationException | LinkageError error) {
             LOGGER.error("Could not release aura to its original native source", error);
             return 0;
         }
@@ -806,13 +798,7 @@ public class SanctifiedLegacyCompat {
 
     /** Whether the aura bridge resolved every method a reserve-and-release cycle needs. */
     public static boolean isAuraBridgeComplete() {
-        return naturesAuraReflectionResolved
-            && auraChunkGetAuraChunkMethod != null
-            && auraChunkGetHighestSpotMethod != null
-            && auraChunkTriangulateMethod != null
-            && auraChunkDrainAuraMethod != null
-            && auraChunkStoreAuraMethod != null
-            && auraChunkGetDrainSpotMethod != null;
+        return naturesAuraAdapter != null;
     }
 
     /** Whether Covenant of the Seven itself is installed, as opposed to Enigmatic Legacy. */
@@ -1125,7 +1111,7 @@ public class SanctifiedLegacyCompat {
             return 1.0;
         }
         
-        switch (rarity.toUpperCase()) {
+        switch (rarity.toUpperCase(Locale.ROOT)) {
             case "COMMON":
                 return com.otectus.arsnspells.config.AnsConfig.IRONS_LP_COMMON_MULTIPLIER.get();
             case "UNCOMMON":
@@ -1146,8 +1132,11 @@ public class SanctifiedLegacyCompat {
      */
     public static LPSourceMode getLPSourceMode() {
         String mode = com.otectus.arsnspells.config.AnsConfig.LP_SOURCE_MODE.get();
+        if (mode == null) {
+            return LPSourceMode.BLOOD_MAGIC_PRIORITY;
+        }
         try {
-            return LPSourceMode.valueOf(mode.toUpperCase());
+            return LPSourceMode.valueOf(mode.trim().toUpperCase(Locale.ROOT));
         } catch (Exception e) {
             return LPSourceMode.BLOOD_MAGIC_PRIORITY;
         }
@@ -1220,19 +1209,36 @@ public class SanctifiedLegacyCompat {
         // Try Blood Magic first if configured
         if (mode == LPSourceMode.BLOOD_MAGIC_PRIORITY || mode == LPSourceMode.BLOOD_MAGIC_ONLY) {
             if (isBloodMagicAvailable()) {
-                int currentLP = getBloodMagicLP(player);
+                int currentLP;
+                try {
+                    currentLP = transactionBloodMagicLP(player.getUUID());
+                } catch (RuntimeException unknownRead) {
+                    LOGGER.warn("Blood Magic LP read failed during consumeLP; refusing without health fallback", unknownRead);
+                    return false;
+                }
                 LOGGER.debug("Attempting to consume {} LP from {}'s Soul Network (has {} LP)",
                     lpCost, player.getName().getString(), currentLP);
 
                 if (currentLP >= lpCost) {
-                    boolean success = consumeBloodMagicLP(player, lpCost);
-                    if (success) {
-                        LOGGER.debug("Successfully consumed {} LP from Soul Network", lpCost);
-                        return true;
+                    try {
+                        int taken = transactionDebitBloodMagicLP(player.getUUID(), lpCost);
+                        if (taken >= lpCost) {
+                            LOGGER.debug("Successfully consumed {} LP from Soul Network", taken);
+                            return true;
+                        }
+                        // Debit was attempted against Blood Magic and returned short: do not double-charge health.
+                        if (taken > 0) {
+                            creditBloodMagicLP(player, taken);
+                        }
+                        return false;
+                    } catch (RuntimeException unknownDebit) {
+                        // ANS-14: unknown debit status must NEVER retry against health, LP, aura, or mana.
+                        LOGGER.warn("Blood Magic LP debit status unknown; refusing without falling back to health", unknownDebit);
+                        return false;
                     }
                 }
 
-                // If Blood Magic only mode and failed, don't fall back to health
+                // If Blood Magic only mode and insufficient LP, don't fall back to health.
                 if (mode == LPSourceMode.BLOOD_MAGIC_ONLY) {
                     LOGGER.debug("Insufficient LP in Soul Network: need {} but only have {}", lpCost, currentLP);
                     return false;
@@ -1295,47 +1301,43 @@ public class SanctifiedLegacyCompat {
      * Get player's current LP from Blood Magic Soul Network.
      */
     public static int getBloodMagicLP(Player player) {
-        if (!isBloodMagicAvailable() || player == null) {
+        BloodMagicAdapter adapter = bloodMagicAdapter;
+        if (adapter == null || player == null) {
             return 0;
         }
-
         try {
-            Object soulNetwork = getSoulNetworkMethod.invoke(null, player.getUUID());
+            Object soulNetwork = adapter.getSoulNetwork().invoke(null, player.getUUID());
             if (soulNetwork == null) {
                 LOGGER.debug("Blood Magic Soul Network is null for {}", player.getName().getString());
                 return 0;
             }
-            Object essence = getCurrentEssenceMethod.invoke(soulNetwork);
+            Object essence = adapter.getCurrentEssence().invoke(soulNetwork);
             if (essence instanceof Number) {
                 return ((Number) essence).intValue();
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             LOGGER.error("Failed to get Blood Magic LP", e);
         }
         return 0;
     }
 
-    /**
-     * Consume LP from Blood Magic Soul Network.
-     */
     public static boolean consumeBloodMagicLP(Player player, int amount) {
-        if (!isBloodMagicAvailable() || player == null || amount <= 0) {
+        BloodMagicAdapter adapter = bloodMagicAdapter;
+        if (adapter == null || player == null || amount <= 0) {
             return false;
         }
-
         try {
-            Object soulNetwork = getSoulNetworkMethod.invoke(null, player.getUUID());
+            Object soulNetwork = adapter.getSoulNetwork().invoke(null, player.getUUID());
             if (soulNetwork == null) {
                 LOGGER.debug("Blood Magic Soul Network is null for {}", player.getName().getString());
                 return false;
             }
-            // The syphon method returns the amount actually syphoned
-            Object result = syphonMethod.invoke(soulNetwork, amount);
+            Object result = adapter.syphon().invoke(soulNetwork, amount);
             if (result instanceof Number) {
                 int syphoned = ((Number) result).intValue();
                 return syphoned >= amount;
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             LOGGER.error("Failed to consume Blood Magic LP", e);
         }
         return false;
@@ -1446,7 +1448,7 @@ public class SanctifiedLegacyCompat {
             return "generic";
         }
         
-        String path = spellPart.getRegistryName().getPath().toLowerCase();
+        String path = spellPart.getRegistryName().getPath().toLowerCase(Locale.ROOT);
         
         // Analyze glyph name to determine school
         if (path.contains("fire") || path.contains("ignite") || path.contains("flare") || path.contains("burn")) {

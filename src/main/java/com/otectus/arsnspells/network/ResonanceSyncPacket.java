@@ -35,10 +35,13 @@ public class ResonanceSyncPacket {
         if (context == null) {
             return;
         }
+        long capturedEpoch = com.otectus.arsnspells.client.ClientConnectionEpoch.current();
         context.enqueueWork(() -> {
             // Logic: High-Fidelity client-side sync using DistExecutor to prevent server crashes
             DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-                 ResonanceManager.setClientResonance(resonance);
+                 if (com.otectus.arsnspells.client.ClientConnectionEpoch.isCurrent(capturedEpoch)) {
+                     ResonanceManager.setClientResonance(resonance);
+                 }
             });
         });
         context.setPacketHandled(true);

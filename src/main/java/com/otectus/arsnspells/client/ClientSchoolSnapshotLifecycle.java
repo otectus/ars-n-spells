@@ -14,6 +14,7 @@ public final class ClientSchoolSnapshotLifecycle {
         com.otectus.arsnspells.cooldown.UnifiedCooldownManager.getClientTracker().clear();
         ClientAffinityPacketHandler.reset();
         GlyphClientSync.onLoggingIn();
+        ClientSettings.beginSession();
         // Audit ANS-003: another world's ring state never answers this one's HUD.
         com.otectus.arsnspells.compat.SanctifiedLegacyCompat.clearClientCache();
     }

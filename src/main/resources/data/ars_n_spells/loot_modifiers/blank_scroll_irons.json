@@ -26,6 +26,10 @@
         },
         {
           "condition": "forge:loot_table_id",
+          "loot_table_id": "irons_spellbooks:chests/catacombs/dead_king_vault"
+        },
+        {
+          "condition": "forge:loot_table_id",
           "loot_table_id": "irons_spellbooks:chests/catacombs/hidden_trough_treasure"
         },
         {

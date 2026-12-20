@@ -224,7 +224,9 @@ public final class CrossCastNbt {
                                                String nature,
                                                String iconSymbol,
                                                String school) {
-        if (schemaVersion(stackTag) > SCHEMA_VERSION) return -1;
+        if (stackTag == null || hasUnsupportedFormat(stackTag) || arsSpellTag == null || arsSpellTag.isEmpty()) {
+            return -1;
+        }
         ListTag spellList;
         if (stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) {
             spellList = stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND);
@@ -263,6 +265,105 @@ public final class CrossCastNbt {
         // migration can branch on.
         stampSchemaVersion(stackTag);
         return spellList.size() - 1;
+    }
+
+    private static final java.util.Set<String> NON_PORTABLE_ENTRY_KEYS = java.util.Set.of(
+        "ISB_Spells",
+        "irons_spellbooks:spell_container",
+        TAG_SCHEMA_VERSION,
+        TAG_CROSS_MOD_SPELLS,
+        TAG_SPELL_INDEX,
+        "owner",
+        "owner_uuid",
+        "slot",
+        "slot_index",
+        "curio_slot"
+    );
+
+    /**
+     * Append a validated Ars entry onto {@code stackTag}, deep-copying portable unknown extension
+     * keys and valid {@code cast_source} data while assigning a new book-local {@code proxyPoolId}
+     * and normalizing only fields governed by the binding contract (ANS-07).
+     *
+     * <p>Never copies stack-wide privileges, raw container data, or stale owner/slot keys, and
+     * preserves destination list metadata and {@code selected_index}. Returns {@code -1} on
+     * unsupported destination format or invalid entry.
+     */
+    public static int addArsEntryFromValidatedEntryToTag(CompoundTag stackTag,
+                                                         CompoundTag sourceEntry,
+                                                         int proxyPoolId) {
+        if (stackTag == null || hasUnsupportedFormat(stackTag) || sourceEntry == null) {
+            return -1;
+        }
+        if (CrossCastValidator.resolveType(sourceEntry) != CrossSpellType.ARS_NOUVEAU) {
+            return -1;
+        }
+        if (!sourceEntry.contains(TAG_ARS_SPELL, Tag.TAG_COMPOUND)) {
+            return -1;
+        }
+        CompoundTag arsSpellTag = sourceEntry.getCompound(TAG_ARS_SPELL);
+        if (arsSpellTag.isEmpty()) {
+            return -1;
+        }
+        String normalizedSchool = SpellSchoolChoice.normalize(storedSchool(sourceEntry));
+        if (!normalizedSchool.isEmpty() && !SpellSchoolChoice.isWellFormed(normalizedSchool)) {
+            return -1;
+        }
+
+        ListTag spellList = stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)
+            ? stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND)
+            : new ListTag();
+
+        CompoundTag copied = sourceEntry.copy();
+        for (String stripped : NON_PORTABLE_ENTRY_KEYS) {
+            copied.remove(stripped);
+        }
+        // Governed binding contract fields: normalize cleanly while keeping portable extensions.
+        copied.putString(TAG_SPELL_ID, IronsBookBindingUtil.ARS_PLACEHOLDER_ID.toString());
+        int level = sourceEntry.contains(TAG_SPELL_LEVEL, Tag.TAG_INT) ? sourceEntry.getInt(TAG_SPELL_LEVEL) : 1;
+        copied.putInt(TAG_SPELL_LEVEL, level >= 1 ? level : 1);
+        copied.putString(TAG_SPELL_TYPE, CrossSpellType.ARS_NOUVEAU.name());
+        copied.put(TAG_ARS_SPELL, arsSpellTag.copy());
+
+        if (proxyPoolId != NO_PROXY_POOL_ID) {
+            copied.putInt(TAG_PROXY_POOL_ID, proxyPoolId);
+        } else {
+            copied.remove(TAG_PROXY_POOL_ID);
+        }
+
+        if (sourceEntry.contains(TAG_CAST_SOURCE, Tag.TAG_STRING)) {
+            String castSource = sourceEntry.getString(TAG_CAST_SOURCE).trim();
+            if (castSource.isEmpty()) {
+                copied.remove(TAG_CAST_SOURCE);
+            } else {
+                copied.putString(TAG_CAST_SOURCE, castSource);
+            }
+        } else {
+            copied.remove(TAG_CAST_SOURCE);
+        }
+
+        normalizeOptionalString(copied, sourceEntry, TAG_CUSTOM_NAME);
+        normalizeOptionalString(copied, sourceEntry, TAG_NATURE);
+        normalizeOptionalString(copied, sourceEntry, TAG_ICON_SYMBOL);
+        setStoredSchool(copied, normalizedSchool);
+
+        spellList.add(copied);
+        stackTag.put(TAG_CROSS_MOD_SPELLS, spellList);
+        stampSchemaVersion(stackTag);
+        return spellList.size() - 1;
+    }
+
+    private static void normalizeOptionalString(CompoundTag dest, CompoundTag src, String key) {
+        if (src.contains(key, Tag.TAG_STRING)) {
+            String value = src.getString(key);
+            if (value == null || value.isEmpty()) {
+                dest.remove(key);
+            } else {
+                dest.putString(key, value);
+            }
+        } else {
+            dest.remove(key);
+        }
     }
 
     /**
@@ -337,18 +438,24 @@ public final class CrossCastNbt {
      * delegation to map a wheel slot back to its serialized Ars payload.
      */
     public static CompoundTag findEntryByProxyPoolId(CompoundTag stackTag, int poolId) {
-        if (stackTag == null || !stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) {
+        if (poolId == NO_PROXY_POOL_ID || stackTag == null
+            || !stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) {
             return null;
         }
         ListTag list = stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND);
+        CompoundTag match = null;
         for (int i = 0; i < list.size(); i++) {
             CompoundTag entry = list.getCompound(i);
             if (entry.contains(TAG_PROXY_POOL_ID, Tag.TAG_INT)
                 && entry.getInt(TAG_PROXY_POOL_ID) == poolId) {
-                return entry;
+                // ANS-08: require exactly one matching entry per book; duplicate pool IDs are ambiguous.
+                if (match != null) {
+                    return null;
+                }
+                match = entry;
             }
         }
-        return null;
+        return match;
     }
 
     /**
@@ -378,6 +485,33 @@ public final class CrossCastNbt {
             }
         }
         return false;
+    }
+
+    /** Total count of entries in the cross-spell list (0 when absent or undecodable). */
+    public static int countEntries(CompoundTag stackTag) {
+        if (stackTag == null || hasUndecodableCrossSpells(stackTag)
+            || !stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) {
+            return 0;
+        }
+        return stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND).size();
+    }
+
+    /** Count of entries whose {@link #TAG_PROXY_POOL_ID} equals {@code poolId}. */
+    public static int countEntriesByProxyPoolId(CompoundTag stackTag, int poolId) {
+        if (stackTag == null || poolId == NO_PROXY_POOL_ID || hasUndecodableCrossSpells(stackTag)
+            || !stackTag.contains(TAG_CROSS_MOD_SPELLS, Tag.TAG_LIST)) {
+            return 0;
+        }
+        ListTag list = stackTag.getList(TAG_CROSS_MOD_SPELLS, Tag.TAG_COMPOUND);
+        int count = 0;
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag entry = list.getCompound(i);
+            if (entry.contains(TAG_PROXY_POOL_ID, Tag.TAG_INT)
+                && entry.getInt(TAG_PROXY_POOL_ID) == poolId) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Count of Ars-type entries (those carrying an {@link #TAG_ARS_SPELL} payload). */

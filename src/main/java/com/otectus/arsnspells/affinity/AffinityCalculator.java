@@ -1,22 +1,22 @@
 package com.otectus.arsnspells.affinity;
 
 /**
- * Pure helpers for translating an integer affinity level into damage and
- * penalty multipliers. Used by {@link AffinityBonuses} so the curve lives
- * in one place — earlier versions left this class with no callers.
+ * Pure helpers for translating an integer affinity level into damage multipliers.
+ * Single authoritative damage curve shared by {@link AffinityBonuses} (ANS-28).
  */
 public class AffinityCalculator {
-    /** Damage bonus contribution per affinity level (additive, fractional). */
+    /** Damage bonus contribution per affinity level (0.5% per level, clamped to [0, 0.50]). */
     public static float getDamageBonus(AffinityType type, int level) {
-        return level * 0.005f; // 0.5% per level — matches AffinityBonuses curve
+        int clamped = Math.max(0, Math.min(100, level));
+        return clamped * 0.005f;
     }
 
     /**
-     * Penalty contribution per affinity level (currently unused — reserved
-     * for an opposing-school penalty design that 1.9.0 does not enable.
-     * Kept as a stable hook so a future update can wire it without API drift).
+     * Dormant opposing-school penalty helper retained only for public API compatibility (ANS-28).
+     * Opposing-school penalties are intentionally inactive; do not rely on this in gameplay.
      */
+    @Deprecated(since = "3.5.1")
     public static float getPenalty(AffinityType type, int level) {
-        return level * 0.01f;
+        return Math.max(0, Math.min(100, level)) * 0.01f;
     }
 }

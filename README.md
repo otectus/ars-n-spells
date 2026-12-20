@@ -2,7 +2,7 @@
 
 Ars 'n' Spells bridges **Ars Nouveau** and **Iron's Spells 'n Spellbooks** for Minecraft 1.20.1 (Forge). It rests on three pillars: **mana unification** (five configurable modes for how the two pools interact), **cross-mod scaling and progression** (Iron's spell-power attributes scale Ars spells; both mods feed shared school progression and affinity), and **cross-casting** (inscribe spells from either mod onto arbitrary items, or export Ars spells onto real Iron's scrolls and spellbooks and cast them from Iron's native spell wheel). Optional integration with **Covenant of the Seven** (Sanctified Legacy) adds LP and aura-based casting through the Ring of Seven Curses and Ring of Seven Virtues.
 
-3.5.0 brings full **Ars Curio Spellbook** (`ars_curio_spellbook`) integration plus cross-loader parity and state-safety fixes across Forge 1.20.1 (protocol `13`, client and server both need `3.5.0`) and NeoForge 1.21.1. See [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) and [CHANGELOG.md](CHANGELOG.md) for supported integrations, intentional loader differences, and release notes. A passing build is not a certification of every supported mod combination.
+3.5.1 completes the full 33-item stability, data-integrity, integration-isolation, and cross-loader parity remediation (`ANS-01`–`ANS-33`) across Forge 1.20.1 (protocol `14`, client and server both need `3.5.1`) and NeoForge 1.21.1 (protocol `15`), building on 3.5.0's **Ars Curio Spellbook** (`ars_curio_spellbook`) integration. See [Compatibility & 1.21.1 Port](docs/COMPATIBILITY.md) and [CHANGELOG.md](CHANGELOG.md) for supported integrations, intentional loader differences, and release notes. A passing build is not a certification of every supported mod combination.
 
 ## Documentation
 

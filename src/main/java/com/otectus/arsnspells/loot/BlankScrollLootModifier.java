@@ -60,12 +60,17 @@ public class BlankScrollLootModifier extends LootModifier {
         this.count = count;
     }
 
+    /** Deterministic roll predicate for ANS-19 unit tests; avoids touching RNG when Iron's is absent. */
+    static boolean shouldInject(boolean ironsLoaded, float chance, java.util.function.Supplier<Float> nextFloat) {
+        if (!ironsLoaded || chance <= 0.0f) {
+            return false;
+        }
+        return nextFloat.get() < chance;
+    }
+
     @Override
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> generatedLoot, LootContext context) {
-        if (!IronsPresence.LOADED) {
-            return generatedLoot;
-        }
-        if (context.getRandom().nextFloat() < chance) {
+        if (shouldInject(IronsPresence.LOADED, chance, () -> context.getRandom().nextFloat())) {
             generatedLoot.add(new ItemStack(ModItemsRegistry.blankScroll().get(), count));
         }
         return generatedLoot;

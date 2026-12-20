@@ -119,7 +119,7 @@ public class ArsNSpells {
         // Existing user configs at config/ars_n_spells-common.toml will be ignored; document
         // this in the 2.0.1 CHANGELOG.
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, AnsClientConfig.SPEC, "ars_n_spells-client.toml");
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, AnsConfig.SPEC, "ars_n_spells-server.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, AnsConfig.MIGRATING_SPEC, "ars_n_spells-server.toml");
 
         MinecraftForge.EVENT_BUS.addGenericListener(Entity.class, this::onAttachCapabilities);
         // Instance-registered handlers (no @Mod.EventBusSubscriber, use instance @SubscribeEvent methods)
@@ -134,6 +134,10 @@ public class ArsNSpells {
         // VirtueRingHandler, LPDeathPrevention, AuraCapabilityProvider,
         // CapabilityResyncHandler are auto-registered via @Mod.EventBusSubscriber —
         // do NOT register them here to avoid double-firing.
+
+        if (com.otectus.arsnspells.compat.ModPresence.isLoaded(com.otectus.arsnspells.compat.CompatIds.CURIOS)) {
+            com.otectus.arsnspells.compat.curios.CuriosEquipmentAdapter.registerEventsOnce();
+        }
 
         if (ModList.get().isLoaded("irons_spellbooks")) {
             // Instance-registered handlers (no @Mod.EventBusSubscriber).
@@ -262,7 +266,7 @@ public class ArsNSpells {
                 LOGGER.info("   - Cursed Ring support for Ars Nouveau spells");
                 LOGGER.info("   - Virtue Ring support for Ars Nouveau spells");
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             LOGGER.error("FAILED to initialize Sanctified Legacy compatibility", e);
         }
 
@@ -282,44 +286,72 @@ public class ArsNSpells {
         if (!AnsClientConfig.isServerSpec(event.getConfig())) {
             return;
         }
+        if (AnsConfig.isMigrationInProgress()) {
+            return;
+        }
         com.otectus.arsnspells.config.AnsSettingsService.onFileReloaded();
     }
 
     /**
-     * Ring/Iron's integration self-check. Catches silent mixin failures that would
-     * otherwise surface only as "nothing happens when I cast".
+     * Startup self-check for required Ars Nouveau hooks and optional Iron's Spellbooks hooks.
+     * Catches incompatible required dependencies explicitly and makes silent optional mixin
+     * degradation greppable in a single log line (ANS-30).
      */
     private void onLoadComplete(final net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent event) {
+        boolean arsOk = true;
+        try {
+            arsOk = runRequiredArsSelfCheck();
+        } catch (Throwable t) {
+            arsOk = false;
+            LOGGER.error("[SelfCheck] Required Ars Nouveau self-check itself failed", t);
+        }
         if (!ModList.get().isLoaded("irons_spellbooks")) {
             return;
         }
         try {
-            runRingIntegrationSelfCheck();
+            runRingIntegrationSelfCheck(arsOk);
         } catch (Throwable t) {
             LOGGER.error("[SelfCheck] Iron's integration self-check itself failed", t);
         }
     }
 
     /**
-     * Verify that the mixins the Iron's integration depends on actually applied at
-     * classload.
-     *
-     * <p>Every injector into Iron's carries {@code require = 0}, and the compat mixin
-     * config is {@code "required": false}, so a conflict or an upstream rename
-     * degrades quietly by design — that is what stops one third-party
-     * {@code @Overwrite} from aborting mod loading for an entire pack. The cost of
-     * that safety is that the failure is silent, so this check exists to make it
-     * greppable in a single log line.
-     *
-     * <p>The probes below introspect the <em>target</em> classes, not our own. An
-     * earlier version called {@code Class.forName} on our mixin classes, which always
-     * succeeds — they ship in our jar whether or not they were ever applied — so it
-     * could never detect the degradation it was written to catch. Mixin merges handler
-     * methods into the target under their own names, so the presence of an
-     * {@code arsnspells$}-prefixed member on an Iron's class is direct evidence that
-     * our mixin applied to it.
+     * Verify every required Ars Nouveau server/common mixin actually merged into its target class.
+     * Reports a precise incompatible-required-dependency diagnostic if any critical hook is missing.
      */
-    private static void runRingIntegrationSelfCheck() {
+    private static boolean runRequiredArsSelfCheck() {
+        String arsVersion = ModList.get().getModContainerById("ars_nouveau")
+            .map(c -> c.getModInfo().getVersion().toString())
+            .orElse("unknown");
+        StringBuilder report = new StringBuilder("[SelfCheck] Required Ars Nouveau (" + arsVersion + ") hooks:");
+        boolean ok = true;
+        ok &= appendMixinProbe(report, "ManaCap.bridge",
+            "com.hollingsworth.arsnouveau.common.capability.ManaCap",
+            "getCurrentMana", "getMaxMana", "setMana", "addMana", "removeMana");
+        ok &= appendMixinProbe(report, "ManaCapEvents.regenScope",
+            "com.hollingsworth.arsnouveau.common.event.ManaCapEvents",
+            "scopeRegenTick");
+        ok &= appendMixinProbe(report, "SpellResolver.payment",
+            "com.hollingsworth.arsnouveau.api.spell.SpellResolver",
+            "validateResources", "reserveAfterEvent", "finishCast", "expendMana");
+        ok &= appendMixinProbe(report, "StandardSpellValidator.importedGlyphs",
+            "com.hollingsworth.arsnouveau.common.spell.validation.StandardSpellValidator",
+            "importedGlyphs");
+        ok &= appendMixinProbe(report, "AbstractAugment.importedCost",
+            "com.hollingsworth.arsnouveau.api.spell.AbstractAugment",
+            "importedGlyphAugmentsAreIronsPriced");
+        if (ok) {
+            LOGGER.info(report.toString());
+        } else {
+            com.otectus.arsnspells.casting.ImportedPaymentHooks.record(false);
+            LOGGER.error(report.toString());
+            LOGGER.error("[SelfCheck] INCOMPATIBLE REQUIRED DEPENDENCY: one or more required Ars Nouveau ({}) hooks failed to apply.", arsVersion);
+            LOGGER.error("[SelfCheck] Ars 'n Spells requires a compatible Ars Nouveau build ([4.12.7,4.13)). Check early mixin logs for conflicts or signature drift.");
+        }
+        return ok;
+    }
+
+    private static void runRingIntegrationSelfCheck(boolean arsOk) {
         StringBuilder report = new StringBuilder("[SelfCheck] Iron's integration: ");
         boolean ok = true;
 
@@ -349,8 +381,8 @@ public class ArsNSpells {
         ok &= appendMixinProbe(report, "MagicManager.ticker",
             "io.redspace.ironsspellbooks.capabilities.magic.MagicManager",
             "caller", "stopAfterRejectedEffect", "deferChannelAffordability");
-        com.otectus.arsnspells.casting.ImportedPaymentHooks.record(ok);
-        if (!ok) LOGGER.error("[SelfCheck] Imported glyph execution disabled because a payment hook is missing");
+        com.otectus.arsnspells.casting.ImportedPaymentHooks.record(ok && arsOk);
+        if (!ok || !arsOk) LOGGER.error("[SelfCheck] Imported glyph execution disabled because a payment hook is missing");
         ok &= appendMixinProbe(report, "MagicManager.regenScope",
             "io.redspace.ironsspellbooks.capabilities.magic.MagicManager", "scopeRegen");
         ok &= appendMixinProbe(report, "Scroll.cost",

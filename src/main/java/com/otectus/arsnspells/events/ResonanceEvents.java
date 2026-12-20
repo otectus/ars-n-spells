@@ -12,11 +12,8 @@ import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public class ResonanceEvents {
-    // ANS-MED-028: cleanup tracking moved to a server-wide ServerTickEvent handler
-    // below. The per-player tick counter previously incremented N times per
-    // (40-tick) window with N players, causing cleanup to fire much more often
-    // than the "60 seconds" the comment claimed.
-    private int serverCleanupTickCounter = 0;
+    // ANS-24: periodic offline cleanup is owned solely by StateEvictionHandler.onServerTick
+    // (once per 1,200 server ticks) so Iron's-loaded worlds never run a duplicate sweep.
 
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
@@ -30,25 +27,6 @@ public class ResonanceEvents {
             if (after != before) {
                 PacketHandler.sendToClient(new ResonanceSyncPacket((float) after), player);
             }
-        }
-    }
-
-    /**
-     * ANS-MED-028: server-global cleanup, fires once per 1200 server ticks
-     * (60 seconds) regardless of player count.
-     */
-    @SubscribeEvent
-    public void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
-        }
-        if (!IronsCompat.isLoaded()) {
-            return;
-        }
-        serverCleanupTickCounter++;
-        if (serverCleanupTickCounter >= 1200) {
-            serverCleanupTickCounter = 0;
-            ResonanceManager.cleanupOfflinePlayers(event.getServer());
         }
     }
 

@@ -1,5 +1,6 @@
 package com.otectus.arsnspells.spell.irons;
 
+import com.otectus.arsnspells.spell.IronsBookBindingUtil;
 import com.otectus.arsnspells.spell.IronsSpellbookBinder;
 import com.otectus.arsnspells.spell.ScrollKind;
 import com.otectus.arsnspells.util.AdvancementUtil;
@@ -15,29 +16,26 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.MinecraftForge;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 /**
- * The Inscription Table half of the bind workflow: everything the menu mixin would otherwise
- * have to do inline.
+ * The Inscription Table half of the bind workflow (ANS-05 / ANS-06).
  *
- * <p>Lives here rather than in the mixin for two reasons. A mixin body cannot be called from
- * a test, and this transaction — read two slots, classify, fire an event, bind, consume,
- * resync — is the part most worth testing; and keeping it in a plain class means the mixin
- * stays a router that is obviously correct by inspection.
- *
- * <p><b>Iron's-gated.</b> Reached only from {@code MixinInscriptionTableMenu}, which
- * {@code ArsNSpellsMixinPlugin} applies only when Iron's is present, and from GameTests that
- * run in the Iron's-loaded profile. It may therefore import Iron's API directly, which
- * {@link IronsSpellbookBinder} and {@link ScrollKind} deliberately may not.
- *
- * <p><b>{@code selectedSpellIndex} is ignored for carriers.</b> A bound Ars spell does not
- * occupy a player-chosen wheel slot: {@link IronsProxySlotWriter} appends it at
- * {@code getMaxSpellCount()} and grows the book's capacity by one, so it can never evict a
- * native spell. Honouring the player's selection would do exactly that. The practical effect
- * is that a carrier binds on the first click whether or not a wheel slot is selected, which
- * is also why the mixin router runs upstream of Iron's own {@code selectedSpellIndex >= 0}
- * precondition.
+ * <p>Protects the transaction across external {@link InscribeSpellEvent} listeners:
+ * snapshots menu identity, validity, both slot identities, original stack references, and
+ * deep copies (including count and full NBT); enforces a per-menu reentrancy guard cleared
+ * in {@code finally}; aborts and resyncs without overriding listener state if anything
+ * changed or the screen closed; stages the bind on a defensive copy; requires exactly one
+ * matching scroll removal and an unchanged destination before committing; rolls back only
+ * ANS-owned changes on commit failure; and publishes notifications/advancements only after
+ * commit succeeds.
  */
 public final class IronsTableBindHandler {
+
+    private static final Set<InscriptionTableMenu> ACTIVE_MENUS =
+        Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private IronsTableBindHandler() {}
 
@@ -47,7 +45,7 @@ public final class IronsTableBindHandler {
         PASS_THROUGH,
         /** ANS handled the click and refused it. Nothing was consumed or written. */
         REJECTED,
-        /** Another mod cancelled {@link InscribeSpellEvent}. Nothing was consumed or written. */
+        /** Another mod cancelled {@link InscribeSpellEvent}, mutated slots, closed the menu, or reentered. */
         CANCELLED,
         /** The spell is now on the book and one scroll has been consumed. */
         BOUND
@@ -71,11 +69,6 @@ public final class IronsTableBindHandler {
 
     /**
      * Handle an inscribe click on {@code menu} for {@code player}.
-     *
-     * <p>Replay-safe: a second click on an already-bound carrier either finds the scroll slot
-     * empty (pass through) or hits {@link IronsSpellbookBinder.BindResult#DUPLICATE}, and
-     * consumes nothing either way. All of it runs on the server thread inside the vanilla
-     * button-click handler, so no other player action can interleave.
      */
     public static Outcome handle(ServerPlayer player, InscriptionTableMenu menu) {
         if (menu == null) {
@@ -86,49 +79,178 @@ public final class IronsTableBindHandler {
         if (scrollSlot == null || bookSlot == null) {
             return PASS_THROUGH;
         }
-        ItemStack scroll = scrollSlot.getItem();
-        ItemStack book = bookSlot.getItem();
 
-        ScrollKind kind = ScrollKind.classify(scroll);
-        if (kind == ScrollKind.INVALID) {
-            // Reported, never repaired-by-deletion: the player keeps the item and can tell a
-            // broken scroll from a rejected one.
+        // Classify before taking the reentrancy lock so native Iron's scrolls always pass through.
+        ItemStack initialScroll = scrollSlot.getItem();
+        ScrollKind kind = ScrollKind.classify(initialScroll);
+        boolean repairableLegacy = kind == ScrollKind.INVALID && CarrierReconciler.canRepairLegacyCarrier(initialScroll);
+        if (kind == ScrollKind.INVALID && !repairableLegacy) {
             notify(player, "message.ars_n_spells.bind.invalid_carrier", ChatFormatting.RED);
             return new Outcome(Status.REJECTED, IronsSpellbookBinder.BindResult.INVALID_CARRIER);
         }
-        if (kind != ScrollKind.ANS_CARRIER) {
+        if (kind != ScrollKind.ANS_CARRIER && !repairableLegacy) {
             return PASS_THROUGH;
         }
 
-        // Fire Iron's own event, with the same SpellData Iron's would have passed (the
-        // carrier's native slot 0, which is a real SpellRegistry.none() entry), so a mod
-        // listening for inscriptions still sees ours and can still veto it. Fired before any
-        // mutation, so a cancel costs the player nothing.
-        if (postInscribeEvent(player, scroll)) {
+        if (!ACTIVE_MENUS.add(menu)) {
+            menu.broadcastChanges();
             return CANCELLED;
         }
+        try {
+            // Re-read inside the reentrancy guard to capture an atomic pre-event snapshot.
+            Slot snappedScrollSlot = menu.getScrollSlot();
+            Slot snappedBookSlot = menu.getSpellBookSlot();
+            if (snappedScrollSlot == null || snappedBookSlot == null) {
+                menu.broadcastChanges();
+                return CANCELLED;
+            }
+            boolean wasActiveMenu = player != null && player.containerMenu == menu;
+            boolean wasStillValid = player == null || menu.stillValid(player);
+            if (!wasStillValid) {
+                menu.broadcastChanges();
+                return CANCELLED;
+            }
 
-        IronsSpellbookBinder.BindResult result = IronsSpellbookBinder.bind(
-            player, scroll, book, IronsSpellbookBinder.Caller.TABLE);
-        if (!result.wasAdded()) {
-            notify(player, result.messageKey(), ChatFormatting.RED);
-            return new Outcome(Status.REJECTED, result);
+            ItemStack origScrollRef = snappedScrollSlot.getItem();
+            ItemStack origBookRef = snappedBookSlot.getItem();
+            ItemStack scrollSnapshot = origScrollRef.copy();
+            ItemStack bookSnapshot = origBookRef.copy();
+
+            // Enforce single-book guard before firing InscribeSpellEvent (ANS-05).
+            if (!bookSnapshot.isEmpty() && IronsBookBindingUtil.isIronsSpellBook(bookSnapshot)
+                && bookSnapshot.getCount() != 1) {
+                notify(player, IronsSpellbookBinder.BindResult.STACKED_BOOK.messageKey(), ChatFormatting.RED);
+                return new Outcome(Status.REJECTED, IronsSpellbookBinder.BindResult.STACKED_BOOK);
+            }
+
+            // Fire Iron's own event once, passing a defensive single-item scroll copy.
+            if (postInscribeEvent(player, scrollSnapshot.copyWithCount(1))) {
+                menu.broadcastChanges();
+                return CANCELLED;
+            }
+
+            // Verify menu validity, open-screen state, slot identities, stack references,
+            // counts, and full NBT equality after external listeners return (ANS-06).
+            if (isMenuOrSlotsMutated(player, menu, wasActiveMenu, snappedScrollSlot, snappedBookSlot,
+                    origScrollRef, origBookRef, scrollSnapshot, bookSnapshot)) {
+                menu.broadcastChanges();
+                return CANCELLED;
+            }
+
+            // Stage the bind onto a defensive copy of the book without touching live slots yet.
+            ItemStack stagedBook = bookSnapshot.copy();
+            IronsSpellbookBinder.BindResult result = IronsSpellbookBinder.bind(
+                player, scrollSnapshot.copyWithCount(1), stagedBook, IronsSpellbookBinder.Caller.TABLE);
+            if (!result.wasAdded()) {
+                notify(player, result.messageKey(), ChatFormatting.RED);
+                return new Outcome(Status.REJECTED, result);
+            }
+
+            // Re-verify slots immediately prior to commit.
+            if (isMenuOrSlotsMutated(player, menu, wasActiveMenu, snappedScrollSlot, snappedBookSlot,
+                    origScrollRef, origBookRef, scrollSnapshot, bookSnapshot)) {
+                menu.broadcastChanges();
+                return CANCELLED;
+            }
+
+            // Debit exactly one matching scroll and verify the destination stayed untouched.
+            ItemStack removed = snappedScrollSlot.remove(1);
+            boolean validRemoval = removed.getCount() == 1 && exactItemPayloadEquals(removed, scrollSnapshot);
+            boolean destinationStillCurrent = menu.getSpellBookSlot() == snappedBookSlot
+                && snappedBookSlot.getItem() == origBookRef
+                && exactStackEquals(snappedBookSlot.getItem(), bookSnapshot)
+                && (player == null || menu.stillValid(player))
+                && (!wasActiveMenu || player.containerMenu == menu);
+
+            if (!validRemoval || !destinationStillCurrent) {
+                rollbackScrollRemoval(snappedScrollSlot, origScrollRef, scrollSnapshot, removed);
+                menu.broadcastChanges();
+                notify(player, IronsSpellbookBinder.BindResult.FAILED.messageKey(), ChatFormatting.RED);
+                return new Outcome(Status.REJECTED, IronsSpellbookBinder.BindResult.FAILED);
+            }
+
+            // Commit the staged book payload onto the verified destination stack.
+            origBookRef.setTag(stagedBook.getTag() == null ? null : stagedBook.getTag().copy());
+            snappedBookSlot.setChanged();
+            snappedScrollSlot.setChanged();
+            menu.broadcastChanges();
+
+            // Publish success message and advancement only after commit succeeds.
+            notify(player, IronsSpellbookBinder.BindResult.ADDED.messageKey(), ChatFormatting.GREEN);
+            AdvancementUtil.grant(player, "bind_spell");
+            return new Outcome(Status.BOUND, result);
+        } finally {
+            ACTIVE_MENUS.remove(menu);
         }
-
-        scrollSlot.remove(1);
-        bookSlot.setChanged();
-        menu.broadcastChanges();
-        notify(player, IronsSpellbookBinder.BindResult.ADDED.messageKey(), ChatFormatting.GREEN);
-        AdvancementUtil.grant(player, "bind_spell");
-        return new Outcome(Status.BOUND, result);
     }
 
-    /**
-     * Post {@link InscribeSpellEvent} exactly as {@code clickMenuButton} does, and report
-     * whether it was cancelled. A container read that throws is treated as "not cancelled":
-     * the classifier already declared this carrier well-formed, and failing the bind because
-     * the courtesy event could not be built would be the wrong trade.
-     */
+    private static boolean isMenuOrSlotsMutated(
+            @Nullable ServerPlayer player,
+            InscriptionTableMenu menu,
+            boolean wasActiveMenu,
+            Slot expectedScrollSlot,
+            Slot expectedBookSlot,
+            ItemStack expectedScrollRef,
+            ItemStack expectedBookRef,
+            ItemStack scrollSnapshot,
+            ItemStack bookSnapshot) {
+        if (player != null) {
+            if (wasActiveMenu && player.containerMenu != menu) {
+                return true;
+            }
+            if (!menu.stillValid(player)) {
+                return true;
+            }
+        }
+        Slot curScrollSlot = menu.getScrollSlot();
+        Slot curBookSlot = menu.getSpellBookSlot();
+        if (curScrollSlot != expectedScrollSlot || curBookSlot != expectedBookSlot) {
+            return true;
+        }
+        ItemStack curScroll = curScrollSlot.getItem();
+        ItemStack curBook = curBookSlot.getItem();
+        if (curScroll != expectedScrollRef || curBook != expectedBookRef) {
+            return true;
+        }
+        return !exactStackEquals(curScroll, scrollSnapshot) || !exactStackEquals(curBook, bookSnapshot);
+    }
+
+    private static void rollbackScrollRemoval(Slot scrollSlot, ItemStack origScrollRef,
+                                              ItemStack scrollSnapshot, ItemStack removed) {
+        if (removed == null || removed.isEmpty()) {
+            return;
+        }
+        ItemStack current = scrollSlot.getItem();
+        if (current.isEmpty()) {
+            scrollSlot.set(removed.copy());
+            scrollSlot.setChanged();
+        } else if (current == origScrollRef && exactItemPayloadEquals(current, removed)
+            && current.getCount() + removed.getCount() <= scrollSnapshot.getCount()) {
+            current.grow(removed.getCount());
+            scrollSlot.setChanged();
+        }
+    }
+
+    private static boolean exactStackEquals(ItemStack a, ItemStack b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null) {
+            return false;
+        }
+        if (a.isEmpty() && b.isEmpty()) {
+            return true;
+        }
+        return a.getCount() == b.getCount() && exactItemPayloadEquals(a, b);
+    }
+
+    private static boolean exactItemPayloadEquals(ItemStack a, ItemStack b) {
+        if (a == null || b == null || a.isEmpty() || b.isEmpty()) {
+            return false;
+        }
+        return ItemStack.isSameItemSameTags(a, b);
+    }
+
     private static boolean postInscribeEvent(ServerPlayer player, ItemStack scroll) {
         SpellData spellData;
         try {

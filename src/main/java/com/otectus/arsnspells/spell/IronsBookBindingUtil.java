@@ -222,11 +222,16 @@ public final class IronsBookBindingUtil {
 
     /** Outcome of a bind attempt, so callers can surface a precise message. */
     public enum AppendResult {
-        ADDED, DUPLICATE, BOOK_FULL, FAILED;
+        ADDED, DUPLICATE, BOOK_FULL, STACKED_BOOK, FAILED;
 
         public boolean wasAdded() {
             return this == ADDED;
         }
+    }
+
+    /** True when {@code stack} is a single (unstacked) spell book eligible to receive a bind. */
+    public static boolean isSingleBindableSpellBook(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getCount() == 1 && isIronsSpellBook(stack);
     }
 
     /**
@@ -263,52 +268,110 @@ public final class IronsBookBindingUtil {
                                                     String customName, String nature,
                                                     String iconSymbol, String school, int maxCap) {
         if (book == null || book.isEmpty()) return AppendResult.FAILED;
+        if (book.getCount() != 1) return AppendResult.STACKED_BOOK;
         ItemStack working = book.copy();
-        AppendResult result = appendToWorkingCopy(working, arsTag, customName, nature, iconSymbol, school, maxCap);
+        AppendResult result = appendToWorkingCopy(working, null, arsTag, customName, nature, iconSymbol, school, maxCap);
         if (result.wasAdded()) book.setTag(working.getTag() == null ? null : working.getTag().copy());
         return result;
     }
 
-    private static AppendResult appendToWorkingCopy(ItemStack book, CompoundTag arsTag,
-                                                    String customName, String nature,
-                                                    String iconSymbol, String school, int maxCap) {
-        if (book == null || book.isEmpty() || arsTag == null || arsTag.isEmpty()
-            || CrossCastNbt.schemaVersion(book.getTag()) > CrossCastNbt.SCHEMA_VERSION) {
+    /**
+     * Entry-preserving bind overload (ANS-07): appends a validated cross-spell entry onto
+     * {@code book}, deep-copying portable unknown extensions and valid {@code cast_source} while
+     * assigning a fresh book-local proxy pool id and requiring {@code book.getCount() == 1} (ANS-05).
+     */
+    public static AppendResult appendArsEntryToBook(ItemStack book, CompoundTag validatedEntry, int maxCap) {
+        if (book == null || book.isEmpty()) return AppendResult.FAILED;
+        if (book.getCount() != 1) return AppendResult.STACKED_BOOK;
+        if (validatedEntry == null || CrossCastValidator.resolveType(validatedEntry) != CrossSpellType.ARS_NOUVEAU) {
             return AppendResult.FAILED;
         }
-        // Binding is a natural repair point: the book is in hand and about to be rewritten
-        // anyway, so clear out any orphan wheel slots a pre-fix uninscribe left behind before
-        // allocating a new pool id — otherwise a stale slot can hold an id this bind wants.
-        if (IronsCompat.isLoaded() && isIronsSpellBook(book)) {
+        CompoundTag arsTag = validatedEntry.getCompound(CrossCastNbt.TAG_ARS_SPELL);
+        if (arsTag.isEmpty()) return AppendResult.FAILED;
+        String school = SpellSchoolChoice.normalize(CrossCastNbt.storedSchool(validatedEntry));
+        if (!school.isEmpty() && !SpellSchoolChoice.isWellFormed(school)) {
+            return AppendResult.FAILED;
+        }
+        ItemStack working = book.copy();
+        AppendResult result = appendToWorkingCopy(working, validatedEntry, arsTag,
+            validatedEntry.getString(CrossCastNbt.TAG_CUSTOM_NAME),
+            validatedEntry.getString(CrossCastNbt.TAG_NATURE),
+            validatedEntry.getString(CrossCastNbt.TAG_ICON_SYMBOL),
+            school, maxCap);
+        if (result.wasAdded()) book.setTag(working.getTag() == null ? null : working.getTag().copy());
+        return result;
+    }
+
+    private static AppendResult appendToWorkingCopy(ItemStack book, CompoundTag validatedEntry,
+                                                    CompoundTag arsTag,
+                                                    String customName, String nature,
+                                                    String iconSymbol, String school, int maxCap) {
+        if (book == null || book.isEmpty() || book.getCount() != 1
+            || arsTag == null || arsTag.isEmpty()
+            || CrossCastNbt.hasUnsupportedFormat(book.getTag())) {
+            return book != null && !book.isEmpty() && book.getCount() != 1
+                ? AppendResult.STACKED_BOOK
+                : AppendResult.FAILED;
+        }
+        boolean ironsBook = IronsCompat.isLoaded() && isIronsSpellBook(book);
+        java.util.List<?> beforeNativeSlots = java.util.List.of();
+        if (ironsBook) {
+            if (com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.hasUnreadableContainer(book)) {
+                return AppendResult.FAILED;
+            }
+            beforeNativeSlots = com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.snapshotNonProxySlots(book);
+            // Binding is a natural repair point: clear out any orphan wheel slots a pre-fix
+            // uninscribe left behind before allocating a new pool id.
             com.otectus.arsnspells.spell.irons.CarrierReconciler.reconcile(book);
+            if (com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.hasUnreadableContainer(book)) {
+                return AppendResult.FAILED;
+            }
         }
         String storedSchool = SpellSchoolChoice.normalize(school);
         if (containsEquivalentArsSpell(book, arsTag, storedSchool)) {
             return AppendResult.DUPLICATE;
         }
-        java.util.Set<Integer> reservedPoolIds = (IronsCompat.isLoaded() && isIronsSpellBook(book))
+        java.util.Set<Integer> reservedPoolIds = ironsBook
             ? com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.nativeProxyPoolIds(book)
             : java.util.Set.of();
+        int beforeEntries = CrossCastNbt.countEntries(book.getTag());
         CompoundTag bookTag = book.getOrCreateTag();
         int ceiling = effectiveProxyCeiling(maxCap);
         int poolId = CrossCastNbt.allocateProxyPoolId(bookTag, ceiling, reservedPoolIds);
         if (poolId == CrossCastNbt.NO_PROXY_POOL_ID) {
             return AppendResult.BOOK_FULL;
         }
-        CrossCastNbt.addArsEntryWithMetaToTag(bookTag, ARS_PLACEHOLDER_ID, 1, arsTag.copy(),
-            poolId, customName, nature, iconSymbol, storedSchool);
+        int addedIndex = validatedEntry != null
+            ? CrossCastNbt.addArsEntryFromValidatedEntryToTag(bookTag, validatedEntry, poolId)
+            : CrossCastNbt.addArsEntryWithMetaToTag(bookTag, ARS_PLACEHOLDER_ID, 1, arsTag.copy(),
+                poolId, customName, nature, iconSymbol, storedSchool);
+        if (addedIndex < 0) {
+            return AppendResult.FAILED;
+        }
         // Mirror into Iron's native container so the entry shows in the wheel.
-        // Gated + referenced by FQN so IronsProxySlotWriter (which imports Iron's
-        // API) only classloads when Iron's is present.
-        //
-        // The native write is the half that can fail (container refused the grown
-        // slot). Ignoring its result used to leave a sidecar entry with no wheel
-        // slot: invisible, uncastable, and reported to the player as success. Roll
-        // the sidecar back so the book is byte-identical to before the attempt.
-        if (IronsCompat.isLoaded() && isIronsSpellBook(book)
+        if (ironsBook
             && !com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.addProxySlot(book, poolId, 1)) {
             CrossCastNbt.removeEntryByProxyPoolId(bookTag, poolId);
             return AppendResult.FAILED;
+        }
+        // Re-read the staged result before allowing commit: require exactly one new sidecar entry
+        // paired to one native proxy, with all unrelated native slots preserved intact.
+        if (CrossCastNbt.hasUnsupportedFormat(book.getTag())
+            || CrossCastNbt.countEntries(book.getTag()) != beforeEntries + 1
+            || CrossCastNbt.countEntriesByProxyPoolId(book.getTag(), poolId) != 1) {
+            return AppendResult.FAILED;
+        }
+        if (ironsBook) {
+            if (com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.hasUnreadableContainer(book)
+                || com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.countProxySlots(book, poolId) != 1) {
+                return AppendResult.FAILED;
+            }
+            if (!beforeNativeSlots.isEmpty()) {
+                var afterNativeSlots = com.otectus.arsnspells.spell.irons.IronsProxySlotWriter.snapshotNonProxySlots(book);
+                if (!afterNativeSlots.equals(beforeNativeSlots)) {
+                    return AppendResult.FAILED;
+                }
+            }
         }
         return AppendResult.ADDED;
     }

@@ -144,7 +144,8 @@ public final class InscriptionInputs {
         }
         if (stack.hasTag()) {
             try {
-                Spell parchmentSpell = Spell.fromTag(stack.getOrCreateTag());
+                CompoundTag tag = stack.getTag();
+                Spell parchmentSpell = tag == null ? null : Spell.fromTag(tag.copy());
                 if (parchmentSpell != null && parchmentSpell.recipe != null
                     && !parchmentSpell.recipe.isEmpty()) {
                     return InscriptionSource.ars(parchmentSpell);

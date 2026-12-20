@@ -81,8 +81,10 @@ public final class AlternativeResourceAccess {
         }
         if (SanctifiedLegacyCompat.getLPSourceMode() == SanctifiedLegacyCompat.LPSourceMode.BLOOD_MAGIC_ONLY
             && !SanctifiedLegacyCompat.isBloodMagicAvailable()) {
-            return new CompatibilityStatus(LP_ADAPTER_ID, CompatibilityStatus.State.DEGRADED,
-                "lp_source_mode is blood_magic_only but Blood Magic did not resolve");
+            String detail = SanctifiedLegacyCompat.isBloodMagicModLoaded()
+                ? "lp_source_mode is blood_magic_only and Blood Magic's Soul Network adapter failed verification"
+                : "lp_source_mode is blood_magic_only but bloodmagic is not installed";
+            return new CompatibilityStatus(LP_ADAPTER_ID, CompatibilityStatus.State.DEGRADED, detail);
         }
         return CompatibilityStatus.verified(LP_ADAPTER_ID);
     }
@@ -93,9 +95,13 @@ public final class AlternativeResourceAccess {
             return new CompatibilityStatus(AURA_ADAPTER_ID, CompatibilityStatus.State.ABSENT,
                 "covenant_of_the_seven is not installed");
         }
+        if (!ModList.get().isLoaded("naturesaura")) {
+            return new CompatibilityStatus(AURA_ADAPTER_ID, CompatibilityStatus.State.DEGRADED,
+                "naturesaura is not installed; Covenant aura cannot be queried or drained");
+        }
         if (!SanctifiedLegacyCompat.isAuraBridgeComplete()) {
             return new CompatibilityStatus(AURA_ADAPTER_ID, CompatibilityStatus.State.DEGRADED,
-                "the Nature's Aura reflection bridge is incomplete; a drain cannot be released");
+                "the Nature's Aura adapter failed verification; a drain cannot be released");
         }
         return CompatibilityStatus.verified(AURA_ADAPTER_ID);
     }
@@ -161,8 +167,20 @@ public final class AlternativeResourceAccess {
             if (p == null || !handles(unit)) {
                 return ResourceMovement.observe(amount, () -> { throw new IllegalStateException("Alternative payer unavailable"); }, () -> 0);
             }
-            int blood = bloodEnabled() ? SanctifiedLegacyCompat.transactionBloodMagicLP(id) : 0;
-            bloodReceipt = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int) Math.ceil(amount)) == LpSourcePolicy.Source.BLOOD_MAGIC;
+            if (sourceMode == SanctifiedLegacyCompat.LPSourceMode.BLOOD_MAGIC_ONLY && !bloodEnabled()) {
+                return ResourceMovement.observe(amount, () -> { throw new IllegalStateException("Blood Magic required for BLOOD_MAGIC_ONLY"); }, () -> 0);
+            }
+            int blood;
+            try {
+                blood = bloodEnabled() ? SanctifiedLegacyCompat.transactionBloodMagicLP(id) : 0;
+            } catch (RuntimeException providerFailure) {
+                return ResourceMovement.observe(amount, () -> { throw providerFailure; }, () -> 0);
+            }
+            LpSourcePolicy.Source chosen = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int) Math.ceil(amount));
+            if (chosen == LpSourcePolicy.Source.UNAVAILABLE) {
+                return ResourceMovement.observe(amount, () -> { throw new IllegalStateException("No legal LP source selected"); }, () -> 0);
+            }
+            bloodReceipt = chosen == LpSourcePolicy.Source.BLOOD_MAGIC;
             receiptLatched = true;
             baselineDeaths = (!bloodReceipt && p instanceof ServerPlayer sp)
                 ? sp.getStats().getValue(Stats.CUSTOM.get(Stats.DEATHS)) : -1;
@@ -220,8 +238,15 @@ public final class AlternativeResourceAccess {
         @Override public double debit(UUID playerId, ResourceUnit unit, double amount) {
             if (!handles(unit) || !Double.isFinite(amount) || amount <= 0) return 0;
             if (!receiptLatched) {
+                if (sourceMode == SanctifiedLegacyCompat.LPSourceMode.BLOOD_MAGIC_ONLY && !bloodEnabled()) {
+                    return 0;
+                }
                 int blood = bloodEnabled() ? SanctifiedLegacyCompat.transactionBloodMagicLP(playerId) : 0;
-                bloodReceipt = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int) Math.ceil(amount)) == LpSourcePolicy.Source.BLOOD_MAGIC;
+                LpSourcePolicy.Source chosen = LpSourcePolicy.select(sourceMode.name(), bloodEnabled(), blood, (int) Math.ceil(amount));
+                if (chosen == LpSourcePolicy.Source.UNAVAILABLE) {
+                    return 0;
+                }
+                bloodReceipt = chosen == LpSourcePolicy.Source.BLOOD_MAGIC;
                 receiptLatched = true;
             }
             int wanted = (int) Math.min(Integer.MAX_VALUE, Math.ceil(amount));

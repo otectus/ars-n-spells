@@ -127,6 +127,8 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     }
 
     private final PressItems items = new PressItems();
+    private final java.util.List<CompoundTag> recoveryRecords = new java.util.ArrayList<>();
+    private boolean inventorySuspended;
     private LazyOptional<IItemHandler> unsided = automation(null);
     private final EnumMap<Direction, LazyOptional<IItemHandler>> sided = new EnumMap<>(Direction.class);
     private int source;
@@ -152,6 +154,11 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     final class PressItems extends ItemStackHandler {
         PressItems() {
             super(SLOT_COUNT);
+        }
+
+        @Override
+        public void setSize(int size) {
+            super.setSize(SLOT_COUNT);
         }
 
         boolean locked(int slot) {
@@ -371,6 +378,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         source = Math.min(MAX_HELD_SOURCE, source + job.reservedSource);
         LOGGER.debug("[GlyphPress] {} job {} cancelled: {}", worldPosition, job.id, reason);
         job = null;
+        inventorySuspended = false;
         jobGeneration++;
         revision++;
         setChanged();
@@ -395,6 +403,9 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
 
     private void tickJob(Level level) {
         Job running = job;
+        if (inventorySuspended) {
+            return;
+        }
         if (!pressAllowed()) { cancel("disabled"); return; }
         // Iron's configuration is built on a server's first datapack sync (its first login). Until
         // then Iron's answers with fallbacks, and judging a job on them would cancel a valid one:
@@ -449,17 +460,12 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         if (running.pause != Pause.OUTPUT_BLOCKED || level.getGameTime() >= nextOutputRetry) complete(level, running);
     }
 
-    /** Complete {@code running}: revalidate, then consume the inputs and Source and insert the glyph in one mutation. */
+    /** Complete {@code running}: revalidate once against a single resolved plan, then commit atomically (ANS-10). */
     private void complete(Level level, Job running) {
         // The final authoritative check, immediately before the one completion mutation.
         GlyphPressPlan plan = plan(null);
-        if (!running.fingerprint.equals(inputFingerprint()) || !plan.identified()
-                || !running.glyph.equals(plan.definition().glyphId())) {
-            cancel("inputs_changed");
-            return;
-        }
-        if (running.terms != null && !running.terms.equals(terms(plan))) {
-            cancel("terms_changed");
+        if (running.reservedSource != running.sourceCost || !planMatchesJob(running, plan)) {
+            cancel(running.fingerprint.equals(inputFingerprint()) ? "terms_changed" : "inputs_changed");
             return;
         }
         if (plan.reason() == GlyphPressPlan.Reason.OUTPUT_FULL) {
@@ -493,6 +499,7 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         else output.grow(result.getCount());
         // One mutation: the job is cleared first, so nothing observes inputs consumed with the job alive.
         job = null;
+        inventorySuspended = false;
         jobGeneration++;
         items.set(SLOT_SCROLL, scroll);
         items.set(SLOT_PLATE, plate);
@@ -527,39 +534,50 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     }
 
     /**
-     * Whether the current behaviour still plans exactly this job: the same inputs, the same terms,
-     * and a conversion that is allowed (a full output only pauses it). A 3.4.0 job with no saved
-     * terms is checked field by field once and then adopts its terms.
+     * Whether a single resolved live {@code plan} matches EVERY field of {@code running}:
+     * input fingerprint, glyph id, source cost, duration, catalyst count, AND terms string (ANS-10).
+     * Reuses that one resolved plan; a legacy 3.4.0 job missing saved {@code terms} is accepted
+     * and adopts the live terms string only AFTER all numeric checks pass.
      */
-    private boolean termsStillHold(Job running) {
-        if (!running.fingerprint.equals(inputFingerprint())) return false;
-        GlyphPressPlan plan = plan(null);
-        if (!(plan.ok() || plan.reason() == GlyphPressPlan.Reason.OUTPUT_FULL)) return false;
-        String now = terms(plan);
-        if (now == null || !running.glyph.equals(plan.definition().glyphId())) return false;
+    private boolean planMatchesJob(Job running, GlyphPressPlan plan) {
+        if (running == null || plan == null || !running.fingerprint.equals(inputFingerprint())) {
+            return false;
+        }
+        if (!(plan.ok() || plan.reason() == GlyphPressPlan.Reason.OUTPUT_FULL)) {
+            return false;
+        }
+        if (!plan.identified() || plan.definition() == null || plan.terms() == null) {
+            return false;
+        }
+        if (!running.glyph.equals(plan.definition().glyphId())) {
+            return false;
+        }
+        GlyphMappingSnapshot.PressTerms live = plan.terms();
+        if (live.sourceCost() != running.sourceCost
+            || live.durationTicks() != running.duration
+            || live.catalystCount() != running.catalysts) {
+            return false;
+        }
+        String liveTerms = terms(plan);
+        if (liveTerms == null) {
+            return false;
+        }
         if (running.terms == null) {
-            if (!stillPlanned(running)) return false;
-            running.terms = now;
+            running.terms = liveTerms;
             return true;
         }
-        return running.terms.equals(now);
+        return running.terms.equals(liveTerms);
+    }
+
+    /**
+     * Whether the current behaviour still plans exactly this job, reusing one resolved plan (ANS-10).
+     */
+    private boolean termsStillHold(Job running) {
+        return planMatchesJob(running, plan(null));
     }
 
     public int completedCount() {
         return completed;
-    }
-
-    /**
-     * Whether the current snapshot still plans exactly this job: the same glyph at the same terms,
-     * and still allowed (a full output only pauses it). A reload that disables the spell or
-     * changes its price ends the job now, not at completion.
-     */
-    private boolean stillPlanned(Job running) {
-        GlyphPressPlan plan = plan(null);
-        return plan.identified() && running.glyph.equals(plan.definition().glyphId()) && plan.terms() != null
-            && plan.terms().sourceCost() == running.sourceCost && plan.terms().durationTicks() == running.duration
-            && plan.terms().catalystCount() == running.catalysts
-            && (plan.ok() || plan.reason() == GlyphPressPlan.Reason.OUTPUT_FULL);
     }
 
     private boolean pressAllowed() {
@@ -705,11 +723,20 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
 
     // ---- Persistence ----------------------------------------------------------------------
 
+    public java.util.List<CompoundTag> recoveryRecords() {
+        return java.util.Collections.unmodifiableList(recoveryRecords);
+    }
+
+    public boolean isInventorySuspended() {
+        return inventorySuspended;
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.putInt("schema", SCHEMA_VERSION);
         tag.put("items", items.serializeNBT());
+        WorkstationInventoryCodec.saveRecoveryRecords(tag, recoveryRecords);
         tag.putInt("source", source);
         tag.putInt("job_generation", jobGeneration);
         if (job != null) {
@@ -735,10 +762,21 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
     public void load(CompoundTag tag) {
         super.load(tag);
         int schema = tag.contains("schema") ? tag.getInt("schema") : SCHEMA_VERSION;
-        if (tag.contains("items")) items.deserializeNBT(tag.getCompound("items"));
+        job = null;
+        inventorySuspended = false;
+        WorkstationInventoryCodec.DecodeResult<ItemStack> decoded =
+            WorkstationInventoryCodec.decode(tag, SLOT_COUNT);
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            items.set(i, decoded.slots().get(i));
+        }
+        recoveryRecords.clear();
+        recoveryRecords.addAll(decoded.recoveryRecords());
+        if (decoded.hadAnomaly()) {
+            LOGGER.warn("[GlyphPress] {} loaded malformed inventory ({}); kept {} recovery record(s) without dropping items on load",
+                worldPosition, String.join("; ", decoded.warnings()), recoveryRecords.size());
+        }
         source = Math.max(0, Math.min(MAX_HELD_SOURCE, tag.getInt("source")));
         jobGeneration = tag.contains("job_generation", Tag.TAG_INT) ? Math.max(0, tag.getInt("job_generation")) : 0;
-        job = null;
         if (tag.contains("job", Tag.TAG_COMPOUND)) {
             if (schema > SCHEMA_VERSION) {
                 // A newer press format: keep every item and the Source it held, drop the job we cannot interpret.
@@ -750,36 +788,110 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
             }
             CompoundTag jobTag = tag.getCompound("job");
             try {
-                Job restored = new Job();
-                restored.id = jobTag.getUUID("id");
-                restored.fingerprint = jobTag.getString("fingerprint");
-                restored.glyph = new ResourceLocation(jobTag.getString("glyph"));
-                restored.sourceCost = jobTag.getInt("source_cost");
-                if (restored.sourceCost < 0 || restored.sourceCost > GlyphMappingSnapshot.MAX_SOURCE_COST)
-                    throw new IllegalArgumentException("source_cost out of range");
-                restored.duration = Math.max(1, jobTag.getInt("duration"));
-                restored.catalysts = jobTag.getInt("catalysts");
-                if (restored.catalysts < 0)
-                    throw new IllegalArgumentException("catalysts out of range");
-                restored.reservedSource = Math.max(0, Math.min(restored.sourceCost, jobTag.getInt("reserved_source")));
-                restored.progress = Math.max(0, Math.min(restored.duration, jobTag.getInt("progress")));
-                restored.pause = Pause.valueOf(jobTag.getString("pause"));
-                restored.starter = jobTag.getUUID("starter");
-                restored.mappingDigest = jobTag.getString("mapping_digest");
-                restored.schoolColor = jobTag.getInt("school_color");
-                restored.terms = jobTag.contains("terms", Tag.TAG_STRING) ? jobTag.getString("terms") : null;
+                Job restored = parseValidatedJob(jobTag);
                 job = restored;
+                if (decoded.hadAnomaly() || decoded.hasRecoveryRecords()) {
+                    inventorySuspended = true;
+                    LOGGER.warn("[GlyphPress] {} suspending restored job {} until safe cancellation or recovery due to inventory anomaly",
+                        worldPosition, restored.id);
+                }
                 // Resumed only if, on its first tick, the inputs and the current data still plan it.
                 revalidateRestoredJob = true;
             } catch (RuntimeException malformed) {
                 int recovered = recoverReservation(jobTag);
                 source = Math.min(MAX_HELD_SOURCE, source + recovered);
                 jobGeneration++;
-                LOGGER.warn("[GlyphPress] {} had an unreadable job; it is cancelled with its items kept and {} reserved Source returned",
-                    worldPosition, recovered);
+                LOGGER.warn("[GlyphPress] {} had an invalid or inconsistent job ({}); cancelled with inputs kept and {} validated Source returned",
+                    worldPosition, malformed.getMessage(), recovered);
                 job = null;
             }
         }
+    }
+
+    /**
+     * Strictly validate saved job field types, numeric ranges, reservation bounds, and phase
+     * invariants before constructing a restored {@link Job} (ANS-10). Never clamps oversized
+     * reservations or out-of-range durations/progress to manufacture a paid or runnable job.
+     */
+    static Job parseValidatedJob(CompoundTag jobTag) {
+        if (jobTag == null) {
+            throw new IllegalArgumentException("missing job tag");
+        }
+        if (!jobTag.hasUUID("id") || !jobTag.hasUUID("starter")) {
+            throw new IllegalArgumentException("missing job UUID");
+        }
+        if (!jobTag.contains("fingerprint", Tag.TAG_STRING) || jobTag.getString("fingerprint").isEmpty()) {
+            throw new IllegalArgumentException("missing fingerprint");
+        }
+        if (!jobTag.contains("glyph", Tag.TAG_STRING)) {
+            throw new IllegalArgumentException("missing glyph");
+        }
+        ResourceLocation glyph = ResourceLocation.tryParse(jobTag.getString("glyph"));
+        if (glyph == null) {
+            throw new IllegalArgumentException("invalid glyph id");
+        }
+        if (!jobTag.contains("source_cost", Tag.TAG_INT)
+            || !jobTag.contains("duration", Tag.TAG_INT)
+            || !jobTag.contains("catalysts", Tag.TAG_INT)
+            || !jobTag.contains("reserved_source", Tag.TAG_INT)
+            || !jobTag.contains("progress", Tag.TAG_INT)
+            || !jobTag.contains("pause", Tag.TAG_STRING)) {
+            throw new IllegalArgumentException("missing or wrong-typed job field");
+        }
+        int sourceCost = jobTag.getInt("source_cost");
+        if (sourceCost < 0 || sourceCost > GlyphMappingSnapshot.MAX_SOURCE_COST) {
+            throw new IllegalArgumentException("source_cost out of range: " + sourceCost);
+        }
+        int duration = jobTag.getInt("duration");
+        if (duration < 1 || duration > GlyphMappingSnapshot.MAX_DURATION_TICKS) {
+            throw new IllegalArgumentException("duration out of range: " + duration);
+        }
+        int catalysts = jobTag.getInt("catalysts");
+        if (catalysts < 0) {
+            throw new IllegalArgumentException("catalysts out of range: " + catalysts);
+        }
+        int reservedSource = jobTag.getInt("reserved_source");
+        if (reservedSource < 0 || reservedSource > sourceCost) {
+            throw new IllegalArgumentException("reserved_source out of range: " + reservedSource + " / " + sourceCost);
+        }
+        int progress = jobTag.getInt("progress");
+        if (progress < 0 || progress > duration) {
+            throw new IllegalArgumentException("progress out of range: " + progress + " / " + duration);
+        }
+        Pause pause = Pause.valueOf(jobTag.getString("pause"));
+        // Phase invariants: cannot advance progress before full reservation is paid, and cannot
+        // claim OUTPUT_BLOCKED before finishing engraving.
+        if (progress > 0 && reservedSource < sourceCost) {
+            throw new IllegalArgumentException("progress advanced before Source fully reserved");
+        }
+        if (pause == Pause.AWAITING_SOURCE && progress > 0) {
+            throw new IllegalArgumentException("AWAITING_SOURCE with non-zero progress");
+        }
+        if (pause == Pause.OUTPUT_BLOCKED && (reservedSource < sourceCost || progress < duration)) {
+            throw new IllegalArgumentException("OUTPUT_BLOCKED before job finished");
+        }
+        String savedTerms = null;
+        if (jobTag.contains("terms")) {
+            if (!jobTag.contains("terms", Tag.TAG_STRING)) {
+                throw new IllegalArgumentException("terms field is not a string");
+            }
+            savedTerms = jobTag.getString("terms");
+        }
+        Job restored = new Job();
+        restored.id = jobTag.getUUID("id");
+        restored.fingerprint = jobTag.getString("fingerprint");
+        restored.glyph = glyph;
+        restored.sourceCost = sourceCost;
+        restored.duration = duration;
+        restored.catalysts = catalysts;
+        restored.reservedSource = reservedSource;
+        restored.progress = progress;
+        restored.pause = pause;
+        restored.starter = jobTag.getUUID("starter");
+        restored.mappingDigest = jobTag.contains("mapping_digest", Tag.TAG_STRING) ? jobTag.getString("mapping_digest") : "";
+        restored.schoolColor = jobTag.contains("school_color", Tag.TAG_INT) ? jobTag.getInt("school_color") : 0x9966FF;
+        restored.terms = savedTerms;
+        return restored;
     }
 
     /**
@@ -853,11 +965,22 @@ public class GlyphPressBlockEntity extends BlockEntity implements MenuProvider, 
         if (level == null) return;
         if (job != null) jobGeneration++;
         job = null;
+        inventorySuspended = false;
         source = 0;
-        SimpleContainer container = new SimpleContainer(SLOT_COUNT);
+        WorkstationInventoryCodec.DrainResult<ItemStack> drained =
+            WorkstationInventoryCodec.drainRecoverableStacks(recoveryRecords);
+        SimpleContainer container = new SimpleContainer(SLOT_COUNT + drained.recovered().size());
+        int outIdx = 0;
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
-            container.setItem(slot, items.getStackInSlot(slot).copy());
+            container.setItem(outIdx++, items.getStackInSlot(slot).copy());
             items.set(slot, ItemStack.EMPTY);
+        }
+        for (ItemStack recovered : drained.recovered()) {
+            container.setItem(outIdx++, recovered.copy());
+        }
+        if (drained.undecodableCount() > 0) {
+            LOGGER.warn("[GlyphPress] {} removed with {} undecodable recovery record(s) that could not be materialized as items",
+                worldPosition, drained.undecodableCount());
         }
         Containers.dropContents(level, worldPosition, container);
     }

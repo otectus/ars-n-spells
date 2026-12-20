@@ -106,9 +106,12 @@ public class EquipmentHandler {
 
     private static final java.util.Set<java.util.UUID> DIRTY = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    @SubscribeEvent
-    public static void onCurioChange(top.theillusivec4.curios.api.event.CurioChangeEvent event) {
-        if (event.getEntity() instanceof Player player && !player.level().isClientSide()) {
+    /**
+     * Native-type-free Curios change hook invoked by {@code CuriosEquipmentAdapter}
+     * once registered behind {@code ModPresence.isLoaded("curios")} (ANS-20).
+     */
+    public static void markCurioDirty(Player player) {
+        if (player != null && !player.level().isClientSide()) {
             EquipmentIntegration.clearCache(player);
             // ANS-003: the server's own entry; the client's copy is a separate, separately synced cache.
             com.otectus.arsnspells.compat.SanctifiedLegacyCompat.invalidate(player);

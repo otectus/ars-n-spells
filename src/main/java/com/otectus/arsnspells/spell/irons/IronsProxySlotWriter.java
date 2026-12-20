@@ -33,16 +33,31 @@ public final class IronsProxySlotWriter {
      */
     public static boolean addProxySlot(ItemStack book, int poolId, int level) {
         AbstractSpell proxy = ArsCrossProxyRegistry.get(poolId);
-        if (proxy == null || book == null || book.isEmpty() || !com.otectus.arsnspells.spell.IronsBookBindingUtil.isIronsSpellBook(book)) {
+        if (proxy == null || book == null || book.isEmpty()
+            || !com.otectus.arsnspells.spell.IronsBookBindingUtil.isIronsSpellBook(book)) {
+            return false;
+        }
+        if (hasUnreadableContainer(book)) {
             return false;
         }
         // Preset containers (e.g. UniqueSpellBook or uninitialized tiered SpellBook) must be
         // initialized before ISpellContainer.getOrCreate, which otherwise creates a generic 1-slot
         // container and drops innate locked spells or true capacity.
-        if (!ISpellContainer.isSpellContainer(book) && book.getItem() instanceof IPresetSpellContainer preset) {
-            preset.initializeSpellContainer(book);
+        ISpellContainer container;
+        try {
+            if (!ISpellContainer.isSpellContainer(book) && book.getItem() instanceof IPresetSpellContainer preset) {
+                preset.initializeSpellContainer(book);
+            }
+            if (hasUnreadableContainer(book)) {
+                return false;
+            }
+            container = ISpellContainer.getOrCreate(book);
+        } catch (Throwable unreadable) {
+            return false;
         }
-        ISpellContainer container = ISpellContainer.getOrCreate(book);
+        if (container == null) {
+            return false;
+        }
         if (container.getIndexForSpell(proxy) >= 0) {
             return true; // already present
         }
@@ -52,6 +67,9 @@ public final class IronsProxySlotWriter {
         boolean added = mutable.addSpellAtIndex(proxy, Math.max(1, level), newIndex, false);
         if (added) {
             ISpellContainer.set(book, mutable.toImmutable());
+            if (hasUnreadableContainer(book) || countProxySlots(book, poolId) != 1) {
+                return false;
+            }
             net.minecraft.nbt.CompoundTag tag = book.getOrCreateTag();
             String baseKey = com.otectus.arsnspells.spell.CrossCastNbt.TAG_NATIVE_BASE_CAPACITY;
             if (!tag.contains(baseKey)) tag.putInt(baseKey, newIndex);
@@ -72,43 +90,33 @@ public final class IronsProxySlotWriter {
 
     /** True when {@code book} carries an Iron's container key whose data cannot be decoded. */
     public static boolean hasUnreadableContainer(ItemStack book) {
-        if (book == null || book.isEmpty()) {
-            return false;
+        return IronsScrollFactory.hasUnreadableContainer(book);
+    }
+
+    /** Immutable identity of one unrelated native Iron's spell slot for post-bind verification. */
+    public record NativeSlotSnapshot(int index, String spellId, int level, boolean locked) {}
+
+    /** Snapshot all non-proxy native Iron's slots in {@code book} (empty when no readable container). */
+    public static java.util.List<NativeSlotSnapshot> snapshotNonProxySlots(ItemStack book) {
+        if (book == null || book.isEmpty() || IronsScrollFactory.inspectContainer(book) != IronsScrollFactory.ContainerState.READABLE) {
+            return java.util.List.of();
         }
-        net.minecraft.nbt.CompoundTag tag = book.getTag();
-        if (tag != null) {
-            if (tag.contains(ISpellContainer.NBT) && !tag.contains(ISpellContainer.NBT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-                return true;
-            }
-            if (tag.contains(ISpellContainer.LEGACY_NBT) && !tag.contains(ISpellContainer.LEGACY_NBT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-                return true;
-            }
-            if (tag.contains(ISpellContainer.NBT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-                net.minecraft.nbt.CompoundTag modern = tag.getCompound(ISpellContainer.NBT);
-                if (modern.contains("data") && !modern.contains("data", net.minecraft.nbt.Tag.TAG_LIST)) {
-                    return true;
-                }
-            }
-            if (tag.contains(ISpellContainer.LEGACY_NBT, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-                net.minecraft.nbt.CompoundTag legacy = tag.getCompound(ISpellContainer.LEGACY_NBT);
-                if (legacy.contains("data") && !legacy.contains("data", net.minecraft.nbt.Tag.TAG_LIST)) {
-                    return true;
-                }
-            }
-        }
-        if (!ISpellContainer.isSpellContainer(book)) {
-            return false;
-        }
+        java.util.List<NativeSlotSnapshot> out = new java.util.ArrayList<>();
         try {
             ISpellContainer container = ISpellContainer.get(book);
-            if (container == null) {
-                return true;
+            if (container == null) return java.util.List.of();
+            for (int i = 0; i < container.getMaxSpellCount(); i++) {
+                SpellData data = container.getSpellAtIndex(i);
+                if (data != null && data != SpellData.EMPTY
+                    && !(data.getSpell() instanceof ArsCrossProxySpell)) {
+                    String id = data.getSpell() == null ? "" : String.valueOf(data.getSpell().getSpellResource());
+                    out.add(new NativeSlotSnapshot(i, id, data.getLevel(), !data.canRemove()));
+                }
             }
-            container.getMaxSpellCount();
-            return false;
-        } catch (RuntimeException unreadable) {
-            return true;
+        } catch (Throwable unreadable) {
+            return java.util.List.of();
         }
+        return java.util.List.copyOf(out);
     }
 
     /**

@@ -105,35 +105,91 @@ public final class LoomInscription {
         return plan(loom.getItems(), true);
     }
 
+    /** Reader contract allowing single-decode planning and deterministic test doubles (ANS-32). */
+    @FunctionalInterface
+    public interface SourceReader {
+        Optional<Spell> read(ItemStack defensiveCopy);
+    }
+
+    /** Single-decode planning bundle keeping the validated spell and input snapshots together. */
+    public record PlannedOperation(InscriptionPlan plan, Spell spell,
+                                   ItemStack sourceSnapshot, ItemStack targetSnapshot) {}
+
+    private static volatile SourceReader sourceReaderForTesting = null;
+
+    static void setSourceReaderForTesting(SourceReader reader) {
+        sourceReaderForTesting = reader;
+    }
+
+    private static SourceReader activeSourceReader() {
+        SourceReader override = sourceReaderForTesting;
+        return override != null ? override : ArsSpellExportUtil::extractArsSpell;
+    }
+
+    static <S, R> Optional<R> decodeOnceSafely(S sourceCopy, java.util.function.Function<S, Optional<R>> reader) {
+        if (sourceCopy == null || reader == null) {
+            return Optional.empty();
+        }
+        try {
+            Optional<R> result = reader.apply(sourceCopy);
+            return result == null ? Optional.empty() : result;
+        } catch (RuntimeException failure) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<Spell> safeReadSource(ItemStack source, SourceReader reader) {
+        if (source == null || source.isEmpty() || reader == null) {
+            return Optional.empty();
+        }
+        return decodeOnceSafely(source.copy(), reader::read);
+    }
+
     private static InscriptionPlan plan(net.minecraftforge.items.IItemHandler items, boolean convert) {
-        ItemStack source = items.getStackInSlot(SpellLoomBlockEntity.SLOT_SOURCE);
-        ItemStack target = items.getStackInSlot(SpellLoomBlockEntity.SLOT_SCROLL);
-        String failure = null;
+        return planOperation(items, convert, activeSourceReader()).plan();
+    }
+
+    /**
+     * Resolve one validated source from a defensive stack copy per planning operation (ANS-32).
+     * Passes that exact decoded spell through blacklist verification and carrier creation so a
+     * stateful or failing caster can never throw via {@code orElseThrow()} or diverge between
+     * blacklist check and export.
+     */
+    public static PlannedOperation planOperation(net.minecraftforge.items.IItemHandler items,
+                                                 boolean convert,
+                                                 SourceReader reader) {
+        ItemStack source = items.getStackInSlot(SpellLoomBlockEntity.SLOT_SOURCE).copy();
+        ItemStack target = items.getStackInSlot(SpellLoomBlockEntity.SLOT_SCROLL).copy();
         if (!items.getStackInSlot(SpellLoomBlockEntity.SLOT_OUTPUT).isEmpty()) {
-            failure = REASON_OUTPUT_OCCUPIED;
-        } else if (!IronsCompat.isLoaded()) {
-            failure = REASON_IRONS_MISSING;
-        } else if (!isSupportedLoomTarget(target)) {
-            failure = REASON_INVALID_TARGET;
-        } else if (!isSource(source)) {
-            failure = REASON_NO_ARS_SPELL;
+            return new PlannedOperation(new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, REASON_OUTPUT_OCCUPIED), null, source, target);
         }
-        if (failure != null) {
-            return new InscriptionPlan(InscriptionClassifier.classify(source),
-                InscriptionClassifier.classify(target), 0, 0, failure);
+        if (!IronsCompat.isLoaded()) {
+            return new PlannedOperation(new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, REASON_IRONS_MISSING), null, source, target);
         }
-        if (!com.otectus.arsnspells.util.ArsSpellIntegrity.blacklistedGlyphIds(
-                ArsSpellExportUtil.extractArsSpell(source).orElseThrow()).isEmpty()) {
-            return new InscriptionPlan(InscriptionClassifier.classify(source),
-                InscriptionClassifier.classify(target), 0, 0, "blacklisted glyphs");
+        if (!isSupportedLoomTarget(target)) {
+            return new PlannedOperation(new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, REASON_INVALID_TARGET), null, source, target);
+        }
+        Optional<Spell> decoded = safeReadSource(source, reader);
+        if (decoded.isEmpty()) {
+            return new PlannedOperation(new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, REASON_NO_ARS_SPELL), null, source, target);
+        }
+        Spell spell = decoded.get();
+        if (!com.otectus.arsnspells.util.ArsSpellIntegrity.blacklistedGlyphIds(spell).isEmpty()) {
+            return new PlannedOperation(new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, "blacklisted glyphs"), null, source, target);
         }
         ItemStack planned = convert ? InscriptionClassifier.blankedSingleCopy(target) : target;
         if (convert && (planned.isEmpty() || !InscriptionClassifier.isNativelyEmpty(planned)
                 || CrossCastNbt.hasCrossModSpells(planned.getTag()))) {
-            return new InscriptionPlan(InscriptionClassifier.classify(source),
-                InscriptionClassifier.classify(target), 0, 0, REASON_INVALID_TARGET);
+            return new PlannedOperation(new InscriptionPlan(InscriptionClassifier.classify(source),
+                InscriptionClassifier.classify(target), 0, 0, REASON_INVALID_TARGET), null, source, target);
         }
-        return InscriptionPlanner.plan(new StackInscriptionView(source, planned));
+        InscriptionPlan plan = InscriptionPlanner.plan(new StackInscriptionView(source, planned));
+        return new PlannedOperation(plan, spell, source, target);
     }
 
     private static boolean isSupportedLoomTarget(ItemStack target) {
@@ -298,26 +354,20 @@ public final class LoomInscription {
     public static String apply(SpellLoomBlockEntity loom, boolean convert,
                                String name, String nature, String iconSymbol, String school) {
         ItemStackHandler items = loom.getItems();
-        ItemStack source = items.getStackInSlot(SpellLoomBlockEntity.SLOT_SOURCE);
-        ItemStack target = items.getStackInSlot(SpellLoomBlockEntity.SLOT_SCROLL);
+        int revisionBefore = loom.inventoryRevision();
 
-        if (!items.getStackInSlot(SpellLoomBlockEntity.SLOT_OUTPUT).isEmpty()) {
-            return REASON_OUTPUT_OCCUPIED;
-        }
-        if (!IronsCompat.isLoaded()) {
-            return REASON_IRONS_MISSING;
-        }
-
-        // The stack the plan is made against: the real target, or a blanked copy of it when the
-        // player asked for a conversion. Either way this is a read -- the commit below rebuilds
-        // the output from scratch.
-        InscriptionPlan plan = plan(loom.getItems(), convert);
+        // Replan freshly on the server for each actual request with a single source decode (ANS-32).
+        PlannedOperation op = planOperation(items, convert, activeSourceReader());
+        InscriptionPlan plan = op.plan();
         if (!plan.isPermitted()) {
             return plan.reasonCode();
         }
+        if (op.spell() == null) {
+            return REASON_NO_ARS_SPELL;
+        }
 
-        InscriptionOutcome outcome =
-            InscriptionOutcome.of(plan, source.getCount(), target.getCount());
+        InscriptionOutcome outcome = InscriptionOutcome.of(
+            plan, op.sourceSnapshot().getCount(), op.targetSnapshot().getCount());
         if (!outcome.isPermitted()) {
             return outcome.reasonCode();
         }
@@ -326,16 +376,20 @@ public final class LoomInscription {
             return schoolRefusal;
         }
 
-        Optional<Spell> spell = ArsSpellExportUtil.extractArsSpell(source);
-        if (spell.isEmpty()) {
-            return REASON_NO_ARS_SPELL;
-        }
         ItemStack carrier = ArsSpellExportUtil.createIronsScrollCarrier(
-            spell.get(), name, nature, iconSymbol, SpellSchoolChoice.normalize(school));
+            op.spell(), name, nature, iconSymbol, SpellSchoolChoice.normalize(school));
         if (carrier.isEmpty() || ScrollKind.classify(carrier) != ScrollKind.ANS_CARRIER) {
             return REASON_CARRIER_FAILED;
         }
         carrier.setCount(outcome.transformedTargets());
+
+        // Recheck slot content and revision immediately before writing (ANS-32).
+        if (loom.inventoryRevision() != revisionBefore
+            || !items.getStackInSlot(SpellLoomBlockEntity.SLOT_OUTPUT).isEmpty()
+            || !exactSlotEquals(items.getStackInSlot(SpellLoomBlockEntity.SLOT_SOURCE), op.sourceSnapshot())
+            || !exactSlotEquals(items.getStackInSlot(SpellLoomBlockEntity.SLOT_SCROLL), op.targetSnapshot())) {
+            return REASON_INVALID_TARGET;
+        }
 
         // Validation complete -- mutation begins here, and only here.
         if (outcome.consumedFromSource() > 0) {
@@ -345,5 +399,12 @@ public final class LoomInscription {
         items.setStackInSlot(SpellLoomBlockEntity.SLOT_OUTPUT, carrier);
         loom.setChanged();
         return InscriptionPlan.REASON_OK;
+    }
+
+    private static boolean exactSlotEquals(ItemStack live, ItemStack snapshot) {
+        if (live.isEmpty() && snapshot.isEmpty()) {
+            return true;
+        }
+        return live.getCount() == snapshot.getCount() && ItemStack.isSameItemSameTags(live, snapshot);
     }
 }

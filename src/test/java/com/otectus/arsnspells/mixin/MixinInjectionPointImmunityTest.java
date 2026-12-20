@@ -81,7 +81,11 @@ class MixinInjectionPointImmunityTest {
             "MixinCovenantAuraReceipt.java",
             // MixinCurioSpellbookActionPacket wraps ISpellCaster.castSpell inside apply(ServerPlayer) after
             // refreshArsBookProgress; uses @Pseudo + @WrapOperation(require = 0), compat config, plugin gate.
-            "MixinCurioSpellbookActionPacket.java");
+            "MixinCurioSpellbookActionPacket.java",
+            // ANS-08: client-only wheel/bar icon context mixins wrap per-option draw calls inside
+            // SpellWheelOverlay/SpellBarOverlay.render using @WrapOperation(require = 0), compat config, plugin gate.
+            "MixinSpellWheelOverlayIconContext.java",
+            "MixinSpellBarOverlayIconContext.java");
 
     /** Matches both {@code @At("HEAD")} and {@code @At(value = "INVOKE", ...)}. */
     private static final Pattern AT_SIMPLE = Pattern.compile("@At\\s*\\(\\s*\"([A-Z_]+)\"");

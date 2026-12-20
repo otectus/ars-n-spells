@@ -313,7 +313,7 @@ public class AnsConfig {
                 "  disabled - No mana integration at all",
                 "Runtime changes are applied on the server thread and synchronized to connected clients."
             )
-            .define("mana_unification_mode", "iss_primary");
+            .define("mana_unification_mode", "iss_primary", ManaUnificationMode::isValidConfigValue);
         
         ENABLE_MANA_UNIFICATION = BUILDER
             .comment("Master toggle for all mana unification features.",
@@ -374,7 +374,9 @@ public class AnsConfig {
                 "  ars - Show Ars Nouveau mana bar",
                 "Only applies when mana_unification_mode is set to 'hybrid'"
             )
-            .define("hybrid_mana_bar", "irons");
+            .define("hybrid_mana_bar", "irons",
+                o -> o instanceof String s
+                    && ("irons".equalsIgnoreCase(s.trim()) || "ars".equalsIgnoreCase(s.trim())));
 
         HIDE_MANA_BAR_WITH_RING = BUILDER
             .comment(
@@ -915,9 +917,11 @@ public class AnsConfig {
 
         ENABLE_SOURCE_JAR_SYNERGY = BUILDER
             .comment("Master kill switch for the Source Jar proximity regen synergy.",
+                     "Any single qualifying loaded #ars_n_spells:source_jars block in range grants the passive bonus",
+                     "regardless of Source fill; multiple jars do not stack and this passive effect never withdraws Source.",
                      "Set false to disable the periodic block scan entirely (zero per-tick cost).",
                      "This is the supported way to turn the feature off;",
-                     "source_jar_synergy_multiplier keeps its 0.01 minimum. (ANS-CRIT-005 follow-up)")
+                     "source_jar_synergy_multiplier keeps its 0.01 minimum. (ANS-CRIT-005 / ANS-21)")
             .define("enable_source_jar_synergy", true);
 
         SOURCE_JAR_SCAN_INTERVAL_TICKS = BUILDER
@@ -1191,8 +1195,12 @@ public class AnsConfig {
     /**
      * Check if a specific system is enabled
      */
+    /**
+     * @deprecated Read the typed {@code ENABLE_*} config flags directly (ANS-28).
+     */
+    @Deprecated(since = "3.5.1")
     public static boolean isSystemEnabled(String systemName) {
-        switch (systemName.toLowerCase()) {
+        switch (systemName.toLowerCase(java.util.Locale.ROOT)) {
             case "mana": return ENABLE_MANA_UNIFICATION.get();
             case "resonance": return ENABLE_RESONANCE_SYSTEM.get();
             case "cooldown": return ENABLE_COOLDOWN_SYSTEM.get();
@@ -1367,6 +1375,8 @@ public class AnsConfig {
      * resolved; an explicit value always wins.
      */
     public static void refreshResolvedPolicies() {
+        // ANS-12: any config reload can flip gear-policy toggles; drop cached bonuses immediately.
+        com.otectus.arsnspells.equipment.EquipmentIntegration.clearAllCaches();
         try {
             EFFECTIVE_CONVERSION_KIND = parseConversionPolicy(CONVERSION_POLICY.get());
             String raw = PAYMENT_OPEN_FAILURE_POLICY.get();
@@ -1378,6 +1388,92 @@ public class AnsConfig {
     }
 
     private static volatile java.nio.file.Path loadedPath;
+    private static final java.util.concurrent.atomic.AtomicBoolean MIGRATION_IN_PROGRESS =
+        new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final java.util.concurrent.ConcurrentHashMap<java.nio.file.Path, ConfigMigrationEngine.MigrationSource>
+        PRE_LOAD_SNAPSHOTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Wrapper spec registered with Forge to capture original file existence and raw keys before correction. */
+    public static final net.minecraftforge.fml.config.IConfigSpec<?> MIGRATING_SPEC = new MigratingConfigSpec(SPEC);
+
+    /** Unwrap {@link #MIGRATING_SPEC} back to the underlying {@link ForgeConfigSpec}. */
+    public static ForgeConfigSpec unwrapSpec(net.minecraftforge.fml.config.IConfigSpec<?> spec) {
+        if (spec instanceof MigratingConfigSpec wrapper) {
+            return wrapper.delegate();
+        }
+        return spec instanceof ForgeConfigSpec fcs ? fcs : null;
+    }
+
+    /** True while an ANS config migration write is in progress (guards reload callbacks against recursion). */
+    public static boolean isMigrationInProgress() {
+        return MIGRATION_IN_PROGRESS.get();
+    }
+
+    static ConfigMigrationEngine.KeyPaths migrationKeyPaths() {
+        return new ConfigMigrationEngine.KeyPaths(
+            CONFIG_SCHEMA_VERSION.getPath(),
+            INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.getPath(),
+            CONVERSION_POLICY.getPath(),
+            PAYMENT_OPEN_FAILURE_POLICY.getPath(),
+            SOURCE_JAR_SYNERGY_MULTIPLIER.getPath(),
+            SOURCE_JAR_SCAN_INTERVAL_TICKS.getPath(),
+            MANA_UNIFICATION_MODE.getPath()
+        );
+    }
+
+    static void recordPreLoadSnapshot(java.nio.file.Path path, ConfigMigrationEngine.MigrationSource source) {
+        if (path != null && source != null) {
+            PRE_LOAD_SNAPSHOTS.put(path.toAbsolutePath().normalize(), source);
+        }
+    }
+
+    private static final class MigratingConfigSpec
+            extends com.electronwill.nightconfig.core.utils.UnmodifiableConfigWrapper<com.electronwill.nightconfig.core.UnmodifiableConfig>
+            implements net.minecraftforge.fml.config.IConfigSpec<MigratingConfigSpec> {
+        private final ForgeConfigSpec delegate;
+
+        MigratingConfigSpec(ForgeConfigSpec delegate) {
+            super(delegate);
+            this.delegate = delegate;
+        }
+
+        ForgeConfigSpec delegate() {
+            return delegate;
+        }
+
+        @Override
+        public void acceptConfig(com.electronwill.nightconfig.core.CommentedConfig data) {
+            if (data instanceof com.electronwill.nightconfig.core.file.CommentedFileConfig fileConfig
+                && !isMigrationInProgress()) {
+                java.nio.file.Path path = fileConfig.getNioPath();
+                boolean fresh = data.isEmpty();
+                ConfigMigrationEngine.MigrationSource snapshot = ConfigMigrationEngine.capturePreCorrection(
+                    data, fresh, path, migrationKeyPaths(), true);
+                recordPreLoadSnapshot(path, snapshot);
+            }
+            delegate.acceptConfig(data);
+        }
+
+        @Override
+        public boolean isCorrecting() {
+            return delegate.isCorrecting();
+        }
+
+        @Override
+        public boolean isCorrect(com.electronwill.nightconfig.core.CommentedConfig commentedFileConfig) {
+            return delegate.isCorrect(commentedFileConfig);
+        }
+
+        @Override
+        public int correct(com.electronwill.nightconfig.core.CommentedConfig commentedFileConfig) {
+            return delegate.correct(commentedFileConfig);
+        }
+
+        @Override
+        public void afterReload() {
+            delegate.afterReload();
+        }
+    }
 
     /** The SERVER config file this world loaded, or null before one has loaded. */
     public static java.nio.file.Path loadedPath() {
@@ -1385,77 +1481,72 @@ public class AnsConfig {
     }
 
     public static void onConfigLoaded(java.nio.file.Path configFile) {
-        loadedPath = configFile;
-        int schemaRead = AnsConfig.CONFIG_SCHEMA_VERSION.get();
-        // Only an unstamped file can be new: Forge writes the spec default 0, and every load that
-        // completes a migration stamps the file. A stamped file is never re-probed, which matters
-        // where the filesystem (or Java 17 on Linux) reports the modification time as creation
-        // time and Forge's correction pass has just rewritten an existing file.
-        boolean fresh = schemaRead == 0 && isFreshlyGeneratedConfig(configFile);
-
-        String rawConversion = AnsConfig.CONVERSION_POLICY.get();
-        String rawPayment = AnsConfig.PAYMENT_OPEN_FAILURE_POLICY.get();
-        EFFECTIVE_CONVERSION_KIND = parseConversionPolicy(rawConversion);
-        EFFECTIVE_PAYMENT_POLICY = resolvePaymentOpenFailurePolicy(rawPayment, schemaRead, fresh);
-
-        java.util.List<String> migrated = new java.util.ArrayList<>();
-        // 3.3.5 first: it only ever preserves an existing world's behaviour, so it must apply
-        // even when an older step below cannot complete and defers the schema stamp.
-        if (schemaRead < INSCRIBED_COOLDOWN_SCHEMA) {
-            int fileTicks = INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.get();
-            int resolvedTicks = resolveInscribedCooldownTicks(fileTicks, schemaRead, fresh);
-            if (resolvedTicks != fileTicks) INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.set(resolvedTicks);
-            migrated.add("  inscribed_ars_default_cooldown_ticks: (absent) -> " + resolvedTicks + (fresh
-                ? " (freshly generated config: the shipped default)"
-                : resolvedTicks == 0 ? " (config written before 3.3.5: no native cooldown, as before)"
-                    : " (explicit value kept)"));
-        }
-        if (schemaRead < 1) {
-            migrated.add("  conversion_policy: (absent) -> " + rawConversion
-                + " (effective " + EFFECTIVE_CONVERSION_KIND + "; preserves pre-3.3.0 pricing)");
-        }
-        if (PAYMENT_POLICY_AUTO.equalsIgnoreCase(rawPayment)) {
-            migrated.add("  payment_open_failure_policy: " + PAYMENT_POLICY_AUTO + " -> "
-                + EFFECTIVE_PAYMENT_POLICY + (fresh
-                    ? " (freshly generated config: the safe policy)"
-                    : " (config written before 3.3.0: existing behaviour preserved)"));
-        }
-        if (schemaRead < CURRENT_SCHEMA_VERSION) {
-            // Schema 2 (3.3.3) moved Source income from per scan to per second. A file already at
-            // schema 2 was migrated then; repeating it would rescale the multiplier twice.
-            if (schemaRead < 2 && !fresh && configFile != null && java.nio.file.Files.exists(configFile)) {
-                java.nio.file.Path backup = configFile.resolveSibling(configFile.getFileName() + ".pre-3.3.0.bak");
-                try {
-                    if (!java.nio.file.Files.exists(backup)) java.nio.file.Files.copy(configFile, backup);
-                } catch (java.io.IOException error) {
-                    MIGRATION_LOG.error("Config backup failed; preserving the existing source rate and schema for retry: {}", backup, error);
-                    return;
-                }
-                double oldMultiplier = SOURCE_JAR_SYNERGY_MULTIPLIER.get();
-                double migratedMultiplier = com.otectus.arsnspells.util.SourceSynergyPolicy.migratePerScanMultiplier(
-                    oldMultiplier, SOURCE_JAR_SCAN_INTERVAL_TICKS.get());
-                SOURCE_JAR_SYNERGY_MULTIPLIER.set(migratedMultiplier);
-                migrated.add("  source_jar_synergy_multiplier: " + oldMultiplier + " per scan -> "
-                    + migratedMultiplier + " per second (average income preserved; backup " + backup + ")");
-            }
-            if (PAYMENT_POLICY_AUTO.equalsIgnoreCase(rawPayment)) {
-                PAYMENT_OPEN_FAILURE_POLICY.set(EFFECTIVE_PAYMENT_POLICY.name().toLowerCase(java.util.Locale.ROOT));
-            }
-            // Stamp the schema so the next load reads it from the file instead of probing the
-            // filesystem again. Without this the same world would resolve differently on its
-            // second start, when the file is no longer new.
-            migrated.add("  config_schema_version: " + schemaRead + " -> " + CURRENT_SCHEMA_VERSION
-                + " (migration completed; subsequent loads do not repeat it)");
-            AnsConfig.CONFIG_SCHEMA_VERSION.set(CURRENT_SCHEMA_VERSION); // Forge writes the file in set()
-        }
-
-        if (migrated.isEmpty() || !MIGRATION_REPORTED.compareAndSet(false, true)) {
+        if (!MIGRATION_IN_PROGRESS.compareAndSet(false, true)) {
             return;
         }
-        MIGRATION_LOG.info("Ars 'n' Spells config migration report (schema {} -> {}):",
-            schemaRead, CURRENT_SCHEMA_VERSION);
-        for (String line : migrated) {
-            MIGRATION_LOG.info(line);
+        try {
+            loadedPath = configFile;
+            ConfigMigrationEngine.MigrationSource source = configFile == null ? null
+                : PRE_LOAD_SNAPSHOTS.remove(configFile.toAbsolutePath().normalize());
+            if (source == null) {
+                int schemaRead = CONFIG_SCHEMA_VERSION.get();
+                boolean fresh = schemaRead == 0 && isFreshlyGeneratedConfig(configFile);
+                source = new ConfigMigrationEngine.MigrationSource(
+                    fresh,
+                    null,
+                    schemaRead,
+                    false,
+                    INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.get(),
+                    CONVERSION_POLICY.get(),
+                    PAYMENT_OPEN_FAILURE_POLICY.get(),
+                    SOURCE_JAR_SYNERGY_MULTIPLIER.get(),
+                    SOURCE_JAR_SCAN_INTERVAL_TICKS.get(),
+                    MANA_UNIFICATION_MODE.get()
+                );
+            }
+
+            ConfigMigrationEngine.ExecutionResult result = ConfigMigrationEngine.execute(
+                configFile,
+                source,
+                migrationKeyPaths(),
+                CURRENT_SCHEMA_VERSION,
+                true,
+                plan -> {
+                    synchronized (SAVE_LOCK) {
+                        if (plan.cooldownChanged()) {
+                            INSCRIBED_ARS_DEFAULT_COOLDOWN_TICKS.set(plan.targetCooldownTicks());
+                        }
+                        if (plan.sourceMultiplierChanged()) {
+                            SOURCE_JAR_SYNERGY_MULTIPLIER.set(plan.targetSourceMultiplier());
+                        }
+                        if (plan.paymentPolicyChanged() && plan.targetPaymentPolicy() != null) {
+                            PAYMENT_OPEN_FAILURE_POLICY.set(plan.targetPaymentPolicy());
+                        }
+                        CONFIG_SCHEMA_VERSION.set(plan.toSchema());
+                    }
+                }
+            );
+
+            if (result.plan() != null) {
+                EFFECTIVE_CONVERSION_KIND = result.plan().effectiveConversion();
+                if (result.plan().effectivePaymentPolicy() != null) {
+                    EFFECTIVE_PAYMENT_POLICY = result.plan().effectivePaymentPolicy();
+                }
+            } else {
+                refreshResolvedPolicies();
+            }
+
+            if (result.succeeded() && result.migrated() && result.plan() != null
+                && !result.plan().reportLines().isEmpty()
+                && MIGRATION_REPORTED.compareAndSet(false, true)) {
+                MIGRATION_LOG.info("Ars 'n' Spells config migration report (schema {} -> {}):",
+                    result.plan().fromSchema(), result.plan().toSchema());
+                for (String line : result.plan().reportLines()) {
+                    MIGRATION_LOG.info(line);
+                }
+            }
+        } finally {
+            MIGRATION_IN_PROGRESS.set(false);
         }
     }
 

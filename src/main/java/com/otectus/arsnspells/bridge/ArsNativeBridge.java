@@ -6,10 +6,23 @@ import com.otectus.arsnspells.util.ManaUtil;
 import net.minecraft.world.entity.player.Player;
 
 public class ArsNativeBridge implements IManaBridge {
+    @Override public java.util.Optional<PoolReading> readCheckedPool(Player player) {
+        if (player == null) return java.util.Optional.empty();
+        try {
+            IManaCap cap = ManaUtil.getNativeMana(player).orElse(null);
+            if (cap == null) return java.util.Optional.empty();
+            PoolReading reading = new PoolReading(cap.getCurrentMana(), cap.getMaxMana());
+            return reading.isValid() ? java.util.Optional.of(reading) : java.util.Optional.empty();
+        } catch (RuntimeException | LinkageError failure) {
+            return java.util.Optional.empty();
+        }
+    }
     @Override public double transactionMana(Player player) {
+        if (player == null) throw new IllegalStateException("Ars mana unavailable");
         return ManaUtil.getNativeMana(player).orElseThrow(() -> new IllegalStateException("Ars mana unavailable")).getCurrentMana();
     }
     @Override public double transactionMax(Player player) {
+        if (player == null) throw new IllegalStateException("Ars mana unavailable");
         return ManaUtil.getNativeMana(player).orElseThrow(() -> new IllegalStateException("Ars mana unavailable")).getMaxMana();
     }
     @Override public boolean transactionDebit(Player player, double amount) {

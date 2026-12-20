@@ -104,6 +104,11 @@ public class SpellbookBindingRitual extends AnsRitual {
         ItemEntity bookEntity = inputs.spellbooks.get(0);
         ItemStack scrollStack = scrollEntity.getItem();
         ItemStack bookStack = bookEntity.getItem();
+        if (bookStack.getCount() != 1) {
+            error(LANG_PREFIX + "error.stacked_book",
+                bookStack.getHoverName().getString(), bookStack.getCount());
+            return;
+        }
 
         // Whoever the feedback goes to is also whoever the bind is credited to: the ritual has
         // no owning player of its own, so resolving it once here keeps the message, the
@@ -123,7 +128,7 @@ public class SpellbookBindingRitual extends AnsRitual {
         int maxCap = AnsConfig.MAX_ARS_CROSS_SPELLS_PER_IRONS_SPELLBOOK.get();
         ItemStack updatedBook = bookStack.copy();
         IronsSpellbookBinder.BindResult result = IronsSpellbookBinder.bind(
-            credited, scrollStack, updatedBook, IronsSpellbookBinder.Caller.RITUAL);
+            credited, scrollStack.copyWithCount(1), updatedBook, IronsSpellbookBinder.Caller.RITUAL);
         switch (result) {
             case ADDED:
                 break;
@@ -141,6 +146,10 @@ public class SpellbookBindingRitual extends AnsRitual {
                 return;
             case NO_BOOK:
                 error(LANG_PREFIX + "error.no_book");
+                return;
+            case STACKED_BOOK:
+                error(LANG_PREFIX + "error.stacked_book",
+                    bookStack.getHoverName().getString(), bookStack.getCount());
                 return;
             case UNCASTABLE:
                 // An unreadable payload is refused before anything is consumed: binding it

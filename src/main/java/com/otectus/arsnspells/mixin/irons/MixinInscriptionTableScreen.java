@@ -54,7 +54,7 @@ public abstract class MixinInscriptionTableScreen {
     @Inject(method = "onInscription", at = @At("HEAD"), cancellable = true, require = 0)
     private void arsnspells$guardInscription(CallbackInfo ci) {
         IronsInscriptionPolicy.Verdict verdict =
-            IronsInscriptionPolicy.evaluate(arsnspells$scrollSlotItem());
+            IronsInscriptionPolicy.evaluate(arsnspells$scrollSlotItem(), arsnspells$bookSlotItem());
         // ALLOW and BIND_CARRIER both let the click through: the first is Iron's own
         // inscription, the second is the packet the server-side router turns into a bind.
         if (!verdict.isRejection()) {
@@ -77,6 +77,16 @@ public abstract class MixinInscriptionTableScreen {
      * throwing a second exception out of a click handler — but it logs loudly when that
      * happens, because a silently disabled guard is a crash nobody will connect to this code.
      */
+    private ItemStack arsnspells$bookSlotItem() {
+        Object self = this;
+        if (self instanceof AbstractContainerScreen<?> screen
+            && screen.getMenu() instanceof InscriptionTableMenu table) {
+            Slot slot = table.getSpellBookSlot();
+            return slot == null ? ItemStack.EMPTY : slot.getItem();
+        }
+        return ItemStack.EMPTY;
+    }
+
     private ItemStack arsnspells$scrollSlotItem() {
         Object self = this;
         if (self instanceof AbstractContainerScreen<?> screen

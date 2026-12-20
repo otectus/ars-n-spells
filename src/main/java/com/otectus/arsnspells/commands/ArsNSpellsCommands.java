@@ -541,6 +541,11 @@ public class ArsNSpellsCommands {
             return 0;
         }
 
+        if (book.getCount() != 1) {
+            context.getSource().sendFailure(Component.translatable("commands.ans.bind.stacked_book"));
+            return 0;
+        }
+
         // Validation and mutation both live in the shared binder, so this command, the
         // Spellbook Binding ritual and Iron's Inscription Table cannot drift apart on what a
         // bind is allowed to do. The command keeps its own wording, its own permission check
@@ -565,6 +570,10 @@ public class ArsNSpellsCommands {
             case NO_BOOK:
                 context.getSource().sendFailure(
                     Component.translatable("commands.ans.bind.need_scroll_and_book"));
+                return 0;
+            case STACKED_BOOK:
+                context.getSource().sendFailure(
+                    Component.translatable("commands.ans.bind.stacked_book"));
                 return 0;
             case UNCASTABLE:
                 // Refused before the scroll is consumed, rather than binding a wheel entry

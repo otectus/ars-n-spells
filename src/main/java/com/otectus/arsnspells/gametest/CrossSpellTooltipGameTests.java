@@ -201,15 +201,12 @@ public final class CrossSpellTooltipGameTests {
     }
 
     /**
-     * A carrier whose container tag exists but does not decode must be reported unreadable
-     * and repaired.
-     *
-     * <p>{@code ISpellContainer.get} bottoms out in {@code DataResult.getOrThrow}, so such a
-     * stack throws on every read Iron's makes of it, the tooltip included. The old
-     * presence-only check called it healthy and left it broken.
+     * ANS-02: a carrier whose container tag exists but does not decode must be reported unreadable,
+     * refused by inspection and reconciliation, and preserved unchanged — never overwritten with a
+     * blank native container.
      */
     @GameTest(template = "platform")
-    public static void ironsLoaded_undecodableContainer_isRepaired(GameTestHelper helper) {
+    public static void ironsLoaded_undecodableContainer_isPreservedNotOverwritten(GameTestHelper helper) {
         if (OptionalModGate.skipIfAbsent(helper, IronsCompat.MODID)) {
             return;
         }
@@ -222,19 +219,31 @@ public final class CrossSpellTooltipGameTests {
 
         // Corrupt the container in place: keep the key, destroy the payload.
         carrier.getOrCreateTag().putString("irons_spellbooks:spell_container", "garbage");
+        net.minecraft.nbt.CompoundTag before = carrier.getTag().copy();
 
         if (!IronsScrollFactory.hasNativeContainer(carrier)) {
             helper.fail("test setup failed: the container key should still be present");
         }
+        if (IronsScrollFactory.inspectContainer(carrier) != IronsScrollFactory.ContainerState.PRESENT_INVALID) {
+            helper.fail("a present-but-corrupt container must classify as PRESENT_INVALID, got "
+                + IronsScrollFactory.inspectContainer(carrier));
+        }
         if (IronsScrollFactory.hasReadableContainer(carrier)) {
-            helper.fail("a container that cannot decode must not be reported as readable — "
-                + "that is what let a crashing carrier be handed to the player");
+            helper.fail("a container that cannot decode must not be reported as readable");
         }
 
-        CarrierReconciler.reconcile(carrier);
-
-        if (!IronsScrollFactory.hasReadableContainer(carrier)) {
-            helper.fail("reconcile must replace an undecodable container with a valid one");
+        CarrierReconciler.Outcome outcome = CarrierReconciler.reconcile(carrier);
+        if (outcome != CarrierReconciler.Outcome.UNCHANGED) {
+            helper.fail("reconcile must leave a present-but-invalid container unchanged, got " + outcome);
+        }
+        if (!before.equals(carrier.getTag())) {
+            helper.fail("reconcile must preserve the corrupt container bytes without overwriting them");
+        }
+        if (IronsScrollFactory.initializeCarrierContainer(carrier)) {
+            helper.fail("initializeCarrierContainer must refuse to overwrite a present-but-invalid container");
+        }
+        if (!before.equals(carrier.getTag())) {
+            helper.fail("initializeCarrierContainer mutated a present-but-invalid carrier");
         }
         helper.succeed();
     }

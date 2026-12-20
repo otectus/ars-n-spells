@@ -14,8 +14,9 @@ public final class NativeManaSync {
     }
     private static final class Irons {
         static void send(ServerPlayer player) {
-            io.redspace.ironsspellbooks.setup.Messages.sendToPlayer(new io.redspace.ironsspellbooks.network.SyncManaPacket(
-                io.redspace.ironsspellbooks.api.magic.MagicData.getPlayerMagicData(player)), player);
+            var data = io.redspace.ironsspellbooks.api.magic.MagicData.getPlayerMagicData(player);
+            if (data == null) return;
+            io.redspace.ironsspellbooks.setup.Messages.sendToPlayer(new io.redspace.ironsspellbooks.network.SyncManaPacket(data), player);
         }
     }
 }

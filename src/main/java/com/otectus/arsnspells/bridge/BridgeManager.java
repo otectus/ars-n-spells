@@ -139,6 +139,7 @@ public class BridgeManager {
     public static synchronized void refreshMode() {
         var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null && !server.isSameThread()) return;
+        remoteOverrideActive = false;
         publish(buildRouting(AnsConfig.getManaMode(), isIronsLoaded));
         logInitialization();
     }
@@ -171,17 +172,44 @@ public class BridgeManager {
         publish(buildRouting(mode, ironsPresent, nativeArs, ironsPresent ? nativeIrons : null));
     }
 
+    private static volatile boolean remoteOverrideActive = false;
+
     /**
      * 3.4.1 review CONFIG-01: a remote client follows the mode the server runs. Its own copy of the
      * SERVER config arrived once, at login, so without this its routing (which mana bar shows, for one)
      * kept the mode it joined with after the server changed it. Keeps the client's adapters.
      */
-    public static void applyServerMode(String effectiveMode) {
+    public static synchronized void applyServerMode(String effectiveMode) {
         ManaUnificationMode mode = ManaUnificationMode.fromString(effectiveMode);
         Routing current = routing;
+        remoteOverrideActive = true;
         publish(buildRouting(mode, isIronsLoaded,
             current != null ? current.nativeArs : FALLBACK_BRIDGE,
             current != null ? current.nativeIrons : null));
+    }
+
+    /**
+     * Clear any remote-server mode override when a remote client disconnects (ANS-27).
+     * Holds the client at neutral local defaults ({@link ManaUnificationMode#DISABLED}) until the
+     * next world's settings snapshot arrives, while leaving an active integrated server's routing
+     * completely untouched.
+     */
+    public static synchronized void clearClientRemoteMode() {
+        if (!remoteOverrideActive) {
+            return;
+        }
+        if (net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() != null) {
+            return;
+        }
+        remoteOverrideActive = false;
+        Routing current = routing;
+        publish(buildRouting(ManaUnificationMode.DISABLED, isIronsLoaded,
+            current != null ? current.nativeArs : FALLBACK_BRIDGE,
+            current != null ? current.nativeIrons : null));
+    }
+
+    public static boolean isRemoteOverrideActive() {
+        return remoteOverrideActive;
     }
 
     private static synchronized void publish(Routing next) {

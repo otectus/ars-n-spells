@@ -1,4 +1,4 @@
-# Testing Guide — Ars 'n' Spells 3.5.0 (Forge 1.20.1)
+# Testing Guide — Ars 'n' Spells 3.5.1 (Forge 1.20.1)
 
 This guide covers automated and manual verification scenarios for Ars 'n' Spells on Forge 1.20.1.
 

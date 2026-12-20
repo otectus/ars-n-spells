@@ -14,8 +14,32 @@ import java.util.UUID;
 
 public class IronsBridge implements IManaBridge {
     // Transaction methods propagate recoverable failures to the observer; no fabricated zero reads.
-    @Override public double transactionMana(Player player) { return MagicData.getPlayerMagicData(player).getMana(); }
-    @Override public double transactionMax(Player player) { return (float) player.getAttributeValue(AttributeRegistry.MAX_MANA.get()); }
+    @Override public java.util.Optional<PoolReading> readCheckedPool(Player player) {
+        if (player == null) return java.util.Optional.empty();
+        try {
+            MagicData data = MagicData.getPlayerMagicData(player);
+            if (data == null) return java.util.Optional.empty();
+            AttributeInstance maxAttr = player.getAttribute(AttributeRegistry.MAX_MANA.get());
+            if (maxAttr == null) return java.util.Optional.empty();
+            PoolReading reading = new PoolReading(data.getMana(), maxAttr.getValue());
+            return reading.isValid() ? java.util.Optional.of(reading) : java.util.Optional.empty();
+        } catch (RuntimeException | LinkageError e) {
+            logCriticalError("readCheckedPool", e);
+            return java.util.Optional.empty();
+        }
+    }
+    @Override public double transactionMana(Player player) {
+        if (player == null) throw new IllegalStateException("Iron's mana unavailable");
+        MagicData data = MagicData.getPlayerMagicData(player);
+        if (data == null) throw new IllegalStateException("Iron's MagicData unavailable");
+        return data.getMana();
+    }
+    @Override public double transactionMax(Player player) {
+        if (player == null) throw new IllegalStateException("Iron's max mana unavailable");
+        AttributeInstance maxAttr = player.getAttribute(AttributeRegistry.MAX_MANA.get());
+        if (maxAttr == null) throw new IllegalStateException("Iron's MAX_MANA attribute unavailable");
+        return (float) maxAttr.getValue();
+    }
     @Override public boolean transactionDebit(Player player, double amount) {
         var data = MagicData.getPlayerMagicData(player);
         if (data.getMana() < amount) return false;

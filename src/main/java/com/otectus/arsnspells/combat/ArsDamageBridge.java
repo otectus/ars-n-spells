@@ -48,7 +48,7 @@ public class ArsDamageBridge {
         if (!(event.caster instanceof ServerPlayer player)) {
             return;
         }
-        if (event.damage <= 0) {
+        if (!Float.isFinite(event.damage) || event.damage <= 0.0f) {
             return;
         }
         if (event.context == null) {
@@ -77,7 +77,11 @@ public class ArsDamageBridge {
         // Only the multiplier. Ars folds PerkAttributes.SPELL_DAMAGE_BONUS into event.damage
         // before posting this event, so adding it again here would double-count the perk.
         float raw = event.damage;
-        event.damage *= breakdown.multiplier();
+        java.util.Optional<Float> scaled = SpellScalingUtil.computeScaledArsDamage(raw, breakdown.multiplier());
+        if (scaled.isEmpty()) {
+            return;
+        }
+        event.damage = scaled.get();
 
         // Diagnostics only, and a no-op unless debug mode is on: CombatDebugState tests the
         // flag as its first statement, so an ordinary hit pays one boolean and allocates

@@ -33,8 +33,9 @@ final class TestConfig {
         if (!Boolean.getBoolean("ans.gametest.castProbe")) return;
         for (var configs : ConfigTracker.INSTANCE.configSets().values()) {
             for (ModConfig config : configs) {
+                ForgeConfigSpec spec = AnsConfig.unwrapSpec(config.getSpec());
                 if (!TEST_MODS.contains(config.getModId()) || config.getConfigData() == null
-                        || !(config.getSpec() instanceof ForgeConfigSpec spec)) continue;
+                        || spec == null) continue;
                 CommentedConfig memory = CommentedConfig.copy(config.getConfigData());
                 spec.setConfig(memory);
                 if (com.otectus.arsnspells.config.AnsClientConfig.isServerSpec(config)) {
@@ -48,7 +49,8 @@ final class TestConfig {
     /** The one persistence scenario exercises Forge's actual attached file. */
     static <T> T withPersistedSettings(Supplier<T> action) {
         if (ansFile == null || ansMemory == null) throw new IllegalStateException("GameTest config was not isolated");
-        ForgeConfigSpec spec = (ForgeConfigSpec) ansFile.getSpec();
+        ForgeConfigSpec spec = AnsConfig.unwrapSpec(ansFile.getSpec());
+        if (spec == null) throw new IllegalStateException("GameTest config spec could not be unwrapped");
         spec.setConfig(ansFile.getConfigData());
         try {
             return action.get();

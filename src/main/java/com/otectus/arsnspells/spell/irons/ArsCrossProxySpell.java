@@ -176,7 +176,10 @@ public class ArsCrossProxySpell extends AbstractSpell {
                     spellResource, player.getGameProfile().getName(), castSource,
                     playerMagicData.getCastingEquipmentSlot(), poolId, CrossCastNbt.TAG_CROSS_MOD_SPELLS);
             }
-            if (neutralizeStrayCarrier(player, playerMagicData)) {
+            if (ProxyCarrierResolver.isCastingCarrierAmbiguous(player, playerMagicData, poolId)) {
+                player.displayClientMessage(
+                    Component.translatable("arsnspells.crosscast.proxy.ambiguous", poolId), true);
+            } else if (neutralizeStrayCarrier(player, playerMagicData)) {
                 player.displayClientMessage(
                     Component.translatable("arsnspells.crosscast.proxy.stray_scroll"), true);
             } else {
@@ -255,15 +258,6 @@ public class ArsCrossProxySpell extends AbstractSpell {
         return ArsCrossProxyHiding.neutralizeStrayProxyScroll(magicData.getPlayerCastingItem())
             || ArsCrossProxyHiding.neutralizeStrayProxyScroll(player.getMainHandItem())
             || ArsCrossProxyHiding.neutralizeStrayProxyScroll(player.getOffhandItem());
-    }
-
-    /** The carrier view of {@code stack}, or null when it holds no entry for this pool id. */
-    private Carrier carrierOf(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.hasTag()) {
-            return null;
-        }
-        CompoundTag entry = CrossCastNbt.findEntryByProxyPoolId(stack.getTag(), poolId);
-        return entry == null ? null : new Carrier(stack, entry);
     }
 
     /** A resolved book and the sidecar entry on it that belongs to this proxy. */

@@ -16,6 +16,7 @@ The block's collision/selection boxes in GlyphPressBlock follow the solid parts 
 
 Run from any directory: python3 tools/generate_glyph_press.py
 """
+import argparse
 import json
 import math
 import random
@@ -333,6 +334,7 @@ def build_elements(working):
     # The rune plate bed: stone sides, the rune plate on top (uv 3..13 of the plate texture).
     plate_faces = {"up": {"uv": [3, 3, 13, 13], "texture": "#plate"}}
     plate = box("rune_plate", [3, 4, 3], [13, 5.5, 13], "stone", faces=plate_faces, solid=True)
+    plate["to"][2] = 12.98
     if working:
         # Only the plate's top face glows; Forge reads emissivity per element.
         plate["forge_data"] = {"block_light": 15, "sky_light": 15}
@@ -400,7 +402,15 @@ def models():
         "parent": "minecraft:item/generated", "textures": {"layer0": "ars_n_spells:item/blank_glyph_plate"}})
 
 
-def main():
+def main(argv=None):
+    global ASSETS, TEXTURES
+    parser = argparse.ArgumentParser(description="Rebuild Glyph Press and imported-glyph assets.")
+    parser.add_argument("--assets-dir", type=Path, default=None,
+                        help="Override output assets/ars_n_spells directory (for temp-tree verification).")
+    args = parser.parse_args(argv)
+    if args.assets_dir is not None:
+        ASSETS = args.assets_dir.resolve()
+        TEXTURES = ASSETS / "textures"
     written = [stone(), wood(), plate(), plate_active(), blank_glyph_plate(), glyph_plate(), rune()]
     written += [level_marker(level) for level in range(1, 11)]
     models()

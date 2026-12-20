@@ -834,12 +834,17 @@ public final class Glyph341GameTests {
             // 1. Future schema without sidecar -> future_format
             .thenExecute(() -> {
                 observed[0] = null;
+                RitualLifecycleGameTests.clearNearbyItems(helper, brazierPos);
                 entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), futureNoSidecar);
                 before[0] = entities[0].getItem().save(new CompoundTag()).toString();
                 tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
                 tile[0].startRitual(null);
             })
-            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 1 done"))
+            .thenWaitUntil(() -> {
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                helper.assertTrue(tile[0].ritual == null, "recovery step 1 done");
+            })
             .thenExecute(() -> {
                 helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.future_format".equals(observed[0]),
                     "future without sidecar key: " + observed[0]);
@@ -847,12 +852,17 @@ public final class Glyph341GameTests {
                 entities[0].discard();
                 // 2. Undecodable sidecar + orphan proxy -> unreadable_data
                 observed[0] = null;
+                RitualLifecycleGameTests.clearNearbyItems(helper, brazierPos);
                 entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), undecodableBook);
                 before[0] = entities[0].getItem().save(new CompoundTag()).toString();
                 tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
                 tile[0].startRitual(null);
             })
-            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 2 done"))
+            .thenWaitUntil(() -> {
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                helper.assertTrue(tile[0].ritual == null, "recovery step 2 done");
+            })
             .thenExecute(() -> {
                 helper.assertTrue("ritual.ars_n_spells.spell_uninscription.error.unreadable_data".equals(observed[0]),
                     "undecodable sidecar key: " + observed[0]);
@@ -860,11 +870,16 @@ public final class Glyph341GameTests {
                 entities[0].discard();
                 // 3. Legacy sidecar-only (schema 0) -> success
                 observed[0] = null;
+                RitualLifecycleGameTests.clearNearbyItems(helper, brazierPos);
                 entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), legacyBook);
                 tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
                 tile[0].startRitual(null);
             })
-            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 3 done"))
+            .thenWaitUntil(() -> {
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                helper.assertTrue(tile[0].ritual == null, "recovery step 3 done");
+            })
             .thenExecute(() -> {
                 helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
                     "legacy schema 0 key: " + observed[0]);
@@ -872,11 +887,16 @@ public final class Glyph341GameTests {
                 entities[0].discard();
                 // 4. Orphan proxy -> success + keeps native spell
                 observed[0] = null;
+                RitualLifecycleGameTests.clearNearbyItems(helper, brazierPos);
                 entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), orphanBook);
                 tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
                 tile[0].startRitual(null);
             })
-            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 4 done"))
+            .thenWaitUntil(() -> {
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                helper.assertTrue(tile[0].ritual == null, "recovery step 4 done");
+            })
             .thenExecute(() -> {
                 helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
                     "orphan proxy key: " + observed[0]);
@@ -886,11 +906,16 @@ public final class Glyph341GameTests {
                 entities[0].discard();
                 // 5. Duplicate native proxy slots -> success clears ALL duplicate slots
                 observed[0] = null;
+                RitualLifecycleGameTests.clearNearbyItems(helper, brazierPos);
                 entities[0] = RitualLifecycleGameTests.dropNear(helper, new Vec3(2.5, 2.25, 3.5), dupExtract);
                 tile[0] = RitualLifecycleGameTests.lightAnsBrazier(helper, brazierPos, SpellUninscriptionRitual.REGISTRY_PATH);
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
                 tile[0].startRitual(null);
             })
-            .thenWaitUntil(() -> helper.assertTrue(tile[0].ritual == null, "recovery step 5 done"))
+            .thenWaitUntil(() -> {
+                RitualLifecycleGameTests.discardStrayGameTestButtons(helper, brazierPos);
+                helper.assertTrue(tile[0].ritual == null, "recovery step 5 done");
+            })
             .thenExecute(() -> {
                 helper.assertTrue("ritual.ars_n_spells.spell_uninscription.success".equals(observed[0]),
                     "duplicate proxy key: " + observed[0]);

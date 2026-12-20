@@ -27,9 +27,6 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import top.theillusivec4.curios.api.CuriosApi;
-import top.theillusivec4.curios.api.SlotContext;
-import top.theillusivec4.curios.api.SlotResult;
 
 import java.util.Collections;
 import java.util.List;
@@ -302,11 +299,43 @@ public class EquipmentIntegration {
         AnsFeatureCleanup.removeKeys(player, AnsModifierIds.ARS_GEAR_MANA_REGEN);
     }
     
+    private static final java.util.concurrent.atomic.AtomicLong policyRevision =
+        new java.util.concurrent.atomic.AtomicLong(0L);
+
+    /**
+     * Bitmask capturing all policy toggles that affect equipment bonus calculations (ANS-12).
+     * Including both the live policy flags and an explicit revision ensures a live toggle cannot
+     * reuse a stale 1-second cache entry even within the same millisecond.
+     */
+    static int policyKey(boolean respectEnchantments, boolean readCurioModifiers, boolean respectArmorBonuses) {
+        return (respectEnchantments ? 1 : 0)
+            | (readCurioModifiers ? 2 : 0)
+            | (respectArmorBonuses ? 4 : 0);
+    }
+
+    private static int currentPolicyKey() {
+        return policyKey(
+            AnsConfig.respectEnchantments.get(),
+            AnsConfig.READ_CURIO_ATTRIBUTE_MODIFIERS.get(),
+            AnsConfig.respectArmorBonuses.get()
+        );
+    }
+
+    static boolean isCacheFresh(CachedEquipmentData cached, long now, int policyKey, long revision) {
+        return cached != null
+            && cached.policyKey == policyKey
+            && cached.policyRevision == revision
+            && now >= cached.timestamp
+            && now - cached.timestamp < CACHE_DURATION_MS;
+    }
+
     private static CachedEquipmentData calculateBonuses(Player player) {
         if (player == null || !BridgeManager.isUnificationEnabled()) return CachedEquipmentData.EMPTY;
+        int livePolicyKey = currentPolicyKey();
+        long liveRevision = policyRevision.get();
         CachedEquipmentData cached = equipmentCache.get(player.getUUID());
         long now = System.currentTimeMillis();
-        if (cached != null && now >= cached.timestamp && now - cached.timestamp < CACHE_DURATION_MS) return cached;
+        if (isCacheFresh(cached, now, livePolicyKey, liveRevision)) return cached;
 
         // UUID deduplication matches the native attribute map, including accessories whose
         // modifiers reuse an armor identity. Forge ItemStack emits Ars perks and enchantments
@@ -326,14 +355,9 @@ public class EquipmentIntegration {
                 if (!modifiers.containsKey(PerkAttributes.MANA_REGEN_BONUS.get())) fallbackRegen += equipment.getManaRegenBonus(item);
             }
         }
-        try {
-            List<SlotResult> worn = CuriosApi.getCuriosInventory(player)
-                .map(handler -> handler.findCurios(stack -> !stack.isEmpty())).orElse(Collections.emptyList());
-            for (SlotResult result : worn) {
-                ItemStack item = result.stack();
-                SlotContext context = result.slotContext();
-                Multimap<Attribute, AttributeModifier> modifiers = CuriosApi.getAttributeModifiers(
-                    context, CuriosApi.getSlotUuid(context), item);
+        final double[] curioFallback = new double[] {0.0, 0.0};
+        if (com.otectus.arsnspells.compat.ModPresence.isLoaded(com.otectus.arsnspells.compat.CompatIds.CURIOS)) {
+            com.otectus.arsnspells.compat.curios.CuriosEquipmentAdapter.forEachWornCurio(player, (item, modifiers) -> {
                 if (AnsConfig.READ_CURIO_ATTRIBUTE_MODIFIERS.get()) {
                     collectModifiers(contributions, modifiers);
                 } else {
@@ -342,13 +366,13 @@ public class EquipmentIntegration {
                     }
                 }
                 if (item.getItem() instanceof IManaEquipment equipment) {
-                    if (!modifiers.containsKey(PerkAttributes.MAX_MANA.get())) fallbackMax += equipment.getMaxManaBoost(item);
-                    if (!modifiers.containsKey(PerkAttributes.MANA_REGEN_BONUS.get())) fallbackRegen += equipment.getManaRegenBonus(item);
+                    if (!modifiers.containsKey(PerkAttributes.MAX_MANA.get())) curioFallback[0] += equipment.getMaxManaBoost(item);
+                    if (!modifiers.containsKey(PerkAttributes.MANA_REGEN_BONUS.get())) curioFallback[1] += equipment.getManaRegenBonus(item);
                 }
-            }
-        } catch (Exception e) {
-            LOGGER.debug("Curios equipment extraction unavailable", e);
+            });
         }
+        fallbackMax += curioFallback[0];
+        fallbackRegen += curioFallback[1];
         java.util.Set<UUID> excluded = new java.util.HashSet<>();
         for (String key : AnsModifierIds.allKeys()) {
             for (String identity : AnsModifierIds.currentAndLegacyKeysFor(key)) {
@@ -374,7 +398,7 @@ public class EquipmentIntegration {
         double withheld = withheldArsMax.isEmpty() ? 0.0 : AttributeContribution.equipmentDelta(
             player.getAttribute(PerkAttributes.MAX_MANA.get()), withheldArsMax.values(), ansOwned);
         CachedEquipmentData computed = new CachedEquipmentData(ars, irons, calculateCurioDiscountsInternal(player),
-            withheld, now);
+            withheld, now, livePolicyKey, liveRevision);
         equipmentCache.put(player.getUUID(), computed);
         return computed;
     }
@@ -408,6 +432,7 @@ public class EquipmentIntegration {
      * Clear all equipment caches
      */
     public static void clearAllCaches() {
+        policyRevision.incrementAndGet();
         equipmentCache.clear();
     }
     
@@ -423,9 +448,9 @@ public class EquipmentIntegration {
     /**
      * Cached equipment data
      */
-    private static class CachedEquipmentData {
+    static class CachedEquipmentData {
         static final CachedEquipmentData EMPTY = new CachedEquipmentData(
-            ManaBonus.ZERO, ManaBonus.ZERO, CurioDiscountData.NONE, 0.0, 0L);
+            ManaBonus.ZERO, ManaBonus.ZERO, CurioDiscountData.NONE, 0.0, 0L, 0, -1L);
 
         final ManaBonus arsBonus;
         final ManaBonus ironBonus;
@@ -433,14 +458,18 @@ public class EquipmentIntegration {
         /** How much of Ars's max the transfer toggles withhold (see arsTransferableMaxMana). */
         final double arsWithheldMax;
         final long timestamp;
+        final int policyKey;
+        final long policyRevision;
 
         CachedEquipmentData(ManaBonus arsBonus, ManaBonus ironBonus, CurioDiscountData curioDiscounts,
-                            double arsWithheldMax, long timestamp) {
+                            double arsWithheldMax, long timestamp, int policyKey, long policyRevision) {
             this.arsBonus = arsBonus;
             this.ironBonus = ironBonus;
             this.curioDiscounts = curioDiscounts;
             this.arsWithheldMax = arsWithheldMax;
             this.timestamp = timestamp;
+            this.policyKey = policyKey;
+            this.policyRevision = policyRevision;
         }
     }
 

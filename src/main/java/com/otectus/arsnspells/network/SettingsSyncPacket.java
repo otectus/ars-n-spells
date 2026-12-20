@@ -26,8 +26,9 @@ public record SettingsSyncPacket(AnsSettings.Snapshot snapshot) {
     public void handle(Supplier<NetworkEvent.Context> supplier) {
         NetworkEvent.Context network = supplier.get();
         if (network == null) return;
+        long capturedEpoch = com.otectus.arsnspells.client.ClientConnectionEpoch.current();
         network.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-            com.otectus.arsnspells.client.ClientSettings.accept(snapshot)));
+            com.otectus.arsnspells.client.ClientSettings.accept(snapshot, capturedEpoch)));
         network.setPacketHandled(true);
     }
 }

@@ -59,6 +59,8 @@ public final class ModeChangeCleanup {
     public static void reconcileAll() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null || !server.isSameThread()) return;
+        // ANS-12: clear policy-dependent equipment caches before any player is read.
+        com.otectus.arsnspells.equipment.EquipmentIntegration.clearAllCaches();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             try {
                 reconcile(player);
@@ -75,6 +77,10 @@ public final class ModeChangeCleanup {
         //    modifier taken away by something that is still running.
         int removed = AnsFeatureCleanup.removeAll(player);
 
+        // ANS-12: drop this player's cached equipment data before reading contributions so a
+        // live policy toggle cannot reuse stale enchantment/curio totals within the 1s TTL.
+        com.otectus.arsnspells.equipment.EquipmentIntegration.clearCache(player);
+
         // 2. Recompute whatever is enabled now. Both helpers below re-read the live config and
         //    the fresh routing snapshot, and both are no-ops for a feature that is off.
         com.otectus.arsnspells.events.EquipmentHandler.recomputeContributions(player);
@@ -84,34 +90,76 @@ public final class ModeChangeCleanup {
         }
 
         // 3 + 4. Clamp under the migration rule, then write it back through the owning mod.
-        clampAndSynchronize(player, removed);
-        NativeManaSync.send(player);
+        if (clampAndSynchronize(player, removed)) {
+            NativeManaSync.send(player);
+        }
         com.otectus.arsnspells.events.CapabilityResyncHandler.syncAll(player);
     }
 
     /**
      * Clamp the authoritative pool into {@code [0, max]} and write it back.
      *
-     * <p>The write is the synchronize step: {@code IManaBridge.setMana} goes through the owning
-     * mod's own setter, which is what ships the new value to the client. Writing unconditionally
-     * (rather than only when the clamp bit) is deliberate - after a mode switch the client's
-     * last-known value came from the <em>other</em> pool.
+     * <p>ANS-11: reads both current balance and ceiling via {@link IManaBridge#readCheckedPool}
+     * on the same authoritative route. On unreadable/missing capability, non-finite values,
+     * invalid maximum or unknown routing, skips the write cleanly instead of writing a fallback
+     * zero or default cap into a real pool.
      */
-    private static void clampAndSynchronize(ServerPlayer player, int removedModifiers) {
+    private static boolean clampAndSynchronize(ServerPlayer player, int removedModifiers) {
         ResourceUnit unit = BridgeManager.getRoutingSnapshot().authoritativeUnit();
-        IManaBridge bridge = BridgeManager.getBridge();
-        float current = bridge.getMana(player);
-        float max = bridge.getMaxMana(player);
-        if (Float.isNaN(current) || Float.isNaN(max) || max <= 0.0f) {
-            return;
+        if (unit == null) {
+            return false;
         }
-        float clamped = Math.max(0.0f, Math.min(current, max));
-        if (Math.abs(clamped - current) >= CLAMP_LOG_THRESHOLD) {
+        IManaBridge bridge = BridgeManager.getBridge();
+        return clampChecked(bridge, player, unit, removedModifiers);
+    }
+
+    static boolean clampChecked(IManaBridge bridge, net.minecraft.world.entity.player.Player player,
+                                ResourceUnit unit, int removedModifiers) {
+        if (bridge == null || player == null || unit == null) {
+            return false;
+        }
+        return clampChecked(
+            () -> bridge.readCheckedPool(player),
+            clamped -> bridge.setMana(player, (float) clamped),
+            unit,
+            player.getName().getString(),
+            removedModifiers
+        );
+    }
+
+    /** Bootstrap-free core of ANS-11 checked mode-change clamping. */
+    public static boolean clampChecked(
+            java.util.function.Supplier<java.util.Optional<IManaBridge.PoolReading>> reader,
+            java.util.function.DoubleConsumer writer,
+            ResourceUnit unit,
+            String playerName,
+            int removedModifiers) {
+        if (reader == null || writer == null || unit == null) {
+            return false;
+        }
+        java.util.Optional<IManaBridge.PoolReading> opt;
+        try {
+            opt = reader.get();
+        } catch (RuntimeException | LinkageError failure) {
+            return false;
+        }
+        if (opt == null || opt.isEmpty() || !opt.get().isValid()) {
+            return false;
+        }
+        double current = opt.get().current();
+        double max = opt.get().max();
+        double clampedDouble = Math.max(0.0, Math.min(current, max));
+        float clamped = (float) clampedDouble;
+        if (!Float.isFinite(clamped)) {
+            return false;
+        }
+        if (Math.abs(clampedDouble - current) >= CLAMP_LOG_THRESHOLD) {
             LOGGER.info("Mode/config change clamped {}'s {} pool from {} to {} (new max {}, "
                     + "delta {}); {} stale ANS modifier(s) were removed first",
-                player.getName().getString(), unit, current, clamped, max, clamped - current,
+                playerName, unit, current, clamped, max, clampedDouble - current,
                 removedModifiers);
         }
-        bridge.setMana(player, clamped);
+        writer.accept(clamped);
+        return true;
     }
 }

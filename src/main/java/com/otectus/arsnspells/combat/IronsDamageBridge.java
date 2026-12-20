@@ -53,7 +53,17 @@ public class IronsDamageBridge {
             return;
         }
 
+        // ANS-33: preserve non-finite, zeroed, or negative upstream hits untouched so an earlier
+        // listener that reduced damage to 0 is never resurrected by a flat perk bonus.
+        float nativeAmount = event.getAmount();
+        if (!Float.isFinite(nativeAmount) || nativeAmount <= 0.0f) {
+            return;
+        }
+
         double bonus = player.getAttributeValue(PerkAttributes.SPELL_DAMAGE_BONUS.get());
+        if (!Double.isFinite(bonus)) {
+            return;
+        }
         if (bonus == 0) {
             // A player with no perk investment used to leave no trace at all, so
             // /ans debug combat reported "none recorded" - indistinguishable from "the bridge
@@ -62,16 +72,19 @@ public class IronsDamageBridge {
             // the event. The flag is still tested before anything allocates, so a bonus-less
             // hit with debug off costs exactly what it did before.
             if (AnsConfig.debugEnabled()) {
-                float amount = event.getAmount();
-                recordDebug(player, spell, amount, 0.0f, amount);
+                recordDebug(player, spell, nativeAmount, 0.0f, nativeAmount);
             }
             return;
         }
 
         // No resonance factor here: the Iron's side already has it, applied inside
         // getAmount() by the existing getSpellPower() mixin.
-        float nativeAmount = event.getAmount();
-        event.setAmount(nativeAmount + (float) bonus);
+        java.util.Optional<Float> scaled =
+            com.otectus.arsnspells.util.SpellScalingUtil.computeScaledIronsDamage(nativeAmount, bonus);
+        if (scaled.isEmpty()) {
+            return;
+        }
+        event.setAmount(scaled.get());
 
         // Diagnostics only, and gated on the flag by every caller - see recordDebug.
         if (AnsConfig.debugEnabled()) {

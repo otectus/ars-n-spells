@@ -50,19 +50,10 @@ OPTIONAL_LANG = ('message.ars_n_spells.lp.', 'message.ars_n_spells.aura.',
                  'commands.ans.info.aura', 'commands.ans.info.cursed_ring', 'commands.ans.info.virtue_ring')
 NATIVE_METADATA = {'META-INF/mods.toml', 'pack.mcmeta', 'ars_n_spells.mixins.json', 'ars_n_spells.compat.mixins.json'}
 OPTIONAL_TAGS = ('data/ars_n_spells/tags/items/blasphemy', 'data/ars_n_spells/tags/items/cursed_rings.json', 'data/ars_n_spells/tags/items/virtue_rings.json')
-# This table was removed in Iron's 1.21.1-3.16.3; the port also injects dead_king_vault.
-REMOVED_LOOT = {'irons_spellbooks:chests/catacombs/crypt_loot'}
 # Forge-only translation keys outside OPTIONAL_LANG: Covenant diagnostics.
 OPTIONAL_LANG_KEYS = {'commands.ans.info.ring_bypass'}
 NEO_NATIVE_METADATA = {'META-INF/neoforge.mods.toml'}
 PRESS_GEOMETRY = {
-    'models/block/glyph_press.json', 'models/block/glyph_press_working.json',
-    'textures/block/glyph_press_plate.png', 'textures/block/glyph_press_plate_active.png',
-    'textures/block/glyph_press_plate_active.png.mcmeta', 'textures/block/glyph_press_stone.png',
-    'textures/block/glyph_press_wood.png', 'textures/block/glyph_press_archwood.png',
-    'textures/block/glyph_press_brass.png', 'textures/block/glyph_press_crystal.png',
-    'textures/block/glyph_press_rune.png', 'textures/block/glyph_press_rune.png.mcmeta',
-    'textures/block/glyph_press_scroll.png', 'textures/block/glyph_press_top.png',
     'textures/item/blank_glyph_plate.png',
 }
 FORGE_IMPORTED_GLYPH_TEXTURES = {
@@ -379,7 +370,7 @@ FORGE_ONLY_GAMETESTS = {
     'hnsWateredDown_fireArmourScalesAnImportedFireGlyph': "Hazen 'n Stuff Watered Down Edition (1.1.2) is the Forge-only equipment build; the 1.21.1 build has spells, schools and Ars compat and is covered by the hnsLoaded_* tests",
     'snapshotRemovesMissingAndDisabledSchools': 'Forge capability; NeoForge covers it in the AffinitySnapshotTest unit test',
     'ironsLoaded_tenCostReadsChangeNoBalance': 'tests the Forge-only quoteArsCostForEvent helper; arsNative_successAndLateVetoHaveExactPoolDeltas covers the live path on both',
-    'ironsLoaded_undecodableContainer_isRepaired': 'Forge NBT container repair; components cannot hold an undecodable container',
+    'ironsLoaded_undecodableContainer_isPreservedNotOverwritten': 'Forge NBT container preservation (ANS-02); components cannot hold a raw corrupt NBT container',
     'ironsLoaded_delayedHitIsScaledByItsOwnCasterSchool': 'NeoForge: ironsLoaded_interleavedSchools_doNotContaminateEachOther (also run on Forge)',
     'ironsLoaded_unclassifiedDamageIsNeverScaled': 'NeoForge: ironsLoaded_environmentalDamage_isNeverTouched (also run on Forge)',
     'ironsLoaded_nativeScroll_isAllowedThroughGuard': 'NeoForge: plainItem_isAllowedThroughTheInscriptionGuard',
@@ -865,6 +856,10 @@ def press_resource(name, value, *, neo):
             ['has_amethyst_shard' if criterion == 'has_amethyst' else criterion for criterion in group]
             for group in value['requirements']
         ]
+    if name == 'assets/ars_n_spells/models/block/glyph_press_working.json' and neo:
+        for element in value.get('elements', []):
+            if 'neoforge_data' in element:
+                element['forge_data'] = element.pop('neoforge_data')
     return value
 
 
@@ -926,12 +921,22 @@ def audit(forge: Path, neo: Path) -> dict:
             if matched_path in {PRESS_RECIPE, PRESS_ADVANCEMENT}:
                 exceptions.append('NeoForge Press uses common ingredient tags: ' + matched_path)
             if name.endswith('blank_scroll_irons.json'):
+                from collections import Counter
                 def tables(value): return next(c for c in value['conditions'] if c['condition'] == 'minecraft:any_of')['terms']
                 ft, nt = tables(fv), tables(nv)
-                required = {t['loot_table_id'] for t in ft} - REMOVED_LOOT
-                if not required.issubset({t['loot_table_id'] for t in nt}): errors.append('Missing supported Iron\'s chest loot injection')
+                f_counts = Counter(t['loot_table_id'] for t in ft)
+                n_counts = Counter(t['loot_table_id'] for t in nt)
+                if f_counts != n_counts:
+                    errors.append(f'Iron\'s chest loot table mismatch: forge-only={sorted(f_counts - n_counts)}, neo-only={sorted(n_counts - f_counts)}')
+                for loader_label, counts in (('forge', f_counts), ('neoforge', n_counts)):
+                    dups = sorted(k for k, v in counts.items() if v != 1)
+                    if dups:
+                        errors.append(f'Duplicate Iron\'s chest loot table entries on {loader_label}: {dups}')
+                for required_id in ('irons_spellbooks:chests/catacombs/crypt_loot',
+                                    'irons_spellbooks:chests/catacombs/dead_king_vault'):
+                    if f_counts.get(required_id) != 1 or n_counts.get(required_id) != 1:
+                        errors.append(f'Missing required cross-version Iron\'s chest loot table: {required_id}')
                 ft.clear(); nt.clear()
-                exceptions.append('Removed native loot table: ' + ', '.join(sorted(REMOVED_LOOT)))
             if fv != nv: errors.append('Resource semantics mismatch: ' + name)
         elif source.read_bytes() != target.read_bytes(): errors.append('Asset mismatch: ' + name)
         resources += 1

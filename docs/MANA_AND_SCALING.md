@@ -50,10 +50,12 @@ Ars Nouveau measures regen as a nominal rate per interval, while Iron's Spellboo
 
 ### Source Jar Proximity Synergy
 
-Standing near filled **Ars Nouveau Source Jars** (`#ars_n_spells:source_jars`: `ars_nouveau:source_jar` and `ars_nouveau:creative_source_jar`) passively boosts your mana regeneration (`enable_source_jar_synergy = true`):
+Standing near any qualifying loaded **`#ars_n_spells:source_jars`** block (`ars_nouveau:source_jar` or `ars_nouveau:creative_source_jar`) passively boosts your mana regeneration (`enable_source_jar_synergy = true`):
 
+- **Proximity rule:** One qualifying loaded block within range is sufficient regardless of Source fill level; multiple jars do not stack or multiply the bonus, and this passive proximity synergy **does not withdraw Source** (unlike the **Glyph Press** workstation, which consumes real Source from nearby filled jars).
 - **Scan radius:** `4` blocks (`source_jar_scan_radius`, range `1–8`).
-- **Check cadence:** Every `20` ticks / 1 second (`source_jar_scan_interval_ticks`), skipping unloaded chunks and caching until you move `4.0` blocks (`source_jar_cache_move_threshold`).
+- **Check cadence:** Every `20` ticks / 1 second (`source_jar_scan_interval_ticks`), skipping unloaded chunks with bounded staggered backoff (`<= min(interval, 5)` ticks) and caching until you move `4.0` blocks (`source_jar_cache_move_threshold`).
+- **Over-cap safety:** Passive regeneration credits only finite positive headroom up to your maximum pool and never lowers an over-cap pool.
 - **Bonus formula:** `conversion_rate_ars_to_iron * source_jar_synergy_multiplier` (default `5.0` mana/sec).
 - For mobile or permanent regeneration zones without jars, see the **Mana Infusion** and **Mana Well** rituals in [Spell Loom & Cross-Casting](SPELL_LOOM_AND_CROSS_CASTING.md#mana-rituals).
 

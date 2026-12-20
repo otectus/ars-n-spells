@@ -30,8 +30,43 @@ import org.slf4j.LoggerFactory;
 @Mod.EventBusSubscriber(modid = ArsNSpells.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public class ManaBarController {
     private static final Logger LOGGER = LoggerFactory.getLogger(ManaBarController.class);
-    private static boolean loggedOnce = false;
-    
+
+    /** Snapshot of the active HUD visibility decision; logged only on state transitions (ANS-31). */
+    record HudDecision(boolean ringHidden, boolean unificationEnabled, ManaUnificationMode mode,
+                       boolean hybridShowsIrons, boolean hideIrons, boolean hideArs) {}
+
+    private static volatile HudDecision lastLoggedDecision = null;
+
+    /** Reset transition-only HUD diagnostic state on client disconnect (ANS-31). */
+    public static void resetDiagnostics() {
+        lastLoggedDecision = null;
+    }
+
+    static HudDecision computeDecision(boolean ringHidden, boolean unificationEnabled,
+                                       ManaUnificationMode mode, boolean hybridShowsIrons) {
+        if (ringHidden) {
+            return new HudDecision(true, unificationEnabled, mode, hybridShowsIrons, true, true);
+        }
+        if (!unificationEnabled || mode == null) {
+            return new HudDecision(false, false, mode, false, false, false);
+        }
+        boolean showIronsInHybrid = mode == ManaUnificationMode.HYBRID && hybridShowsIrons;
+        boolean hideIrons = mode == ManaUnificationMode.ARS_PRIMARY
+            || (mode == ManaUnificationMode.HYBRID && !showIronsInHybrid);
+        boolean hideArs = mode == ManaUnificationMode.ISS_PRIMARY
+            || (mode == ManaUnificationMode.HYBRID && showIronsInHybrid);
+        return new HudDecision(false, true, mode, showIronsInHybrid, hideIrons, hideArs);
+    }
+
+    static boolean recordTransitionIfChanged(HudDecision next) {
+        HudDecision prev = lastLoggedDecision;
+        if (next.equals(prev)) {
+            return false;
+        }
+        lastLoggedDecision = next;
+        return true;
+    }
+
     /**
      * Handle overlay rendering - cancel specific overlays based on mana mode
      * Using HIGHEST priority to run before the overlays render
@@ -60,54 +95,43 @@ public class ManaBarController {
             // server synchronizes on every change, not the client's login-time copy of the config.
             // This runs independently of mana unification so it still applies when unification is off.
             AnsSettings.ClientPolicy policy = ClientSettings.policy();
+            boolean ringHidden = false;
             if (policy.hideManaBarWithRing() && SanctifiedLegacyCompat.isAvailable()) {
                 LocalPlayer localPlayer = Minecraft.getInstance().player;
                 if (localPlayer != null && RingHudPolicy.hidesManaBars(policy, true,
                         SanctifiedLegacyCompat.isWearingCursedRing(localPlayer),
                         SanctifiedLegacyCompat.isWearingVirtueRing(localPlayer))) {
-                    event.setCanceled(true);
-                    return;
+                    ringHidden = true;
                 }
             }
 
-            // Only process if mana unification is enabled (master toggle + mode;
-            // BridgeManager.isUnificationEnabled() is the precedence source of truth)
-            if (!BridgeManager.isUnificationEnabled()) {
+            boolean unificationEnabled = BridgeManager.isUnificationEnabled();
+            ManaUnificationMode mode = unificationEnabled ? BridgeManager.getCurrentMode() : ManaUnificationMode.DISABLED;
+            HudDecision decision = computeDecision(ringHidden, unificationEnabled, mode, policy.hybridShowsIrons());
+
+            // ANS-31: emit a single diagnostic only when mode, policy, or visible-bar decision changes.
+            if (recordTransitionIfChanged(decision) && AnsConfig.debugEnabled()) {
+                LOGGER.info("[ManaBarController] HUD decision changed: ringHidden={}, unified={}, mode={}, hideIrons={}, hideArs={}",
+                    decision.ringHidden(), decision.unificationEnabled(), decision.mode(),
+                    decision.hideIrons(), decision.hideArs());
+            }
+
+            if (decision.ringHidden()) {
+                event.setCanceled(true);
+                return;
+            }
+            if (!decision.unificationEnabled()) {
                 return;
             }
 
-            // Get current mana mode
-            ManaUnificationMode mode = BridgeManager.getCurrentMode();
-            
-            // Log once for debugging
-            if (!loggedOnce && AnsConfig.DEBUG_MODE.get()) {
-                LOGGER.info("[ManaBarController] Mana mode: {}, Overlay: {}", mode, overlayId);
-                loggedOnce = true;
-            }
-            
-            // Determine which bar to show in hybrid mode
-            boolean hybridShowIrons = mode == ManaUnificationMode.HYBRID && policy.hybridShowsIrons();
-
             // Handle Iron's Spellbooks mana bar
-            if (isIronsManaOverlay(overlayNamespace, overlayPath)) {
-                if (mode == ManaUnificationMode.ARS_PRIMARY ||
-                    (mode == ManaUnificationMode.HYBRID && !hybridShowIrons)) {
-                    event.setCanceled(true);
-                    if (AnsConfig.DEBUG_MODE.get()) {
-                        LOGGER.debug("[ManaBarController] Cancelled ISS mana bar (mode: {})", mode);
-                    }
-                }
+            if (isIronsManaOverlay(overlayNamespace, overlayPath) && decision.hideIrons()) {
+                event.setCanceled(true);
             }
 
             // Handle Ars Nouveau mana bar
-            if (isArsManaOverlay(overlayNamespace, overlayPath)) {
-                if (mode == ManaUnificationMode.ISS_PRIMARY ||
-                    (mode == ManaUnificationMode.HYBRID && hybridShowIrons)) {
-                    event.setCanceled(true);
-                    if (AnsConfig.DEBUG_MODE.get()) {
-                        LOGGER.debug("[ManaBarController] Cancelled Ars mana bar (mode: {})", mode);
-                    }
-                }
+            if (isArsManaOverlay(overlayNamespace, overlayPath) && decision.hideArs()) {
+                event.setCanceled(true);
             }
         } catch (Exception e) {
             // Never let a HUD listener take the render loop down: when Pre throws, ForgeGui
@@ -116,7 +140,7 @@ public class ManaBarController {
             // cannot spam the log - and that config read is the most likely thing to have
             // thrown in the first place, so it is guarded too.
             try {
-                if (AnsConfig.DEBUG_MODE.get()) {
+                if (AnsConfig.debugEnabled()) {
                     LOGGER.error("[ManaBarController] Error in overlay handler", e);
                 }
             } catch (Exception ignored) {

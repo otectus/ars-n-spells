@@ -19,13 +19,6 @@ public abstract class MixinManaRegenTick {
     @WrapMethod(method = "playerOnTick", require = 1, allow = 1)
     private static void arsnspells$scopeRegenTick(TickEvent.PlayerTickEvent event, Operation<Void> original) {
         Player player = event == null ? null : event.player;
-        if (player != null) {
-            ArsRegenTickScope.enter(player.getUUID());
-        }
-        try {
-            original.call(event);
-        } finally {
-            ArsRegenTickScope.exit();
-        }
+        ArsRegenTickScope.run(player == null ? null : player.getUUID(), () -> original.call(event));
     }
 }

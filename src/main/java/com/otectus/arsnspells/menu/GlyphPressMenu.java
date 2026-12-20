@@ -43,12 +43,15 @@ public class GlyphPressMenu extends AbstractContainerMenu {
 
     /**
      * Indices into the synchronized data. Vanilla sends each value as a 16-bit short, so every
-     * quantity that can exceed 32,767 (Source amounts reach 100,000) travels as a low and a high half.
+     * quantity that can exceed 32,767 (Source amounts reach 100,000; Press durations reach 72,000)
+     * travels as a low and a high 16-bit half (ANS-09). Indices 0–17 retain their existing slots;
+     * {@code D_PROGRESS} and {@code D_DURATION} serve as low halves and high halves are appended
+     * at 18 and 19 ({@code D_COUNT = 20}).
      */
     public static final int D_PROGRESS = 0, D_DURATION = 1, D_SOURCE_LO = 2, D_SOURCE_HI = 3, D_CAPACITY_LO = 4,
         D_CAPACITY_HI = 5, D_STATE = 6, D_PAUSE = 7, D_REASON = 8, D_TIER = 9, D_SOURCE_COST_LO = 10,
         D_SOURCE_COST_HI = 11, D_CATALYSTS = 12, D_KNOWN = 13, D_RESERVED_LO = 14, D_RESERVED_HI = 15,
-        D_JOB_GEN_LO = 16, D_JOB_GEN_HI = 17, D_COUNT = 18;
+        D_JOB_GEN_LO = 16, D_JOB_GEN_HI = 17, D_PROGRESS_HI = 18, D_DURATION_HI = 19, D_COUNT = 20;
 
     private final UUID sessionId;
     private final GlyphPressBlockEntity press;
@@ -142,8 +145,8 @@ public class GlyphPressMenu extends AbstractContainerMenu {
         @Override
         public int get(int index) {
             return switch (index) {
-                case D_PROGRESS -> press.progress();
-                case D_DURATION -> press.duration();
+                case D_PROGRESS -> low(press.progress());
+                case D_DURATION -> low(press.duration());
                 case D_SOURCE_LO -> low(press.getSource());
                 case D_SOURCE_HI -> high(press.getSource());
                 case D_CAPACITY_LO -> low(press.capacity());
@@ -160,6 +163,8 @@ public class GlyphPressMenu extends AbstractContainerMenu {
                 case D_RESERVED_HI -> high(press.reservedSource());
                 case D_JOB_GEN_LO -> low(press.jobGeneration());
                 case D_JOB_GEN_HI -> high(press.jobGeneration());
+                case D_PROGRESS_HI -> high(press.progress());
+                case D_DURATION_HI -> high(press.duration());
                 default -> 0;
             };
         }
@@ -206,17 +211,18 @@ public class GlyphPressMenu extends AbstractContainerMenu {
         return inv.player.level().getBlockEntity(pos) instanceof GlyphPressBlockEntity press ? press : null;
     }
 
-    private static int low(int value) { return value & 0xFFFF; }
-    private static int high(int value) { return (value >>> 16) & 0xFFFF; }
+    public static int low(int value) { return value & 0xFFFF; }
+    public static int high(int value) { return (value >>> 16) & 0xFFFF; }
     /** Rejoin a value split by {@link #low}/{@link #high}; the client receives each half sign-extended. */
-    private int joined(int lo, int hi) { return (data.get(lo) & 0xFFFF) | ((data.get(hi) & 0xFFFF) << 16); }
+    public static int joinHalves(int lowHalf, int highHalf) { return (lowHalf & 0xFFFF) | ((highHalf & 0xFFFF) << 16); }
+    private int joined(int lo, int hi) { return joinHalves(data.get(lo), data.get(hi)); }
 
     public UUID sessionId() { return sessionId; }
     /** The press this menu drives, on the server only; null on a client. */
     public GlyphPressBlockEntity getBlockEntity() { return press; }
     public int data(int index) { return data.get(index); }
-    public int progress() { return data.get(D_PROGRESS); }
-    public int duration() { return data.get(D_DURATION); }
+    public int progress() { return joined(D_PROGRESS, D_PROGRESS_HI); }
+    public int duration() { return joined(D_DURATION, D_DURATION_HI); }
     public int source() { return joined(D_SOURCE_LO, D_SOURCE_HI); }
     public int capacity() { return joined(D_CAPACITY_LO, D_CAPACITY_HI); }
     public int sourceCost() { return joined(D_SOURCE_COST_LO, D_SOURCE_COST_HI); }

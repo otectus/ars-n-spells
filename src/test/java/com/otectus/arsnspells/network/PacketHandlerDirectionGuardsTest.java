@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -68,8 +69,10 @@ class PacketHandlerDirectionGuardsTest {
     void protocolVersionIsPinnedToCurrentWireContract() throws IOException {
         String src = Files.readString(Paths.get(
             "src/main/java/com/otectus/arsnspells/network/PacketHandler.java"));
-        assertTrue(src.contains("PROTOCOL_VERSION = \"13\""),
-            "PacketHandler must declare PROTOCOL_VERSION = \"13\" for 3.5.0 wire sync");
+        assertTrue(src.contains("PROTOCOL_VERSION = \"14\""),
+            "PacketHandler must declare PROTOCOL_VERSION = \"14\" for 3.5.1 wire sync (ANS-09)");
+        assertFalse(src.contains("PROTOCOL_VERSION = \"13\""),
+            "Old protocol 13 must not remain active after widening GlyphPressMenu data slots");
     }
 
     private static long countOccurrences(String haystack, String needle) {

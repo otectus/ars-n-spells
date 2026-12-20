@@ -60,7 +60,7 @@ public final class CrossCastTrace {
         String name = player != null ? player.getGameProfile().getName() : "?";
         String attempt = attemptId != null ? attemptId.toString() : NIL_UUID.toString();
         LOG.info("[CrossCastTrace] attempt={} player={} side={} stage={} {}",
-            attempt, name, side, stage.name().toLowerCase(), formatKv(kv));
+            attempt, name, side, stage.name().toLowerCase(java.util.Locale.ROOT), formatKv(kv));
     }
 
     public static void log(UUID attemptId, String playerName, Side side, Stage stage, Object... kv) {
@@ -69,7 +69,7 @@ public final class CrossCastTrace {
         }
         String attempt = attemptId != null ? attemptId.toString() : NIL_UUID.toString();
         LOG.info("[CrossCastTrace] attempt={} player={} side={} stage={} {}",
-            attempt, playerName != null ? playerName : "?", side, stage.name().toLowerCase(), formatKv(kv));
+            attempt, playerName != null ? playerName : "?", side, stage.name().toLowerCase(java.util.Locale.ROOT), formatKv(kv));
     }
 
     private static String formatKv(Object[] kv) {

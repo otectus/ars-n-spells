@@ -50,7 +50,7 @@ public class AffinityHandler {
                         // broad catch(Exception) silently swallowed packet-send failures too,
                         // leaving the server-side affinity incremented while the client HUD
                         // stayed stale (with no log line to diagnose the desync).
-                        type = AffinityType.valueOf(school.toUpperCase());
+                        type = AffinityType.valueOf(school.toUpperCase(java.util.Locale.ROOT));
                     } catch (IllegalArgumentException unmappedSchool) {
                         LOGGER.debug("Unmapped affinity school: {}", school);
                         return;

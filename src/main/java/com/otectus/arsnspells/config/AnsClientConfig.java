@@ -46,6 +46,7 @@ public final class AnsClientConfig {
     }
 
     public static boolean isServerSpec(ModConfig config) {
-        return config.getType() == ModConfig.Type.SERVER && config.getSpec() == AnsConfig.SPEC;
+        return config.getType() == ModConfig.Type.SERVER
+            && (config.getSpec() == AnsConfig.SPEC || config.getSpec() == AnsConfig.MIGRATING_SPEC);
     }
 }

@@ -22,6 +22,12 @@ import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Backs the {@link SpellLoomBlock}. Holds three slots: an Ars spell source, a
@@ -29,12 +35,21 @@ import org.jetbrains.annotations.Nullable;
  * driven server-side from {@link com.otectus.arsnspells.network.SpellLoomExportPacket}.
  */
 public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SpellLoomBlockEntity.class);
     public static final int SLOT_SOURCE = 0;
     public static final int SLOT_SCROLL = 1;
     public static final int SLOT_OUTPUT = 2;
     public static final int SLOT_COUNT = 3;
 
+    private final List<CompoundTag> recoveryRecords = new ArrayList<>();
+    private int inventoryRevision;
+
     private final ItemStackHandler items = new ItemStackHandler(SLOT_COUNT) {
+        @Override
+        public void setSize(int size) {
+            super.setSize(SLOT_COUNT);
+        }
+
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return switch (slot) {
@@ -46,6 +61,7 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
 
         @Override
         protected void onContentsChanged(int slot) {
+            inventoryRevision++;
             setChanged();
         }
     };
@@ -62,6 +78,14 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
 
     public ItemStackHandler getItems() {
         return items;
+    }
+
+    public int inventoryRevision() {
+        return inventoryRevision;
+    }
+
+    public List<CompoundTag> recoveryRecords() {
+        return Collections.unmodifiableList(recoveryRecords);
     }
 
     @Override
@@ -114,13 +138,22 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.put("items", items.serializeNBT());
+        WorkstationInventoryCodec.saveRecoveryRecords(tag, recoveryRecords);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
-        if (tag.contains("items")) {
-            items.deserializeNBT(tag.getCompound("items"));
+        WorkstationInventoryCodec.DecodeResult<ItemStack> decoded =
+            WorkstationInventoryCodec.decode(tag, SLOT_COUNT);
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            items.setStackInSlot(i, decoded.slots().get(i));
+        }
+        recoveryRecords.clear();
+        recoveryRecords.addAll(decoded.recoveryRecords());
+        if (decoded.hadAnomaly()) {
+            LOGGER.warn("[SpellLoom] {} loaded malformed inventory ({}); kept {} recovery record(s) without dropping items on load",
+                worldPosition, String.join("; ", decoded.warnings()), recoveryRecords.size());
         }
     }
 
@@ -135,15 +168,25 @@ public class SpellLoomBlockEntity extends BlockEntity implements MenuProvider {
         return new SpellLoomMenu(id, inv, this);
     }
 
-    /** Drops the three working slots into the world (called on block removal). */
+    /** Drops the three working slots and any recoverable records once (called on block removal). */
     public void dropContents() {
         if (level == null) {
             return;
         }
-        SimpleContainer container = new SimpleContainer(items.getSlots());
-        for (int i = 0; i < items.getSlots(); i++) {
-            container.setItem(i, items.getStackInSlot(i).copy());
+        WorkstationInventoryCodec.DrainResult<ItemStack> drained =
+            WorkstationInventoryCodec.drainRecoverableStacks(recoveryRecords);
+        SimpleContainer container = new SimpleContainer(SLOT_COUNT + drained.recovered().size());
+        int outIdx = 0;
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            container.setItem(outIdx++, items.getStackInSlot(i).copy());
             items.setStackInSlot(i, ItemStack.EMPTY);
+        }
+        for (ItemStack recovered : drained.recovered()) {
+            container.setItem(outIdx++, recovered.copy());
+        }
+        if (drained.undecodableCount() > 0) {
+            LOGGER.warn("[SpellLoom] {} removed with {} undecodable recovery record(s) that could not be materialized as items",
+                worldPosition, drained.undecodableCount());
         }
         Containers.dropContents(level, worldPosition, container);
     }

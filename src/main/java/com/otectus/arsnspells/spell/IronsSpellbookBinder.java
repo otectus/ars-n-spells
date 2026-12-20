@@ -60,6 +60,8 @@ public final class IronsSpellbookBinder {
         DISABLED,
         /** The book stack is not an Iron's spellbook (or is empty). */
         NO_BOOK,
+        /** More than one spellbook is stacked together; must be split to a single book first. */
+        STACKED_BOOK,
         /** The scroll carries no ANS payload at all — a native, blank or unrelated item. */
         NOT_A_CARRIER,
         /** An ANS carrier ANS refuses to read: wrong schema, wrong entry count, broken NBT. */
@@ -118,16 +120,25 @@ public final class IronsSpellbookBinder {
         if (book == null || book.isEmpty() || !IronsBookBindingUtil.isIronsSpellBook(book)) {
             return BindResult.NO_BOOK;
         }
+        if (book.getCount() != 1) {
+            return BindResult.STACKED_BOOK;
+        }
         if (scroll == null || scroll.isEmpty()) {
             return BindResult.NOT_A_CARRIER;
         }
-        // Repair before classifying, or a legacy carrier with no native container classifies
-        // as INVALID and is refused forever even though its Ars payload is perfectly good.
-        // Gated + FQN so the Iron's-importing reconciler only classloads with Iron's present.
-        if (IronsCompat.isLoaded()) {
-            com.otectus.arsnspells.spell.irons.CarrierReconciler.reconcile(scroll);
+        // Stage on a single-item copy so preview, rejection, or stacked remainders never mutate
+        // the caller's live scroll stack. Only a validated single-entry legacy carrier with a
+        // genuinely absent native container is initialized on the staged copy.
+        ItemStack stagedScroll = scroll.copyWithCount(1);
+        ScrollKind kind = ScrollKind.classify(stagedScroll);
+        if (kind == ScrollKind.INVALID && IronsCompat.isLoaded()
+            && com.otectus.arsnspells.spell.irons.CarrierReconciler.canRepairLegacyCarrier(stagedScroll)) {
+            if (!com.otectus.arsnspells.spell.irons.IronsScrollFactory.initializeCarrierContainer(stagedScroll)) {
+                return BindResult.INVALID_CARRIER;
+            }
+            kind = ScrollKind.classify(stagedScroll);
         }
-        switch (ScrollKind.classify(scroll)) {
+        switch (kind) {
             case ANS_CARRIER:
                 break;
             case INVALID:
@@ -138,7 +149,7 @@ public final class IronsSpellbookBinder {
         // The WHOLE entry, not just the ars_spell sub-tag: the Spell Loom's chosen name,
         // nature, icon and school are its siblings and must ride onto the book, or the bound
         // wheel entry loses the identity and the school the player gave it at the loom.
-        Optional<CompoundTag> entryOpt = IronsBookBindingUtil.extractSingleEntry(scroll);
+        Optional<CompoundTag> entryOpt = IronsBookBindingUtil.extractSingleEntry(stagedScroll);
         if (entryOpt.isEmpty()) {
             return BindResult.INVALID_CARRIER;
         }
@@ -156,13 +167,8 @@ public final class IronsSpellbookBinder {
             return BindResult.INVALID_CARRIER;
         }
         int maxCap = AnsConfig.MAX_ARS_CROSS_SPELLS_PER_IRONS_SPELLBOOK.get();
-        IronsBookBindingUtil.AppendResult append = IronsBookBindingUtil.appendArsSpellToBook(
-            book, arsTag,
-            entry.getString(CrossCastNbt.TAG_CUSTOM_NAME),
-            entry.getString(CrossCastNbt.TAG_NATURE),
-            entry.getString(CrossCastNbt.TAG_ICON_SYMBOL),
-            school,
-            maxCap);
+        IronsBookBindingUtil.AppendResult append = IronsBookBindingUtil.appendArsEntryToBook(
+            book, entry, maxCap);
         switch (append) {
             case ADDED:
                 return BindResult.ADDED;
@@ -170,6 +176,8 @@ public final class IronsSpellbookBinder {
                 return BindResult.DUPLICATE;
             case BOOK_FULL:
                 return BindResult.BOOK_FULL;
+            case STACKED_BOOK:
+                return BindResult.STACKED_BOOK;
             case FAILED:
             default:
                 return BindResult.FAILED;
