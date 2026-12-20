@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 
 
+## [3.5.1] - 2026-12-20
+
+### Fixed
+- **Block model Z-fighting (`glyph_press`, `glyph_press_working`, `spell_loom`):** Eliminated coplanar overlapping faces between the Glyph Press bed and rear posts (`z = 12.98`) and across all 34 overlapping trim bands, medallion plates, and lower stretchers on the Spell Loom to stop texture flickering across NeoForge `1.21.1` and Forge `1.20.1`.
+
+### Changed
+- Bumped mod version to `3.5.1` (network protocol unchanged).
+
+
 ## [3.5.0] - 2026-12-16
 
 ### Added

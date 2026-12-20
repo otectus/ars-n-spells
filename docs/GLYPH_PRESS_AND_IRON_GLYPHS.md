@@ -69,7 +69,7 @@ Right-click a finished glyph item to learn it like any Ars Nouveau glyph. Every 
 
 ### Dormant Glyphs (Never Lost on Config Change)
 
-Every registered imported glyph ID (`ars_n_spells:iron/<namespace>/<path>/level_<n>`) stays in your save even if an admin sets `enable_iron_glyphs = false`, lowers a max level, or adds a datapack deny rule:
+Every registered imported glyph spell-part ID (`ars_n_spells:iron/<namespace>/<path>/level_<n>`) and NeoForge `1.21.1` registered glyph item ID (`ars_n_spells:glyph_iron/<namespace>/<path>/level_<n>`) stays in your save even if an admin sets `enable_iron_glyphs = false`, lowers a max level, or adds a datapack deny rule:
 
 - Existing learned glyphs and saved Ars spellbook recipes remain stored safely.
 - Casting a spell containing a dormant glyph simply cancels cleanly with an explanation before consuming mana, cooldown, or reagents, and automatically starts working again if re-enabled.
@@ -96,7 +96,7 @@ Because importing every Iron's spell up to level 10 creates up to `1,110` regist
 Across tested Iron's Spellbooks `3.15.0–3.16.4` on both Forge `1.20.1` and NeoForge `1.21.1`:
 
 - **111 Iron's spells** are mapped and supported out of the box (`777` default levels, `1,110` registered IDs reserving levels `1–10` per spell for servers that raise Iron's maximum spell levels).
-- **`ars_n_spells:none` (empty slot placeholder)** and **`ars_n_spells:ars_cross_*` (exported-spell proxies)** are explicitly excluded so they never recurse or appear as bogus glyphs.
+- **`irons_spellbooks:none` (empty slot placeholder)** and **`ars_n_spells:ars_cross_*` (exported-spell proxies)** are explicitly excluded so they never recurse or appear as bogus glyphs.
 - **1.20.1 Forge Adapters (`5`):** `ars_n_spells:caster` (self/aura/targeted instant & channels), `ars_n_spells:aimed` (ray/beam/targeted), `ars_n_spells:projectile`, `ars_n_spells:movement`, and `ars_n_spells:summon`.
 - **1.21.1 NeoForge Adapters (`8`):** `self`, `projectile`, `entity`, `position`, `block`, `teleport`, `summon`, and `channel` (with explicit `target` routing).
 - **Addon Spells & Levels XI–XV:** Supported Iron's addon mods (such as **Wind's Spellbooks**, **Cataclysm: Spellbooks**, **Chronomancy**, **Discerning The Eldritch**, **Darker Magic**, **Magic From The East**, **GTBC's Geomancy Plus**, **Illage and Spell-age**, **Alshanex's Familiars**, **Dark Doppelganger**, and **Hazen 'n Stuff** (`hazennstuff` on NeoForge `1.21.1`, see [Hazen 'n Stuff](HAZEN_N_STUFF.md))) are built directly into the single `ars_n_spells` jar and activate automatically when installed; extended **Levels XI–XV** (`irons_envelope_15`) and unlisted custom catalogs can be enabled via `config/ars_n_spells/bundled_catalogs.json` or `config/ars_n_spells/glyph_catalogs/`. See [Pack Authors & Datapacks](PACK_AUTHORS.md#built-in-optional--custom-addon-catalogs).

@@ -14,8 +14,8 @@
 
 | Platform / Dependency | Side | Required? | Supported Versions & Notes |
 | --- | --- | --- | --- |
-| **Minecraft 1.20.1 + Forge** | Client & Server | Release target A | Built against Forge `47.4.10` (`[47,)`), Java 17, mod version `3.4.9`, network protocol `12` |
-| **Minecraft 1.21.1 + NeoForge** | Client & Server | Release target B | Separate NeoForge build (`21.1.248`, `[21.1.0,21.2)`), Java 21, mod version `3.4.9`, network protocol `14` |
+| **Minecraft 1.20.1 + Forge** | Client & Server | Release target A | Built against Forge `47.4.10` (`[47,)`), Java 17, mod version `3.5.0`, network protocol `13` |
+| **Minecraft 1.21.1 + NeoForge** | Client & Server | Release target B | Separate NeoForge build (`21.1.248`, `[21.1.0,21.2)`), Java 21, mod version `3.5.0`, network protocol `15` |
 | **Ars Nouveau** | Client & Server | **Mandatory** | Forge 1.20.1: `[4.12.7,4.13)` · NeoForge 1.21.1: `[5.13,6.0)` (includes GeckoLib & Curios runtime dependencies) |
 | **Iron's Spellbooks** | Client & Server | **Optional** (Core bridge) | Forge 1.20.1: `[1.20.1-3.15.0,1.20.1-4.0.0)` (tested on `3.15.0`, `3.16.2`, `3.16.3`, `3.16.4`) · NeoForge 1.21.1: `[1.21.1-3.15.0,1.21.1-4.0.0)` (tested on `3.15.0`, `3.16.0`, `3.16.2`, `3.16.3`, `3.16.4`). Without Iron's installed, the Spell Loom and cross-cast inscription onto items still work cleanly. |
 | **JEI / EMI** | Client (mostly) | Optional | JEI `15.49+` (1.20.1) / `19.44+` (1.21.1) shows custom Glyph Press conversion recipes |
