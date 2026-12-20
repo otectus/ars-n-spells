@@ -198,11 +198,22 @@ class ModelTexturesIntegrityTest(unittest.TestCase):
                         f"Generated JSON differs from shipped {rel}",
                     )
                 else:
-                    self.assertEqual(
-                        shipped.read_bytes(),
-                        generated.read_bytes(),
-                        f"Generated texture differs from shipped {rel}",
-                    )
+                    # Compare decoded RGBA pixels rather than raw PNG bytes so zlib/libpng
+                    # encoder differences across OS builds do not fail identical art
+                    # (matching tools/generate_icons.py --check).
+                    with Image.open(shipped) as s_img, Image.open(generated) as g_img:
+                        s_rgba = s_img.convert("RGBA")
+                        g_rgba = g_img.convert("RGBA")
+                        self.assertEqual(
+                            s_rgba.size,
+                            g_rgba.size,
+                            f"Generated texture size differs from shipped {rel}",
+                        )
+                        self.assertEqual(
+                            s_rgba.tobytes(),
+                            g_rgba.tobytes(),
+                            f"Generated texture pixels differ from shipped {rel}",
+                        )
 
 
 if __name__ == "__main__":
